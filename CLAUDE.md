@@ -49,4 +49,12 @@ Erst dem Nutzer Bescheid geben, wenn ein Release mit grünem Build existiert.
   Aktualität: Rechenweg ändert sich jährlich → jährliches App-Update; Idee: geplante Aufgabe im Dezember,
   die den neuen PAP einbaut und gegen BMF-Prüfwerte testet. Offen: Umfang (nur eigener Fall vs. alles inkl.
   Dienstwagen, Midijob, PKV, Freibeträge).
-- Später evtl.: Vertragslaufzeiten/Kündigungsfristen, Preisänderungen pro Posten, Monatsbericht als PDF, Touch-ID-Sperre.
+- **Vorschläge vom 29.10.2026 (Timo: „für später aufheben“)**, Claudes Empfehlung zuerst 1+2, dabei 3:
+  1. Laufzeiten & Preisänderungen pro Posten („gültig ab“/„endet am“): Prognose frei verfügbar (z. B. nach letzter Autorate),
+     Kündigungsfrist-Erinnerungen, Verlauf bleibt korrekt.
+  2. Konten (Giro, Rücklagen, Depot, Bausparer) mit Ständen beim Monatsabschluss → Vermögenskurve;
+     Rücklagentopf-Prüfung (reicht das Angesparte für große Jahreszahlungen?) wie in der früheren Numbers-Mappe.
+  3. Sicherheitsnetz: Rückgängig (⌘Z) für Löschen/Bearbeiten; Unit-Tests der Berechnungen im CI vor jedem Release.
+  - Weitere: Ist-Beträge beim Monatsabschluss (Abweichungen), Jahresrückblick (+ PDF), jährlicher Abo-Check,
+    Suche ⌘F / Schnelleingabe aus Menüleiste, Touch-ID-Sperre + verschlüsselte Datei.
+  - Abgeraten: CSV-Kontoauszug-Import (Datenflut), Schreibtisch-Widgets (bräuchte bezahlten Developer-Account).
