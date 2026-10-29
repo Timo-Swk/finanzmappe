@@ -1,0 +1,61 @@
+import SwiftUI
+import AppKit
+
+extension Notification.Name {
+    static let neuerPosten = Notification.Name("finanzmappe.neuerPosten")
+    static let zeigeBereich = Notification.Name("finanzmappe.zeigeBereich")
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Mit Menüleisten-Symbol läuft die App weiter, wenn das Fenster geschlossen wird.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        let menueleisteAn = UserDefaults.standard.object(forKey: "menueleisteAn") as? Bool ?? true
+        return !menueleisteAn
+    }
+}
+
+@main
+struct FinanzmappeApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var store = Store()
+    @State private var updater = Updater()
+    @AppStorage("menueleisteAn") private var menueleisteAn = true
+
+    var body: some Scene {
+        Window("Finanzmappe", id: "haupt") {
+            RootView()
+                .environment(store)
+                .environment(updater)
+                .frame(minWidth: 1020, minHeight: 680)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1300, height: 880)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Nach Updates suchen …") {
+                    Task { await updater.pruefen(manuell: true) }
+                }
+            }
+            CommandGroup(replacing: .newItem) {
+                Button("Neuer Posten") {
+                    NotificationCenter.default.post(name: .neuerPosten, object: nil)
+                }
+                .keyboardShortcut("n", modifiers: .command)
+            }
+        }
+
+        MenuBarExtra(isInserted: $menueleisteAn) {
+            MenueleistenView()
+                .environment(store)
+                .environment(updater)
+        } label: {
+            Text("\(Image(systemName: "chart.bar.fill")) \(store.kennzahlen.frei.euroGerundet)")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}

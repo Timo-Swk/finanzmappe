@@ -1,0 +1,12 @@
+.build/
+.swiftpm/
+*.xcodeproj
+xcuserdata/
+DerivedData/
+Finanzmappe.app/
+Finanzmappe.zip
+build.log
+.DS_Store
+# Persönliche Daten gehören nie ins Repository
+*.finanzmappe.json
+daten.json

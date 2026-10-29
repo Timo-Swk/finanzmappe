@@ -1,0 +1,59 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Sources/**"
+      - "Resources/**"
+      - "Package.swift"
+      - "scripts/build-app.sh"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  checks: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: App bauen
+        env:
+          BUILD_NUMMER: ${{ github.run_number }}
+          ARCHS: --arch arm64 --arch x86_64
+          ZIP: "1"
+        run: |
+          set -o pipefail
+          bash scripts/build-app.sh 2>&1 | tee build.log
+
+      - name: Compilerfehler melden
+        if: failure()
+        run: |
+          grep -E "(error|Error):" build.log | sort -u | head -80 > fehler.txt || true
+          if [ ! -s fehler.txt ]; then tail -60 build.log > fehler.txt; fi
+          BODY=$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' fehler.txt | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Build fehlgeschlagen::$BODY"
+          head -10 fehler.txt | while IFS= read -r zeile; do echo "::error::$zeile"; done
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ github.run_number }}
+          git log -1 --pretty=%B > notizen.txt
+          gh release create "build-$N" Finanzmappe.zip \
+            --title "Finanzmappe 2.0.$N" \
+            --notes-file notizen.txt

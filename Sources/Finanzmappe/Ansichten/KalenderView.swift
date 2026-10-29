@@ -1,0 +1,357 @@
+import SwiftUI
+import Charts
+
+struct KalenderView: View {
+    @Environment(Store.self) private var store
+    @State private var versatz = 0
+    @State private var gewaehlterTag: Int?
+    @State private var bearbeiten: Posten?
+
+    var body: some View {
+        let ym = Monate.verschoben(um: versatz)
+        let buchungen = store.daten.posten.buchungen(jahr: ym.jahr, monat: ym.monat)
+        let abgaenge = buchungen.filter { !$0.istEinnahme }
+        let geplant = abgaenge.reduce(0.0) { $0 + $1.betrag }
+        let offen = abgaenge.filter { status($0) != .erledigt }.reduce(0.0) { $0 + $1.betrag }
+
+        Seite(kopf: "Fälligkeiten", titel: Monate.titel(jahr: ym.jahr, monat: ym.monat)) {
+            HStack(spacing: 10) {
+                Kennwert(titel: "Geplant", wert: geplant.euro)
+                Kennwert(titel: "Abgebucht", wert: Zahl.cent(geplant - offen).euro)
+                Kennwert(titel: "Noch offen", wert: offen.euro, hervorgehoben: true)
+                MonatsUmschalter(versatz: $versatz)
+            }
+        } inhalt: {
+            HStack(alignment: .top, spacing: 18) {
+                Karte(polsterung: 18) {
+                    Monatsraster(jahr: ym.jahr, monat: ym.monat, buchungen: buchungen,
+                                 gewaehlt: tagAuswahl(ym: ym, buchungen: buchungen),
+                                 status: status(fuerTag:)) { tag in
+                        gewaehlterTag = tag
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                TagesDetail(jahr: ym.jahr, monat: ym.monat,
+                            tag: tagAuswahl(ym: ym, buchungen: buchungen),
+                            buchungen: buchungen)
+                    .frame(width: 320)
+            }
+            Jahresvorschau(bearbeiten: $bearbeiten)
+        }
+        .onChange(of: versatz) { _, _ in gewaehlterTag = nil }
+        .sheet(item: $bearbeiten) { p in
+            PostenEditor(posten: p, istNeu: false)
+        }
+    }
+
+    /// Ausgewählter Tag – sonst der nächste Tag mit Buchungen.
+    private func tagAuswahl(ym: (jahr: Int, monat: Int), buchungen: [Buchung]) -> Int {
+        if let t = gewaehlterTag { return t }
+        let heute = Monate.heute()
+        let tage = buchungen.compactMap(\.tag).sorted()
+        if versatz == 0 {
+            return tage.first { $0 >= heute.tag } ?? heute.tag
+        }
+        return tage.first ?? 1
+    }
+
+    private func status(fuerTag tag: Int) -> BuchungsStatus {
+        if versatz < 0 { return .erledigt }
+        if versatz > 0 { return .offen }
+        let heute = Monate.heute().tag
+        if tag < heute { return .erledigt }
+        if tag == heute { return .heute }
+        return .offen
+    }
+
+    private func status(_ b: Buchung) -> BuchungsStatus {
+        guard let t = b.tag else { return versatz < 0 ? .erledigt : .offen }
+        return status(fuerTag: t)
+    }
+}
+
+private struct Kennwert: View {
+    let titel: String
+    let wert: String
+    var hervorgehoben = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(titel)
+                .font(.system(size: 11))
+                .foregroundStyle(hervorgehoben ? Theme.ruecklagen : Theme.gedaempft)
+            Text(wert)
+                .font(.system(size: 14, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(hervorgehoben ? Theme.ruecklagen : Theme.text)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(hervorgehoben ? Theme.ruecklagen.opacity(0.12) : Theme.flaeche,
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(hervorgehoben ? Theme.ruecklagen.opacity(0.3) : Theme.rand.opacity(0.7)))
+    }
+}
+
+// MARK: - Raster
+
+private struct Monatsraster: View {
+    let jahr: Int
+    let monat: Int
+    let buchungen: [Buchung]
+    let gewaehlt: Int
+    let status: (Int) -> BuchungsStatus
+    let waehle: (Int) -> Void
+
+    private let spalten = Array(repeating: GridItem(.flexible(), spacing: 7), count: 7)
+
+    var body: some View {
+        let leer = Monate.ersterWochentag(jahr: jahr, monat: monat)
+        let tage = Monate.anzahlTage(jahr: jahr, monat: monat)
+        VStack(spacing: 10) {
+            LazyVGrid(columns: spalten, spacing: 7) {
+                ForEach(["MO", "DI", "MI", "DO", "FR", "SA", "SO"], id: \.self) { w in
+                    Text(w)
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.5)
+                        .foregroundStyle(Theme.leise)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 4)
+                }
+            }
+            LazyVGrid(columns: spalten, spacing: 7) {
+                ForEach((0..<leer).map { -($0 + 1) }, id: \.self) { _ in
+                    Color.clear.frame(height: 84)
+                }
+                ForEach(1...tage, id: \.self) { tag in
+                    zelle(tag)
+                }
+            }
+        }
+    }
+
+    private func zelle(_ tag: Int) -> some View {
+        let posten = buchungen.filter { $0.tag == tag && !$0.istEinnahme }
+        let eingang = buchungen.contains { $0.tag == tag && $0.istEinnahme }
+        let summe = posten.reduce(0.0) { $0 + $1.betrag }
+        let st = status(tag)
+        let istGewaehlt = tag == gewaehlt
+        let hintergrund: Color = posten.isEmpty
+            ? Theme.flaeche2.opacity(0.45)
+            : (st == .erledigt ? Theme.flaeche2 : Theme.akzent.opacity(0.10))
+        let rahmen: Color = istGewaehlt ? Theme.akzentText : (st == .heute ? Theme.ruecklagen : Color.clear)
+
+        return Button {
+            waehle(tag)
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(String(tag))
+                        .font(.zahl(14, .semibold))
+                        .foregroundStyle(st == .heute ? Theme.ruecklagen : (st == .erledigt ? Theme.leise : Theme.text))
+                    Spacer()
+                    if eingang {
+                        Circle().fill(Theme.einnahmen).frame(width: 6, height: 6)
+                    }
+                }
+                if !posten.isEmpty {
+                    Text(summe.euroGerundet)
+                        .font(.system(size: 11, weight: .bold))
+                        .monospacedDigit()
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .foregroundStyle(st == .erledigt ? Theme.gedaempft : Theme.akzentText)
+                        .background(st == .erledigt ? Theme.spur : Theme.akzent.opacity(0.18),
+                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    Text(posten.count == 1 ? posten[0].posten.name : "\(posten.count) Zahlungen")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.leise)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(9)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
+            .background(hintergrund, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(rahmen, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Tagesdetail
+
+private struct TagesDetail: View {
+    let jahr: Int
+    let monat: Int
+    let tag: Int
+    let buchungen: [Buchung]
+
+    var body: some View {
+        let amTag = buchungen.filter { $0.tag == tag }
+        let ohneTag = buchungen.filter { $0.tag == nil }
+        let summe = amTag.filter { !$0.istEinnahme }.reduce(0.0) { $0 + $1.betrag }
+        let datum = Monate.datum(jahr: jahr, monat: monat, tag: tag)
+        Karte(polsterung: 24) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(datum.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Monate.deutsch)))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.gedaempft)
+                Text(summe.euro)
+                    .font(.zahl(36))
+                    .monospacedDigit()
+            }
+            if amTag.isEmpty {
+                LeerHinweis(text: "An diesem Tag wird nichts abgebucht.")
+            }
+            ForEach(amTag) { b in
+                HStack(spacing: 12) {
+                    IconBadge(symbol: b.posten.kategorie.symbol, farbe: b.posten.kategorie.farbe, groesse: 32)
+                    Text(b.posten.name)
+                        .font(.system(size: 14))
+                        .lineLimit(1)
+                    Spacer()
+                    Text((b.istEinnahme ? "+ " : "") + b.betrag.euro)
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(b.istEinnahme ? Theme.einnahmen : Theme.text)
+                }
+            }
+            if !ohneTag.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Ohne festen Tag")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.gedaempft)
+                    ForEach(ohneTag) { b in
+                        HStack {
+                            Text(b.posten.name).font(.system(size: 13))
+                            Spacer()
+                            Text(b.betrag.euro).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                        }
+                    }
+                }
+                .padding(14)
+                .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+        }
+    }
+}
+
+// MARK: - Jahresvorschau
+
+private struct Jahresvorschau: View {
+    @Environment(Store.self) private var store
+    @Binding var bearbeiten: Posten?
+
+    var body: some View {
+        let zahlungen = store.daten.posten.anstehendeJahreszahlungen()
+        let werte: [MonatsSumme] = Monate.naechsteMonate(12).map { d in
+            let j = Monate.kalender.component(.year, from: d)
+            let m = Monate.kalender.component(.month, from: d)
+            let summe = zahlungen.filter { $0.jahr == j && $0.monat == m }.reduce(0.0) { $0 + $1.betrag }
+            return MonatsSumme(datum: d, summe: summe)
+        }
+        let ruecklage = store.kennzahlen.ruecklagen
+        let fehlend = store.daten.posten.ohneFaelligkeitsmonat
+
+        Karte(polsterung: 24) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Jahres- & Quartalszahlungen · nächste 12 Monate")
+                    .font(.system(size: 15, weight: .semibold))
+                Spacer()
+                Text("Du legst monatlich \(ruecklage.euro) zurück")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.gedaempft)
+            }
+            Chart {
+                ForEach(werte) { w in
+                    BarMark(x: .value("Monat", w.datum, unit: .month),
+                            y: .value("Betrag", w.summe))
+                        .foregroundStyle(Theme.ruecklagen.gradient)
+                        .cornerRadius(6)
+                }
+                if ruecklage > 0 {
+                    RuleMark(y: .value("Monatliche Rücklage", ruecklage))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        .foregroundStyle(Theme.gedaempft)
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .month)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.abbreviated), centered: true)
+                }
+            }
+            .chartYAxis {
+                AxisMarks { wert in
+                    AxisGridLine().foregroundStyle(Theme.rand)
+                    AxisValueLabel {
+                        if let v = wert.as(Double.self) {
+                            Text(v.euroGerundet)
+                        }
+                    }
+                }
+            }
+            .frame(height: 180)
+
+            if zahlungen.isEmpty && fehlend.isEmpty {
+                LeerHinweis(text: "In den nächsten 12 Monaten stehen keine Jahreszahlungen an.")
+            }
+            FlowZeilen {
+                ForEach(zahlungen) { z in
+                    Chip(text: "\(z.kurzText) · \(z.posten.name) · \(z.betrag.euroGerundet)")
+                }
+                ForEach(fehlend) { p in
+                    Button {
+                        bearbeiten = p
+                    } label: {
+                        Text("\(p.name): Monat ergänzen")
+                            .font(.system(size: 12, weight: .bold))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(Theme.aufAkzent)
+                            .background(Theme.akzent, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+/// Einfaches Umbruch-Layout für Chips.
+struct FlowZeilen: Layout {
+    var abstand: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let breite = proposal.width ?? 600
+        var x: CGFloat = 0, y: CGFloat = 0, zeile: CGFloat = 0
+        for s in subviews {
+            let g = s.sizeThatFits(.unspecified)
+            if x > 0 && x + g.width > breite {
+                x = 0
+                y += zeile + abstand
+                zeile = 0
+            }
+            x += g.width + abstand
+            zeile = max(zeile, g.height)
+        }
+        return CGSize(width: breite, height: y + zeile)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, zeile: CGFloat = 0
+        for s in subviews {
+            let g = s.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + g.width > bounds.maxX {
+                x = bounds.minX
+                y += zeile + abstand
+                zeile = 0
+            }
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(g))
+            x += g.width + abstand
+            zeile = max(zeile, g.height)
+        }
+    }
+}

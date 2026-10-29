@@ -1,0 +1,161 @@
+import Foundation
+
+/// Ein Monat im Verlauf: geplante Werte, bestätigte Buchungen und der echte Kontostand.
+struct MonatsEintrag: Identifiable, Codable, Hashable {
+    /// Schlüssel im Format "2026-09".
+    var id: String
+    var einnahmen = 0.0
+    var fixkosten = 0.0
+    var ruecklagen = 0.0
+    var sparen = 0.0
+    /// Tatsächlicher Kontostand am Monatsende (optional, manuell).
+    var kontostand: Double? = nil
+    var notiz = ""
+    /// Posten, deren Buchung in diesem Monat bestätigt (abgehakt) wurde.
+    var bestaetigt: [UUID] = []
+    var abgeschlossen = false
+
+    init(id: String) {
+        self.id = id
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, notiz, bestaetigt, abgeschlossen
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        einnahmen = try c.decodeIfPresent(Double.self, forKey: .einnahmen) ?? 0
+        fixkosten = try c.decodeIfPresent(Double.self, forKey: .fixkosten) ?? 0
+        ruecklagen = try c.decodeIfPresent(Double.self, forKey: .ruecklagen) ?? 0
+        sparen = try c.decodeIfPresent(Double.self, forKey: .sparen) ?? 0
+        kontostand = try c.decodeIfPresent(Double.self, forKey: .kontostand)
+        notiz = try c.decodeIfPresent(String.self, forKey: .notiz) ?? ""
+        bestaetigt = try c.decodeIfPresent([UUID].self, forKey: .bestaetigt) ?? []
+        abgeschlossen = try c.decodeIfPresent(Bool.self, forKey: .abgeschlossen) ?? false
+    }
+
+    mutating func uebernehme(_ k: Kennzahlen) {
+        einnahmen = k.einnahmen
+        fixkosten = k.fixkosten
+        ruecklagen = k.ruecklagen
+        sparen = k.sparen
+    }
+
+    var ausgaben: Double { fixkosten + ruecklagen }
+    var frei: Double { Zahl.cent(einnahmen - fixkosten - ruecklagen - sparen) }
+
+    var jahr: Int { teile.jahr }
+    var monat: Int { teile.monat }
+
+    private var teile: (jahr: Int, monat: Int) {
+        let t = id.split(separator: "-").compactMap { Int($0) }
+        let jahr = t.first ?? 2026
+        let monat = t.count > 1 ? t[1] : 1
+        return (jahr, monat)
+    }
+
+    var datum: Date { Monate.datum(jahr: jahr, monat: monat) }
+    var titel: String { Monate.titel(jahr: jahr, monat: monat) }
+
+    static func schluessel(jahr: Int, monat: Int) -> String {
+        "\(jahr)-" + (monat < 10 ? "0\(monat)" : "\(monat)")
+    }
+
+    static func schluessel(fuer datum: Date) -> String {
+        let c = Monate.kalender.dateComponents([.year, .month], from: datum)
+        return schluessel(jahr: c.year ?? 2026, monat: c.month ?? 1)
+    }
+}
+
+/// Ein Sparziel, z. B. Notgroschen oder Urlaub.
+struct Sparziel: Identifiable, Codable, Hashable {
+    var id: UUID
+    var name: String
+    var symbol: String
+    /// Zielbetrag. `nil` = automatisch drei Monatsausgaben (Notgroschen).
+    var zielbetrag: Double?
+    /// Bereits angespart.
+    var stand: Double
+    /// Geplante monatliche Sparrate für dieses Ziel.
+    var monatlich: Double
+
+    init(id: UUID = UUID(), name: String, symbol: String = "target", zielbetrag: Double?, stand: Double = 0, monatlich: Double = 0) {
+        self.id = id
+        self.name = name
+        self.symbol = symbol
+        self.zielbetrag = zielbetrag
+        self.stand = stand
+        self.monatlich = monatlich
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, symbol, zielbetrag, stand, monatlich
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Ziel"
+        symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? "target"
+        zielbetrag = try c.decodeIfPresent(Double.self, forKey: .zielbetrag)
+        stand = try c.decodeIfPresent(Double.self, forKey: .stand) ?? 0
+        monatlich = try c.decodeIfPresent(Double.self, forKey: .monatlich) ?? 0
+    }
+
+    static func notgroschen() -> Sparziel {
+        Sparziel(name: "Notgroschen", symbol: "shield.lefthalf.filled", zielbetrag: nil)
+    }
+
+    /// Zielbetrag; beim automatischen Ziel drei Monatsausgaben.
+    func ziel(bei k: Kennzahlen) -> Double {
+        zielbetrag ?? Zahl.cent(k.ausgaben * 3)
+    }
+
+    func anteil(bei k: Kennzahlen) -> Double {
+        let z = ziel(bei: k)
+        guard z > 0 else { return 0 }
+        return min(max(stand / z, 0), 1)
+    }
+
+    /// Monate bis zum Ziel bei gegebener Rate; `nil`, wenn ohne Rate nicht erreichbar.
+    func monateBisZiel(bei k: Kennzahlen, zusaetzlich: Double = 0) -> Int? {
+        let rest = ziel(bei: k) - stand
+        if rest <= 0 { return 0 }
+        let rate = monatlich + zusaetzlich
+        guard rate > 0 else { return nil }
+        return Int((rest / rate).rounded(.up))
+    }
+}
+
+/// Alles, was die App speichert.
+struct AppDaten: Codable {
+    var version: Int
+    var posten: [Posten]
+    var verlauf: [MonatsEintrag]
+    var ziele: [Sparziel]
+    /// Zeitpunkt der letzten Änderung.
+    var geaendert: Date
+
+    init(posten: [Posten] = [], verlauf: [MonatsEintrag] = [], ziele: [Sparziel] = [], geaendert: Date = Date()) {
+        self.version = 2
+        self.posten = posten
+        self.verlauf = verlauf
+        self.ziele = ziele
+        self.geaendert = geaendert
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case version, posten, verlauf, ziele, geaendert
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        posten = try c.decodeIfPresent([Posten].self, forKey: .posten) ?? []
+        verlauf = try c.decodeIfPresent([MonatsEintrag].self, forKey: .verlauf) ?? []
+        ziele = try c.decodeIfPresent([Sparziel].self, forKey: .ziele) ?? []
+        geaendert = try c.decodeIfPresent(Date.self, forKey: .geaendert) ?? .distantPast
+    }
+}

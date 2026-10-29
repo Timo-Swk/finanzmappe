@@ -1,0 +1,50 @@
+import Foundation
+import UserNotifications
+
+/// Mitteilungen am Vorabend von Abbuchungen.
+enum Erinnerungen {
+    private static let praefix = "finanzmappe.erinnerung."
+
+    /// Mitteilungen gibt es nur in der installierten App (nicht beim Start aus Xcode/Terminal).
+    private static var verfuegbar: Bool {
+        Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil
+    }
+
+    static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double) async {
+        guard verfuegbar else { return }
+        let center = UNUserNotificationCenter.current()
+        let alte = await center.pendingNotificationRequests()
+            .map(\.identifier)
+            .filter { $0.hasPrefix(praefix) }
+        center.removePendingNotificationRequests(withIdentifiers: alte)
+        guard an else { return }
+
+        let erlaubt = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        guard erlaubt else { return }
+
+        let kal = Monate.kalender
+        let jetzt = Date()
+        // Gruppiert nach Tag: alle Abbuchungen der nächsten zwei Monate.
+        let nachTag = Dictionary(grouping: posten.naechsteBuchungen(monate: 2).filter { $0.betrag >= abBetrag },
+                                 by: { kal.startOfDay(for: $0.datum) })
+        for (tag, buchungen) in nachTag {
+            guard let vorabend = kal.date(byAdding: .day, value: -1, to: tag),
+                  let zeitpunkt = kal.date(bySettingHour: 18, minute: 0, second: 0, of: vorabend),
+                  zeitpunkt > jetzt else { continue }
+            let summe = buchungen.reduce(0.0) { $0 + $1.betrag }
+            let inhalt = UNMutableNotificationContent()
+            inhalt.title = "Morgen wird abgebucht"
+            if buchungen.count == 1, let b = buchungen.first {
+                inhalt.body = "\(b.posten.name) · \(b.betrag.euro)"
+            } else {
+                let namen = buchungen.prefix(3).map(\.posten.name).joined(separator: ", ")
+                inhalt.body = "\(buchungen.count) Zahlungen · \(summe.euro) (\(namen)\(buchungen.count > 3 ? " …" : ""))"
+            }
+            inhalt.sound = .default
+            let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
+            let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)
+            let id = praefix + String(Int(tag.timeIntervalSince1970))
+            try? await center.add(UNNotificationRequest(identifier: id, content: inhalt, trigger: ausloeser))
+        }
+    }
+}

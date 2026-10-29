@@ -1,0 +1,38 @@
+# Finanzmappe – Hinweise für die Weiterentwicklung
+
+Native macOS-App (SwiftUI, Swift Package, macOS 14+). Oberfläche und Code-Bezeichner sind **deutsch**.
+Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude machen und installiert sie per Update-Knopf.
+
+## Grundregeln
+
+- **Keine persönlichen Finanzdaten ins Repository** (keine Beträge, Namen von Verträgen o. Ä. im Code oder in Tests).
+  Die Daten liegen nur lokal in `~/Library/Application Support/Finanzmappe/daten.json`.
+- Datenformat (`AppDaten`, `Posten`, `MonatsEintrag`, `Sparziel`) nur **abwärtskompatibel** erweitern:
+  neue Felder mit `decodeIfPresent` und Standardwert. Nie Felder umbenennen.
+- Swift-5-Sprachmodus (`swift-tools-version: 5.9`). Kein Xcode-Projekt, nur `Package.swift`.
+- Farben/Schriften nur über `Theme` (Design/Theme.swift); jede Farbe hat Hell- und Dunkel-Variante.
+
+## Aufbau
+
+- `App/` – Einstieg (`FinanzmappeApp`: Fenster + Menüleiste + Befehle), `RootView` mit Seitenleiste, Willkommen
+- `Model/` – Datentypen, Berechnungen (`Kennzahlen`, Buchungen, Szenario), `Store` (Laden/Speichern)
+- `Design/` – `Theme`, wiederverwendbare Komponenten (`Seite`, `Karte`, `Chip`, Ring, Balken …)
+- `Ansichten/` – eine Datei pro Bereich
+- `Dienste/` – `Updater` (GitHub-Releases), `Erinnerungen` (Mitteilungen)
+
+## Release-Ablauf
+
+Push auf `main` → GitHub Actions (`.github/workflows/build.yml`) baut auf `macos-latest` und erstellt Release `build-<run_number>`
+mit `Finanzmappe.zip`. Version = `2.0.<run_number>`. Die App prüft `releases/latest` und vergleicht die Build-Nummer.
+
+In dieser Umgebung gibt es keinen Swift-Compiler: **Der CI-Build ist der Compiler.**
+Nach dem Push den Build prüfen:
+
+```sh
+SHA=$(git rev-parse HEAD)
+gh api repos/Timo-Swk/finanzmappe/commits/$SHA/check-runs --jq '.check_runs[] | {name, status, conclusion, id}'
+gh api repos/Timo-Swk/finanzmappe/check-runs/<id>/annotations --jq '.[].message'
+```
+
+Bei Fehlern schreibt der Workflow die Compiler-Meldungen als Annotationen (Schritt „Compilerfehler melden“).
+Erst dem Nutzer Bescheid geben, wenn ein Release mit grünem Build existiert.
