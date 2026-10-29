@@ -39,3 +39,14 @@ gh api repos/Timo-Swk/finanzmappe/check-runs/<id>/annotations --jq '.[].message'
 
 Bei Fehlern schreibt der Workflow die Compiler-Meldungen als Annotationen (Schritt „Compilerfehler melden“).
 Erst dem Nutzer Bescheid geben, wenn ein Release mit grünem Build existiert.
+
+## Ideen für später (mit Timo besprochen, noch nicht gebaut)
+
+- **Budget-Töpfe**: frei verfügbares Geld auf variable Ausgaben (Lebensmittel, Tanken, Freizeit) verteilen.
+- **Brutto-Netto-Rechner** („wie Bruno“): Lohnsteuer/Soli/KiSt nach amtlichem Programmablaufplan des BMF,
+  Sozialabgaben (KV inkl. Zusatzbeitrag der eigenen Kasse, PV mit Kinderlosenzuschlag/Kinderabschlägen, RV, AV,
+  Beitragsbemessungsgrenzen). Netto als Gehalt-Posten übernehmen, Gehaltserhöhung brutto im Szenario.
+  Aktualität: Rechenweg ändert sich jährlich → jährliches App-Update; Idee: geplante Aufgabe im Dezember,
+  die den neuen PAP einbaut und gegen BMF-Prüfwerte testet. Offen: Umfang (nur eigener Fall vs. alles inkl.
+  Dienstwagen, Midijob, PKV, Freibeträge).
+- Später evtl.: Vertragslaufzeiten/Kündigungsfristen, Preisänderungen pro Posten, Monatsbericht als PDF, Touch-ID-Sperre.
