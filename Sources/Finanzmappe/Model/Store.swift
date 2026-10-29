@@ -1,8 +1,11 @@
 import Foundation
 import Observation
 
-/// Hält alle Daten und speichert sie lokal auf dem Mac unter
-/// ~/Library/Application Support/Finanzmappe/daten.json
+/// Hält alle Daten und speichert sie lokal auf dem Mac – standardmäßig unter
+/// Dokumente/Finanzmappe/Finanzmappe.json. Der Ordner lässt sich in den Einstellungen ändern.
+///
+/// Im Unterordner „Sicherungen“ liegt täglich eine Kopie (die letzten 30 Tage)
+/// sowie eine Kopie vor jedem Import oder Löschen.
 ///
 /// Die Datei ist kompatibel zu Version 1 der App: neue Felder werden beim
 /// Laden ergänzt, nichts geht verloren.
@@ -12,9 +15,25 @@ final class Store {
     /// Hinweis, der einmal angezeigt wird.
     var meldung: String? = nil
 
-    let datenOrdner: URL
-    let datenDatei: URL
-    private let sicherungsDatei: URL
+    private(set) var datenOrdner: URL
+
+    var datenDatei: URL { datenOrdner.appendingPathComponent(Store.dateiname) }
+    var sicherungsOrdner: URL { datenOrdner.appendingPathComponent("Sicherungen", isDirectory: true) }
+
+    static let dateiname = "Finanzmappe.json"
+    private static let ordnerSchluessel = "datenOrdnerPfad"
+    private static let maxSicherungen = 30
+
+    static var standardOrdner: URL {
+        URL.documentsDirectory.appendingPathComponent("Finanzmappe", isDirectory: true)
+    }
+
+    /// Speicherort von Version 1 – wird beim ersten Start übernommen.
+    private static var alteDatei: URL {
+        URL.applicationSupportDirectory
+            .appendingPathComponent("Finanzmappe", isDirectory: true)
+            .appendingPathComponent("daten.json")
+    }
 
     private static let encoder: JSONEncoder = {
         let e = JSONEncoder()
@@ -25,19 +44,65 @@ final class Store {
     private static let decoder = JSONDecoder()
 
     init() {
-        let ordner = URL.applicationSupportDirectory.appendingPathComponent("Finanzmappe", isDirectory: true)
-        try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let gespeichert = UserDefaults.standard.string(forKey: Store.ordnerSchluessel)
+        let ordner = gespeichert.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? Store.standardOrdner
+        try? fm.createDirectory(at: ordner, withIntermediateDirectories: true)
         datenOrdner = ordner
-        datenDatei = ordner.appendingPathComponent("daten.json")
-        sicherungsDatei = ordner.appendingPathComponent("sicherung.json")
 
-        if let data = try? Data(contentsOf: datenDatei),
+        let datei = ordner.appendingPathComponent(Store.dateiname)
+        // Daten aus Version 1 einmalig an den neuen Ort übernehmen.
+        if !fm.fileExists(atPath: datei.path), fm.fileExists(atPath: Store.alteDatei.path) {
+            try? fm.copyItem(at: Store.alteDatei, to: datei)
+        }
+
+        if let data = try? Data(contentsOf: datei),
            let geladen = try? Store.decoder.decode(AppDaten.self, from: data) {
             daten = geladen
         } else {
             daten = AppDaten(geaendert: .distantPast)
         }
         pruefen()
+    }
+
+    // MARK: Speicherort
+
+    /// Zieht die Daten in einen anderen Ordner um.
+    func verschiebeSpeicherort(nach neuerOrdner: URL) {
+        let fm = FileManager.default
+        let alterOrdner = datenOrdner
+        guard neuerOrdner.standardizedFileURL != alterOrdner.standardizedFileURL else { return }
+        do {
+            try fm.createDirectory(at: neuerOrdner, withIntermediateDirectories: true)
+            let ziel = neuerOrdner.appendingPathComponent(Store.dateiname)
+            if fm.fileExists(atPath: ziel.path) {
+                // Dort liegt schon eine Finanzmappe: vorher sichern, damit nichts verloren geht.
+                let stempel = Store.zeitstempel()
+                try? fm.moveItem(at: ziel, to: neuerOrdner.appendingPathComponent("Finanzmappe-vorher-\(stempel).json"))
+            }
+            datenOrdner = neuerOrdner
+            UserDefaults.standard.set(neuerOrdner.path, forKey: Store.ordnerSchluessel)
+            speichernLokal()
+            // Sicherungen mitnehmen.
+            let alteSicherungen = alterOrdner.appendingPathComponent("Sicherungen", isDirectory: true)
+            if fm.fileExists(atPath: alteSicherungen.path), !fm.fileExists(atPath: sicherungsOrdner.path) {
+                try? fm.copyItem(at: alteSicherungen, to: sicherungsOrdner)
+            }
+            meldung = "Deine Daten liegen jetzt in „\(neuerOrdner.lastPathComponent)“. Der alte Ordner bleibt als Kopie bestehen."
+        } catch {
+            datenOrdner = alterOrdner
+            meldung = "Umzug fehlgeschlagen: \(error.localizedDescription)"
+        }
+    }
+
+    func speicherortZuruecksetzen() {
+        UserDefaults.standard.removeObject(forKey: Store.ordnerSchluessel)
+        verschiebeSpeicherort(nach: Store.standardOrdner)
+        UserDefaults.standard.removeObject(forKey: Store.ordnerSchluessel)
+    }
+
+    var istStandardOrdner: Bool {
+        datenOrdner.standardizedFileURL == Store.standardOrdner.standardizedFileURL
     }
 
     // MARK: Abgeleitete Werte
@@ -200,18 +265,55 @@ final class Store {
 
     private func speichernLokal() {
         do {
+            try FileManager.default.createDirectory(at: datenOrdner, withIntermediateDirectories: true)
             let data = try Store.encoder.encode(daten)
             try data.write(to: datenDatei, options: .atomic)
+            taeglicheSicherung(data)
         } catch {
             meldung = "Speichern fehlgeschlagen: \(error.localizedDescription)"
         }
     }
 
-    /// Legt vor Import oder Löschen eine Sicherung des bisherigen Stands an.
-    private func sichern() {
-        if let data = try? Store.encoder.encode(daten) {
-            try? data.write(to: sicherungsDatei, options: .atomic)
+    private static func zeitstempel() -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd_HH-mm"
+        return f.string(from: Date())
+    }
+
+    private static func tagesstempel() -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+
+    /// Einmal pro Tag eine Kopie in „Sicherungen“; ältere als die letzten 30 werden entfernt.
+    private func taeglicheSicherung(_ data: Data) {
+        guard !istLeer else { return }
+        let fm = FileManager.default
+        let datei = sicherungsOrdner.appendingPathComponent("Finanzmappe-\(Store.tagesstempel()).json")
+        guard !fm.fileExists(atPath: datei.path) else { return }
+        try? fm.createDirectory(at: sicherungsOrdner, withIntermediateDirectories: true)
+        try? data.write(to: datei, options: .atomic)
+
+        let taeglich = ((try? fm.contentsOfDirectory(atPath: sicherungsOrdner.path)) ?? [])
+            .filter { $0.hasPrefix("Finanzmappe-") && $0.hasSuffix(".json") && !$0.contains("vor-") }
+            .sorted()
+        if taeglich.count > Store.maxSicherungen {
+            for name in taeglich.prefix(taeglich.count - Store.maxSicherungen) {
+                try? fm.removeItem(at: sicherungsOrdner.appendingPathComponent(name))
+            }
         }
+    }
+
+    /// Legt vor Import oder Löschen eine Sicherung des bisherigen Stands an.
+    private func sichern(anlass: String) {
+        guard !istLeer || !daten.verlauf.isEmpty else { return }
+        guard let data = try? Store.encoder.encode(daten) else { return }
+        try? FileManager.default.createDirectory(at: sicherungsOrdner, withIntermediateDirectories: true)
+        let datei = sicherungsOrdner.appendingPathComponent("Finanzmappe-vor-\(anlass)-\(Store.zeitstempel()).json")
+        try? data.write(to: datei, options: .atomic)
     }
 
     // MARK: Datensicherung
@@ -226,7 +328,7 @@ final class Store {
         do {
             let data = try Data(contentsOf: url)
             let neu = try Store.decoder.decode(AppDaten.self, from: data)
-            sichern()
+            sichern(anlass: "Import")
             daten = neu
             geaendert()
             meldung = "\(neu.posten.count) Posten importiert."
@@ -236,9 +338,9 @@ final class Store {
     }
 
     func allesLoeschen() {
-        sichern()
+        sichern(anlass: "Loeschen")
         daten = AppDaten()
         speichernLokal()
-        meldung = "Alle Daten wurden gelöscht. Eine Sicherung liegt unter „sicherung.json“ im Datenordner."
+        meldung = "Alle Daten wurden gelöscht. Eine Sicherung liegt im Ordner „Sicherungen“."
     }
 }

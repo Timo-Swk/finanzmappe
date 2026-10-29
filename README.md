@@ -44,5 +44,6 @@ Oder `Package.swift` in Xcode öffnen und ▶︎ drücken.
 
 ## Daten
 
-`~/Library/Application Support/Finanzmappe/daten.json` – lesbares JSON, kompatibel zu Version 1.
-Sicherungen über *Daten & Einstellungen → Sicherung exportieren*.
+`Dokumente/Finanzmappe/Finanzmappe.json` – lesbares JSON, kompatibel zu Version 1 (wird beim ersten Start automatisch übernommen).
+Der Ordner lässt sich unter *Daten & Einstellungen → Speicherort* ändern.
+Im Unterordner `Sicherungen` legt die App täglich eine Kopie ab (die letzten 30 Tage).

@@ -270,7 +270,7 @@ struct WillkommenView: View {
                 Text("Willkommen bei der Finanzmappe")
                     .font(.zahl(30))
                     .foregroundStyle(Theme.text)
-                Text("Deine Daten bleiben nur auf diesem Mac. Starte mit einer Sicherung\noder lege deine Posten selbst an.")
+                Text("Deine Daten bleiben auf diesem Mac – im Ordner Dokumente/Finanzmappe.\nStarte mit deiner Sicherung oder lege deine Posten selbst an.")
                     .font(.system(size: 14))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.gedaempft)

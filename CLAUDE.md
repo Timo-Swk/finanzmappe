@@ -6,7 +6,10 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
 ## Grundregeln
 
 - **Keine persönlichen Finanzdaten ins Repository** (keine Beträge, Namen von Verträgen o. Ä. im Code oder in Tests).
-  Die Daten liegen nur lokal in `~/Library/Application Support/Finanzmappe/daten.json`.
+  Die Daten liegen nur lokal in `~/Documents/Finanzmappe/Finanzmappe.json` (Ordner in den Einstellungen änderbar,
+  Pfad in UserDefaults `datenOrdnerPfad`), tägliche Sicherungen in `Sicherungen/`. Version 1 lag unter
+  `~/Library/Application Support/Finanzmappe/daten.json` und wird beim ersten Start einmalig kopiert.
+  Der GitHub-Lese-Schlüssel liegt bewusst getrennt in `~/Library/Application Support/Finanzmappe/github-token`.
 - Datenformat (`AppDaten`, `Posten`, `MonatsEintrag`, `Sparziel`) nur **abwärtskompatibel** erweitern:
   neue Felder mit `decodeIfPresent` und Standardwert. Nie Felder umbenennen.
 - Swift-5-Sprachmodus (`swift-tools-version: 5.9`). Kein Xcode-Projekt, nur `Package.swift`.

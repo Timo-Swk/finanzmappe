@@ -54,6 +54,33 @@ struct DatenView: View {
                 }
             }
             Section {
+                LabeledContent("Ordner") {
+                    Text(lesbarerPfad(store.datenOrdner))
+                        .textSelection(.enabled)
+                }
+                HStack {
+                    Button("Im Finder zeigen") {
+                        NSWorkspace.shared.activateFileViewerSelecting([store.datenDatei])
+                    }
+                    Button("Anderen Ordner wählen …") {
+                        ordnerWaehlen()
+                    }
+                    if !store.istStandardOrdner {
+                        Button("Zurück zu Dokumente") {
+                            store.speicherortZuruecksetzen()
+                        }
+                    }
+                }
+            } header: {
+                Text("Speicherort")
+            } footer: {
+                Text("Deine Daten liegen in der Datei „\(Store.dateiname)“. Liegt der Ordner in iCloud Drive (z. B. weil „Dokumente“ mit iCloud synchronisiert wird), ist er automatisch auch dort gesichert.")
+            }
+            Section {
+                Button("Sicherungsordner öffnen") {
+                    try? FileManager.default.createDirectory(at: store.sicherungsOrdner, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(store.sicherungsOrdner)
+                }
                 Button("Sicherung exportieren …") {
                     exportDokument = JSONDokument(daten: store.exportDaten())
                     zeigeExporter = true
@@ -61,18 +88,10 @@ struct DatenView: View {
                 Button("Sicherung importieren …") {
                     zeigeImporter = true
                 }
-                LabeledContent("Datei") {
-                    Text(store.datenDatei.path(percentEncoded: false)
-                        .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                        .textSelection(.enabled)
-                }
-                Button("Im Finder zeigen") {
-                    NSWorkspace.shared.activateFileViewerSelecting([store.datenDatei])
-                }
             } header: {
                 Text("Datensicherung")
             } footer: {
-                Text("Deine Daten liegen nur auf diesem Mac – kein Server, keine Cloud. Time Machine sichert sie automatisch mit.")
+                Text("Die App legt jeden Tag automatisch eine Kopie im Unterordner „Sicherungen“ an und behält die letzten 30 – zusätzlich vor jedem Import oder Löschen.")
             }
             Section("Info") {
                 LabeledContent("Posten", value: String(store.daten.posten.count))
@@ -116,6 +135,26 @@ struct DatenView: View {
         }
         .confirmationDialog("Wirklich alle Daten löschen?", isPresented: $loeschenBestaetigen, titleVisibility: .visible) {
             Button("Alles löschen", role: .destructive) { store.allesLoeschen() }
+        }
+    }
+
+    // MARK: Speicherort
+
+    private func lesbarerPfad(_ url: URL) -> String {
+        url.path(percentEncoded: false).replacingOccurrences(of: NSHomeDirectory(), with: "~")
+    }
+
+    private func ordnerWaehlen() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Hier speichern"
+        panel.message = "Wähle den Ordner, in dem die Finanzmappe ihre Daten ablegen soll."
+        panel.directoryURL = store.datenOrdner.deletingLastPathComponent()
+        if panel.runModal() == .OK, let url = panel.url {
+            store.verschiebeSpeicherort(nach: url)
         }
     }
 
