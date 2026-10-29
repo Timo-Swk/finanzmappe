@@ -53,6 +53,9 @@ struct RootView: View {
     @AppStorage("willkommenErledigt") private var willkommenErledigt = false
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
     @AppStorage("erinnerungenAb") private var erinnerungenAb = 0.0
+    @AppStorage("abschlussErinnerung") private var abschlussErinnerung = false
+    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    @State private var monatsabschlussVersatz = 0
 
     var body: some View {
         Group {
@@ -91,19 +94,32 @@ struct RootView: View {
             await updater.automatischPruefen()
         }
         .task {
-            // Monatswechsel erkennen, solange die App läuft.
+            // Monatswechsel erkennen und offene Vormonate ggf. abschließen, solange die App läuft.
             while !Task.isCancelled {
+                monatePruefen()
                 try? await Task.sleep(for: .seconds(300))
-                store.pruefen()
             }
         }
+        .onChange(of: autoAbschlussTage) { _, _ in monatePruefen() }
+        .onChange(of: auswahl) { _, neu in
+            if neu != .monat { monatsabschlussVersatz = 0 }
+        }
         .task(id: erinnerungsSchluessel) {
-            await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn, abBetrag: erinnerungenAb)
+            await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn,
+                                             abBetrag: erinnerungenAb, monatsabschluss: abschlussErinnerung)
+        }
+    }
+
+    private func monatePruefen() {
+        store.pruefen()
+        let geschlossen = store.automatischAbschliessen(nachTagen: autoAbschlussTage)
+        if !geschlossen.isEmpty {
+            NSLog("Finanzmappe: automatisch abgeschlossen: \(geschlossen.joined(separator: ", "))")
         }
     }
 
     private var erinnerungsSchluessel: String {
-        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(erinnerungenAb)"
+        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(erinnerungenAb)-\(abschlussErinnerung)"
     }
 
     private var meldungSichtbar: Binding<Bool> {
@@ -116,9 +132,9 @@ struct RootView: View {
     @ViewBuilder
     private var inhalt: some View {
         switch auswahl {
-        case .uebersicht: UebersichtView(auswahl: $auswahl)
+        case .uebersicht: UebersichtView(auswahl: $auswahl, monatsabschlussVersatz: $monatsabschlussVersatz)
         case .kalender: KalenderView()
-        case .monat: MonatsabschlussView()
+        case .monat: MonatsabschlussView(startVersatz: monatsabschlussVersatz)
         case .ziele: ZieleView()
         case .verlauf: VerlaufView()
         case .einnahmen: PostenListeView(art: .einnahme)

@@ -14,13 +14,15 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     /// Posten, deren Buchung in diesem Monat bestätigt (abgehakt) wurde.
     var bestaetigt: [UUID] = []
     var abgeschlossen = false
+    /// Von der App automatisch abgeschlossen (nicht von Hand).
+    var automatisch = false
 
     init(id: String) {
         self.id = id
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, notiz, bestaetigt, abgeschlossen
+        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, notiz, bestaetigt, abgeschlossen, automatisch
     }
 
     init(from decoder: Decoder) throws {
@@ -34,6 +36,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
         notiz = try c.decodeIfPresent(String.self, forKey: .notiz) ?? ""
         bestaetigt = try c.decodeIfPresent([UUID].self, forKey: .bestaetigt) ?? []
         abgeschlossen = try c.decodeIfPresent(Bool.self, forKey: .abgeschlossen) ?? false
+        automatisch = try c.decodeIfPresent(Bool.self, forKey: .automatisch) ?? false
     }
 
     mutating func uebernehme(_ k: Kennzahlen) {

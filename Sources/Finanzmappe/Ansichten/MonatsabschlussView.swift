@@ -2,9 +2,14 @@ import SwiftUI
 
 struct MonatsabschlussView: View {
     @Environment(Store.self) private var store
-    @State private var versatz = 0
+    @State private var versatz: Int
     @State private var kontostandText = ""
     @State private var notiz = ""
+    @State private var kontostandNachtragen = false
+
+    init(startVersatz: Int = 0) {
+        _versatz = State(initialValue: startVersatz)
+    }
 
     var body: some View {
         let ym = Monate.verschoben(um: versatz)
@@ -86,19 +91,22 @@ struct MonatsabschlussView: View {
             }
         }
         .onAppear { ladeEingaben() }
-        .onChange(of: versatz) { _, _ in ladeEingaben() }
+        .onChange(of: versatz) { _, _ in
+            kontostandNachtragen = false
+            ladeEingaben()
+        }
     }
 
     @ViewBuilder
     private func abschlussKarte(ym: (jahr: Int, monat: Int), eintrag: MonatsEintrag?) -> some View {
         Karte(titel: "Abschluss", polsterung: 24) {
-            if let e = eintrag, e.abgeschlossen {
+            if let e = eintrag, e.abgeschlossen, !kontostandNachtragen {
                 HStack(spacing: 10) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 22))
                         .foregroundStyle(Theme.akzentText)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Monat abgeschlossen")
+                        Text(e.automatisch ? "Automatisch abgeschlossen" : "Monat abgeschlossen")
                             .font(.system(size: 14, weight: .semibold))
                         if let k = e.kontostand {
                             Text("Kontostand \(k.euro)")
@@ -112,6 +120,15 @@ struct MonatsabschlussView: View {
                     Text(e.notiz)
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.gedaempft)
+                }
+                if e.automatisch && e.kontostand == nil {
+                    Text("Die geplanten Buchungen wurden als erledigt übernommen. Trag noch deinen Kontostand nach, dann ist der Verlauf vollständig.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.gedaempft)
+                    Button("Kontostand nachtragen") {
+                        kontostandNachtragen = true
+                    }
+                    .buttonStyle(.akzent)
                 }
                 Button("Wieder öffnen") {
                     store.oeffneMonat(jahr: ym.jahr, monat: ym.monat)
@@ -143,6 +160,7 @@ struct MonatsabschlussView: View {
                 Button {
                     store.schliesseMonat(jahr: ym.jahr, monat: ym.monat,
                                          kontostand: Zahl.wert(kontostandText), notiz: notiz)
+                    kontostandNachtragen = false
                 } label: {
                     Text("\(Monate.name(ym.monat)) abschließen")
                         .frame(maxWidth: .infinity)

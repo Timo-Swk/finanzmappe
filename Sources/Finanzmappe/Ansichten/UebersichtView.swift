@@ -4,6 +4,7 @@ import Charts
 struct UebersichtView: View {
     @Environment(Store.self) private var store
     @Binding var auswahl: Bereich
+    @Binding var monatsabschlussVersatz: Int
 
     var body: some View {
         let heute = Monate.heute()
@@ -14,6 +15,10 @@ struct UebersichtView: View {
             .buttonStyle(.akzent)
             .keyboardShortcut("n", modifiers: .command)
         } inhalt: {
+            AbschlussHinweisKarte {
+                monatsabschlussVersatz = -1
+                auswahl = .monat
+            }
             HStack(alignment: .top, spacing: 18) {
                 HeroKarte()
                     .frame(maxWidth: .infinity)
@@ -32,6 +37,81 @@ struct UebersichtView: View {
                 HinweisSpalte(auswahl: $auswahl)
             }
         }
+    }
+}
+
+// MARK: - Monatsabschluss-Hinweis
+
+/// Erinnert am Monatsanfang daran, den Vormonat abzuschließen bzw. den Kontostand nachzutragen.
+private struct AbschlussHinweisKarte: View {
+    @Environment(Store.self) private var store
+    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    @AppStorage("ausgeblendeterAbschlussHinweis") private var ausgeblendet = ""
+    let oeffnen: () -> Void
+
+    var body: some View {
+        if let hinweis = store.abschlussHinweis(nachTagen: autoAbschlussTage) {
+            switch hinweis {
+            case .offen(let e, let rest):
+                karte(symbol: "calendar.badge.exclamationmark",
+                      titel: "\(Monate.name(e.monat)) ist noch nicht abgeschlossen",
+                      text: offenText(rest),
+                      knopf: "Jetzt abschließen",
+                      id: nil)
+            case .automatisch(let e):
+                if ausgeblendet != e.id {
+                    karte(symbol: "checkmark.seal",
+                          titel: "\(Monate.name(e.monat)) wurde automatisch abgeschlossen",
+                          text: "Alle geplanten Buchungen wurden übernommen. Trag noch deinen Kontostand vom Monatsende nach, damit dein Verlauf vollständig ist.",
+                          knopf: "Kontostand nachtragen",
+                          id: e.id)
+                }
+            }
+        }
+    }
+
+    private func offenText(_ rest: Int?) -> String {
+        let basis = "Hake die Buchungen ab und trag deinen Kontostand vom Monatsende ein."
+        guard let rest else { return basis }
+        if rest <= 0 { return basis + " Sonst schließt die App den Monat heute automatisch ab." }
+        if rest == 1 { return basis + " Sonst schließt die App ihn morgen automatisch ab." }
+        return basis + " Sonst schließt die App ihn in \(rest) Tagen automatisch ab."
+    }
+
+    private func karte(symbol: String, titel: String, text: String, knopf: String, id: String?) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            IconBadge(symbol: symbol, farbe: Theme.ruecklagen, groesse: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(titel)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text(text)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.gedaempft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            Button(knopf, action: oeffnen)
+                .buttonStyle(.akzent)
+            if let id {
+                Button {
+                    ausgeblendet = id
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Theme.gedaempft)
+                        .frame(width: 28, height: 28)
+                        .background(Theme.flaeche2, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Hinweis ausblenden")
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+            .strokeBorder(Theme.ruecklagen.opacity(0.3), lineWidth: 1))
     }
 }
 

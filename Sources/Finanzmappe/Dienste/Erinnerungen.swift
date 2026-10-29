@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// Mitteilungen am Vorabend von Abbuchungen.
+/// Mitteilungen am Vorabend von Abbuchungen und am Monatsersten zum Abschluss.
 enum Erinnerungen {
     private static let praefix = "finanzmappe.erinnerung."
 
@@ -10,20 +10,39 @@ enum Erinnerungen {
         Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil
     }
 
-    static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double) async {
+    static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double, monatsabschluss: Bool = false) async {
         guard verfuegbar else { return }
         let center = UNUserNotificationCenter.current()
         let alte = await center.pendingNotificationRequests()
             .map(\.identifier)
             .filter { $0.hasPrefix(praefix) }
         center.removePendingNotificationRequests(withIdentifiers: alte)
-        guard an else { return }
+        guard an || monatsabschluss else { return }
 
         let erlaubt = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         guard erlaubt else { return }
 
         let kal = Monate.kalender
         let jetzt = Date()
+
+        if monatsabschluss {
+            // Am 1. der nächsten zwei Monate um 10 Uhr.
+            for start in Monate.naechsteMonate(3).dropFirst() {
+                guard let zeitpunkt = kal.date(bySettingHour: 10, minute: 0, second: 0, of: start),
+                      zeitpunkt > jetzt,
+                      let vormonat = kal.date(byAdding: .month, value: -1, to: start) else { continue }
+                let name = Monate.name(kal.component(.month, from: vormonat))
+                let inhalt = UNMutableNotificationContent()
+                inhalt.title = "\(name) abschließen"
+                inhalt.body = "Hake die Buchungen ab und trag deinen Kontostand vom Monatsende ein."
+                inhalt.sound = .default
+                let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
+                let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)
+                let id = praefix + "abschluss." + String(Int(start.timeIntervalSince1970))
+                try? await center.add(UNNotificationRequest(identifier: id, content: inhalt, trigger: ausloeser))
+            }
+        }
+        guard an else { return }
         // Gruppiert nach Tag: alle Abbuchungen der nächsten zwei Monate.
         let nachTag = Dictionary(grouping: posten.naechsteBuchungen(monate: 2).filter { $0.betrag >= abBetrag },
                                  by: { kal.startOfDay(for: $0.datum) })

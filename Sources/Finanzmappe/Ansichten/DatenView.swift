@@ -30,6 +30,8 @@ struct DatenView: View {
     @AppStorage("menueleisteAn") private var menueleisteAn = true
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
     @AppStorage("erinnerungenAb") private var erinnerungenAb = 0.0
+    @AppStorage("abschlussErinnerung") private var abschlussErinnerung = false
+    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
 
     @State private var tokenText = ""
     @State private var zeigeImporter = false
@@ -41,6 +43,19 @@ struct DatenView: View {
     var body: some View {
         Form {
             updateSection
+            Section {
+                Picker("Offene Monate automatisch abschließen", selection: $autoAbschlussTage) {
+                    Text("nach 3 Tagen").tag(3)
+                    Text("nach 5 Tagen").tag(5)
+                    Text("nach 10 Tagen").tag(10)
+                    Text("nie").tag(0)
+                }
+                Toggle("Am Monatsersten an den Abschluss erinnern (10 Uhr)", isOn: $abschlussErinnerung)
+            } header: {
+                Text("Monatsabschluss")
+            } footer: {
+                Text("Hast du einen Monat bis dahin nicht selbst abgeschlossen, übernimmt die App alle geplanten Buchungen als erledigt. Den Kontostand kannst du danach jederzeit nachtragen.")
+            }
             Section("Menüleiste & Erinnerungen") {
                 Toggle("Finanzmappe in der Menüleiste zeigen", isOn: $menueleisteAn)
                 Toggle("Am Vorabend an Abbuchungen erinnern (18 Uhr)", isOn: $erinnerungenAn)

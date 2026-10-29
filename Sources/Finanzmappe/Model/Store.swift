@@ -187,13 +187,67 @@ final class Store {
             e.kontostand = kontostand
             e.notiz = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
             e.abgeschlossen = true
+            e.automatisch = false
         }
     }
 
     func oeffneMonat(jahr: Int, monat: Int) {
         mitEintrag(jahr: jahr, monat: monat) { e in
             e.abgeschlossen = false
+            e.automatisch = false
         }
+    }
+
+    /// Schließt vergangene, offene Monate automatisch ab: den Vormonat erst, wenn
+    /// `nachTagen` Tage des neuen Monats vorbei sind, ältere Monate sofort.
+    /// Alle geplanten Buchungen gelten dann als erledigt; der Kontostand bleibt leer.
+    /// `nachTagen == 0` schaltet das ab.
+    @discardableResult
+    func automatischAbschliessen(nachTagen: Int) -> [String] {
+        guard nachTagen > 0, !istLeer else { return [] }
+        let heute = Monate.heute()
+        let aktuell = MonatsEintrag.schluessel(jahr: heute.jahr, monat: heute.monat)
+        let vm = Monate.verschoben(um: -1)
+        let vormonat = MonatsEintrag.schluessel(jahr: vm.jahr, monat: vm.monat)
+        var geschlossen: [String] = []
+        for i in daten.verlauf.indices {
+            let e = daten.verlauf[i]
+            guard e.id < aktuell, !e.abgeschlossen else { continue }
+            if e.id == vormonat && heute.tag <= nachTagen { continue }
+            for b in daten.posten.buchungen(jahr: e.jahr, monat: e.monat)
+            where !daten.verlauf[i].bestaetigt.contains(b.posten.id) {
+                daten.verlauf[i].bestaetigt.append(b.posten.id)
+            }
+            daten.verlauf[i].abgeschlossen = true
+            daten.verlauf[i].automatisch = true
+            geschlossen.append(e.titel)
+        }
+        if !geschlossen.isEmpty {
+            daten.geaendert = Date()
+            speichernLokal()
+        }
+        return geschlossen
+    }
+
+    /// Was die Übersicht zum Vormonat anzeigen soll.
+    enum AbschlussHinweis {
+        /// Vormonat ist noch offen; `restTage` bis zum automatischen Abschluss (nil = nie).
+        case offen(MonatsEintrag, restTage: Int?)
+        /// Vormonat wurde automatisch abgeschlossen, Kontostand fehlt noch.
+        case automatisch(MonatsEintrag)
+    }
+
+    func abschlussHinweis(nachTagen: Int) -> AbschlussHinweis? {
+        let vm = Monate.verschoben(um: -1)
+        guard let e = eintrag(jahr: vm.jahr, monat: vm.monat) else { return nil }
+        let heute = Monate.heute().tag
+        if !e.abgeschlossen {
+            return .offen(e, restTage: nachTagen > 0 ? max(nachTagen - heute + 1, 0) : nil)
+        }
+        if e.automatisch && e.kontostand == nil {
+            return .automatisch(e)
+        }
+        return nil
     }
 
     func speichere(_ eintrag: MonatsEintrag) {
