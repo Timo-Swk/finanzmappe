@@ -163,8 +163,11 @@ extension Array where Element == Posten {
     /// Der nächste Posten, dessen Laufzeit endet – und ab welchem Monat er wegfällt.
     func naechstesLaufzeitende() -> (posten: Posten, abIndex: Int)? {
         let jetzt = Monate.aktuellerIndex()
+        // Finanzierungen mit Anschlussfinanzierung geben nichts frei.
+        let mitAnschluss = Set(compactMap { $0.istEinmalig ? nil : $0.gehoertZu })
         return self
-            .filter { $0.aktiv && !$0.istEinmalig && $0.art != .einnahme && $0.ersetztDurch == nil }
+            .filter { $0.aktiv && !$0.istEinmalig && $0.art != .einnahme && $0.ersetztDurch == nil
+                && !mitAnschluss.contains($0.id) }
             .compactMap { p -> (posten: Posten, abIndex: Int)? in
                 guard let e = p.endeIndex, e >= jetzt else { return nil }
                 return (p, e + 1)

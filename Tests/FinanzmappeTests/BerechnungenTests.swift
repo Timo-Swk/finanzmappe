@@ -191,6 +191,24 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(Kennzahlen(posten: liste, jahr: 2027, monat: 5).ausgaben, 0)
     }
 
+    func testAnschlussfinanzierungLaeuftWeiterUndGibtNichtsFrei() {
+        var kredit = posten("Kredit", .ausgabe, 300, endetAm: "2035-03")
+        kredit.schlussrate = 6000
+        XCTAssertNotNil([kredit].naechstesLaufzeitende())
+
+        let anschluss = kredit.anschlussPosten(rate: 250)
+        XCTAssertEqual(anschluss?.seit, "2035-04")
+        XCTAssertEqual(anschluss?.rhythmus, .monatlich)
+        XCTAssertEqual(anschluss?.gehoertZu, kredit.id)
+        let liste = [kredit, anschluss!]
+        XCTAssertEqual(Kennzahlen(posten: liste, jahr: 2035, monat: 3).fixkosten, 300)
+        XCTAssertEqual(Kennzahlen(posten: liste, jahr: 2035, monat: 4).fixkosten, 250)
+        XCTAssertEqual(liste.ruecklagenAbfluss(jahr: 2035, monat: 4), 0)
+        // Weder „Bald mehr frei“ noch Schlussrate-Warnung.
+        XCTAssertNil(liste.naechstesLaufzeitende())
+        XCTAssertNil(kredit.anschlussPosten(rate: 0))
+    }
+
     func testOhneEnddatumKeineSchlussrate() {
         var p = posten("Kredit", .ausgabe, 100)
         p.schlussrate = 1000

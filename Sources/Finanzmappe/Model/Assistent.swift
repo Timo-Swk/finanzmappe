@@ -110,6 +110,7 @@ extension Array where Element == Posten {
         let t = Monate.ausIndex(abIndex)
         neu.seit = Monate.schluessel(jahr: t.jahr, monat: t.monat)
         neu.ersetztDurch = nil
+        neu.gehoertZu = nil
         let v = Monate.ausIndex(abIndex - 1)
         alt.endetAm = Monate.schluessel(jahr: v.jahr, monat: v.monat)
         alt.ersetztDurch = neu.id
@@ -164,7 +165,7 @@ extension Store {
                 ueberspringbar: false))
         }
 
-        for p in daten.posten where p.aktiv && p.art == .ausgabe && p.endetAm == nil && !p.istEinmalig {
+        for p in daten.posten where p.aktiv && p.art == .ausgabe && p.endetAm == nil && !p.istEinmalig && p.gehoertZu == nil {
             let n = p.name.lowercased()
             guard Store.laufzeitHinweise.contains(where: { n.contains($0) }) else { continue }
             let id = "laufzeit-\(p.id.uuidString)"
@@ -230,6 +231,16 @@ extension Store {
 
 // MARK: - Schlussrate bei Finanzierungen
 
+/// Wie die Schlussrate einer Finanzierung bezahlt wird.
+enum SchlussrateZahlung: Hashable {
+    /// Noch nicht eingeplant – die Übersicht warnt.
+    case offen
+    /// Wird bis zur Fälligkeit über die Rücklagen angespart (verknüpfte einmalige Ausgabe).
+    case ansparen
+    /// Wird weiterfinanziert: ab dem Fälligkeitsmonat läuft eine neue Monatsrate (verknüpfter Monatsposten).
+    case anschluss
+}
+
 extension Posten {
     /// Monat, in dem die Schlussrate fällig wird: der Monat nach der letzten Rate.
     var schlussrateIndex: Int? {
@@ -251,5 +262,16 @@ extension Posten {
                       rhythmus: .einmalig, tag: tag, monat: t.monat,
                       notiz: "Wird automatisch aus „\(name)“ verwaltet.",
                       aktiv: aktiv, jahr: t.jahr, seit: seit, gehoertZu: id)
+    }
+
+    /// Anschlussfinanzierung: ab dem Monat, in dem die Schlussrate fällig wäre, läuft eine neue Monatsrate.
+    /// Dadurch wird nach der letzten Rate nichts „frei“ und die Schlussrate fehlt nicht in der Planung.
+    func anschlussPosten(rate: Double) -> Posten? {
+        guard let betrag = schlussrate, betrag > 0, rate > 0, let f = schlussrateIndex else { return nil }
+        let t = Monate.ausIndex(f)
+        return Posten(name: "Anschlussfinanzierung \(name)", art: .ausgabe, kategorie: kategorie, betrag: rate,
+                      rhythmus: .monatlich, tag: tag,
+                      notiz: "Wird automatisch aus „\(name)“ verwaltet. Sobald die Konditionen feststehen, Rate und letzte Zahlung hier eintragen.",
+                      aktiv: aktiv, seit: Monate.schluessel(jahr: t.jahr, monat: t.monat), gehoertZu: id)
     }
 }

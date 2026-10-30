@@ -22,7 +22,8 @@ struct PostenEditor: View {
     @State private var endeJahr: Int
     @State private var hatSchlussrate: Bool
     @State private var schlussrateText: String
-    @State private var schlussrateAnsparen = false
+    @State private var schlussrateZahlung: SchlussrateZahlung = .offen
+    @State private var anschlussRateText = ""
     let istNeu: Bool
 
     init(posten: Posten, istNeu: Bool) {
@@ -61,6 +62,7 @@ struct PostenEditor: View {
     private var kannSichern: Bool {
         !posten.name.trimmingCharacters(in: .whitespaces).isEmpty && betrag != nil
             && (!hatEnde || !hatSchlussrate || Zahl.wert(schlussrateText) != nil)
+            && (schlussrateZahlung != .anschluss || anschlussRateText.isEmpty || Zahl.wert(anschlussRateText) != nil)
     }
 
     /// Was das Ansparen der Schlussrate pro Monat kosten würde.
@@ -189,15 +191,30 @@ struct PostenEditor: View {
                             if hatSchlussrate {
                                 TextField("Schlussrate in €", text: $schlussrateText, prompt: Text("z. B. 9.800"))
                                     .multilineTextAlignment(.trailing)
-                                Toggle(isOn: $schlussrateAnsparen) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Schlussrate ansparen")
-                                        if let pm = schlussrateProMonat {
-                                            Text("\(pm.euro) im Monat bis \(Monate.titel(index: Monate.index(jahr: endeJahr, monat: endeMonat) + 1)) – läuft über deine Rücklagen")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
+                                Picker("Schlussrate bezahlen", selection: $schlussrateZahlung) {
+                                    Text("Noch offen").tag(SchlussrateZahlung.offen)
+                                    Text("Ansparen").tag(SchlussrateZahlung.ansparen)
+                                    Text("Anschlussfinanzierung").tag(SchlussrateZahlung.anschluss)
+                                }
+                                let faellig = Monate.titel(index: Monate.index(jahr: endeJahr, monat: endeMonat) + 1)
+                                switch schlussrateZahlung {
+                                case .offen:
+                                    Text("Die Übersicht erinnert dich, bis du dich entschieden hast.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                case .ansparen:
+                                    if let pm = schlussrateProMonat {
+                                        Text("\(pm.euro) im Monat bis \(faellig) – läuft über deine Rücklagen.")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
+                                case .anschluss:
+                                    TextField("Voraussichtliche Monatsrate", text: $anschlussRateText,
+                                              prompt: Text(betragText.isEmpty ? "z. B. 250" : betragText))
+                                        .multilineTextAlignment(.trailing)
+                                    Text("Ab \(faellig) läuft die neue Rate als eigener Posten weiter – es wird also nichts frei. Leer gelassen: wie die jetzige Rate. Sobald die Konditionen feststehen, trägst du Rate und Ende dort ein.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -263,7 +280,8 @@ struct PostenEditor: View {
                 posten.kategorie = vorschlag
             }
             .onAppear {
-                schlussrateAnsparen = store.spartSchlussrateAn(posten)
+                schlussrateZahlung = store.schlussrateZahlung(posten)
+                if let r = store.anschlussRate(posten) { anschlussRateText = Zahl.text(r) }
             }
             .sheet(isPresented: $zeigeBetragsaenderung) {
                 BetragsaenderungView(posten: posten) { dismiss() }
@@ -297,8 +315,9 @@ struct PostenEditor: View {
         p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
         p.bindungBis = laufzeit == .bindung && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
         p.schlussrate = hatEnde && hatSchlussrate && !p.istEinmalig ? Zahl.wert(schlussrateText) : nil
-        let ansparen: Bool? = p.gehoertZu != nil ? nil : (p.schlussrate != nil && schlussrateAnsparen)
-        store.speichere(p.bereinigt, schlussrateAnsparen: ansparen)
+        // Automatisch verwaltete Posten (Schlussrate, Anschluss) haben selbst keine eigene Schlussrate-Steuerung.
+        let zahlung: SchlussrateZahlung? = p.gehoertZu != nil ? nil : (p.schlussrate != nil ? schlussrateZahlung : .offen)
+        store.speichere(p.bereinigt, schlussrate: zahlung, anschlussRate: Zahl.wert(anschlussRateText) ?? betrag)
         dismiss()
     }
 }

@@ -614,6 +614,9 @@ private struct HinweisSpalte: View {
                                             .foregroundStyle(Theme.gedaempft)
                                     }
                                     Spacer()
+                                    Button("Anschluss") { store.anschlussEinplanen(ende.posten) }
+                                        .buttonStyle(.leise)
+                                        .help("Schlussrate weiterfinanzieren: Die Rate läuft danach weiter, es wird nichts frei.")
                                     Button("Ansparen") { store.schlussrateAnsparen(ende.posten) }
                                         .buttonStyle(.akzent)
                                 }

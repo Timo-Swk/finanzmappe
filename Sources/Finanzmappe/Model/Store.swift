@@ -174,48 +174,83 @@ final class Store {
 
     // MARK: Posten ändern
 
-    /// Speichert einen Posten. `schlussrateAnsparen`: `true`/`false` legt die angesparte Schlussrate
-    /// an bzw. entfernt sie, `nil` behält den bisherigen Zustand (Betrag/Datum werden aktualisiert).
-    func speichere(_ posten: Posten, schlussrateAnsparen: Bool? = nil) {
+    /// Speichert einen Posten. `schlussrate`: legt fest, wie die Schlussrate bezahlt wird (verknüpfter Posten
+    /// wird angelegt, umgestellt oder entfernt); `nil` behält den bisherigen Weg (Betrag/Datum werden aktualisiert).
+    func speichere(_ posten: Posten, schlussrate zahlung: SchlussrateZahlung? = nil, anschlussRate: Double? = nil) {
         merken()
         if let i = daten.posten.firstIndex(where: { $0.id == posten.id }) {
             daten.posten[i] = posten
         } else {
             daten.posten.append(posten)
         }
-        synchronisiereSchlussrate(fuer: posten, ansparen: schlussrateAnsparen)
+        synchronisiereSchlussrate(fuer: posten, zahlung: zahlung, anschlussRate: anschlussRate)
         geaendert()
     }
 
     /// Schlussrate per Klick ansparen (z. B. aus der Übersicht).
     func schlussrateAnsparen(_ posten: Posten) {
         merken("Schlussrate für „\(posten.name)“ wird angespart")
-        synchronisiereSchlussrate(fuer: posten, ansparen: true)
+        synchronisiereSchlussrate(fuer: posten, zahlung: .ansparen)
+        geaendert()
+    }
+
+    /// Anschlussfinanzierung per Klick einplanen (z. B. aus der Übersicht); Rate vorerst wie bisher.
+    func anschlussEinplanen(_ posten: Posten) {
+        merken("Anschlussfinanzierung für „\(posten.name)“ eingeplant")
+        synchronisiereSchlussrate(fuer: posten, zahlung: .anschluss)
         geaendert()
     }
 
     func spartSchlussrateAn(_ posten: Posten) -> Bool {
-        daten.posten.contains { $0.gehoertZu == posten.id }
+        schlussrateZahlung(posten) == .ansparen
     }
 
-    private func synchronisiereSchlussrate(fuer p: Posten, ansparen: Bool?) {
+    /// Wie die Schlussrate dieses Postens derzeit eingeplant ist.
+    func schlussrateZahlung(_ posten: Posten) -> SchlussrateZahlung {
+        guard let v = daten.posten.first(where: { $0.gehoertZu == posten.id }) else { return .offen }
+        return v.istEinmalig ? .ansparen : .anschluss
+    }
+
+    /// Voraussichtliche Rate der Anschlussfinanzierung, falls eingeplant.
+    func anschlussRate(_ posten: Posten) -> Double? {
+        daten.posten.first { $0.gehoertZu == posten.id && !$0.istEinmalig }?.betrag
+    }
+
+    private func synchronisiereSchlussrate(fuer p: Posten, zahlung: SchlussrateZahlung?, anschlussRate: Double? = nil) {
         let verknuepft = daten.posten.firstIndex { $0.gehoertZu == p.id }
-        let soll = ansparen ?? (verknuepft != nil)
+        let bisher = schlussrateZahlung(p)
+        let soll = zahlung ?? bisher
         let h = Monate.heute()
-        if soll, let neu = p.schlussratenPosten(seit: Monate.schluessel(jahr: h.jahr, monat: h.monat)) {
-            if let i = verknuepft {
-                // Ansparbeginn und ID bleiben, alles andere folgt der Finanzierung.
-                daten.posten[i].name = neu.name
-                daten.posten[i].betrag = neu.betrag
+        let neu: Posten?
+        switch soll {
+        case .offen:
+            neu = nil
+        case .ansparen:
+            neu = p.schlussratenPosten(seit: Monate.schluessel(jahr: h.jahr, monat: h.monat))
+        case .anschluss:
+            let rate = anschlussRate ?? verknuepft.map { daten.posten[$0].betrag } ?? p.betrag
+            neu = p.anschlussPosten(rate: rate)
+        }
+        guard let neu else {
+            if let i = verknuepft { daten.posten.remove(at: i) }
+            return
+        }
+        if let i = verknuepft, soll == bisher {
+            // ID, Ansparbeginn bzw. ein selbst eingetragenes Ende bleiben, der Rest folgt der Finanzierung.
+            daten.posten[i].name = neu.name
+            daten.posten[i].betrag = neu.betrag
+            daten.posten[i].kategorie = neu.kategorie
+            daten.posten[i].aktiv = neu.aktiv
+            if soll == .ansparen {
                 daten.posten[i].monat = neu.monat
                 daten.posten[i].jahr = neu.jahr
-                daten.posten[i].kategorie = neu.kategorie
-                daten.posten[i].aktiv = neu.aktiv
             } else {
-                daten.posten.append(neu)
+                daten.posten[i].seit = neu.seit
+                daten.posten[i].tag = neu.tag
             }
-        } else if let i = verknuepft {
-            daten.posten.remove(at: i)
+        } else {
+            if let i = verknuepft { daten.posten.remove(at: i) }
+            daten.posten.append(neu)
         }
     }
 
