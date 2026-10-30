@@ -26,6 +26,10 @@ struct FinanzmappeApp: App {
     @State private var updater = Updater()
     @AppStorage("menueleisteAn") private var menueleisteAn = true
 
+    static var bearbeitetText: Bool {
+        NSApp.keyWindow?.firstResponder is NSText
+    }
+
     var body: some Scene {
         Window("Finanzmappe", id: "haupt") {
             RootView()
@@ -40,6 +44,25 @@ struct FinanzmappeApp: App {
                 Button("Nach Updates suchen …") {
                     Task { await updater.pruefen(manuell: true) }
                 }
+            }
+            CommandGroup(replacing: .undoRedo) {
+                // In Textfeldern wirkt ⌘Z wie gewohnt auf den Text, sonst auf die letzte Änderung.
+                Button("Rückgängig") {
+                    if FinanzmappeApp.bearbeitetText {
+                        NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
+                    } else {
+                        store.rueckgaengig()
+                    }
+                }
+                .keyboardShortcut("z", modifiers: .command)
+                Button("Wiederholen") {
+                    if FinanzmappeApp.bearbeitetText {
+                        NSApp.sendAction(Selector(("redo:")), to: nil, from: nil)
+                    } else {
+                        store.wiederholen()
+                    }
+                }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .newItem) {
                 Button("Neuer Posten") {

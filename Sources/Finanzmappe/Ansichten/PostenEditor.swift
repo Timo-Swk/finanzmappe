@@ -7,15 +7,40 @@ struct PostenEditor: View {
     @State private var posten: Posten
     @State private var betragText: String
     @State private var loeschenBestaetigen = false
+    @State private var hatEnde: Bool
+    @State private var endeMonat: Int
+    @State private var endeJahr: Int
     let istNeu: Bool
 
     init(posten: Posten, istNeu: Bool) {
         _posten = State(initialValue: posten)
         _betragText = State(initialValue: posten.betrag == 0 ? "" : Zahl.text(posten.betrag))
+        let h = Monate.heute()
+        let ende = posten.endeIndex.map { Monate.ausIndex($0) } ?? (h.jahr + 1, h.monat)
+        _hatEnde = State(initialValue: posten.endetAm != nil)
+        _endeMonat = State(initialValue: ende.monat)
+        _endeJahr = State(initialValue: ende.jahr)
         self.istNeu = istNeu
     }
 
     private var betrag: Double? { Zahl.wert(betragText) }
+
+    /// Wählbare Jahre: dieses Jahr bis +8, plus ein bereits gespeichertes.
+    private func jahre(mit vorhanden: Int?) -> [Int] {
+        let h = Monate.heute().jahr
+        var liste = Array(h...(h + 8))
+        if let v = vorhanden, !liste.contains(v) { liste.insert(v, at: 0) }
+        return liste.sorted()
+    }
+
+    /// Posten so, wie er gespeichert würde – für die Vorschau der Umrechnung.
+    private var vorschau: Posten? {
+        guard let b = betrag else { return nil }
+        var p = posten
+        p.betrag = b
+        p.endetAm = hatEnde ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
+        return p.bereinigt
+    }
 
     private var kannSichern: Bool {
         !posten.name.trimmingCharacters(in: .whitespaces).isEmpty && betrag != nil
@@ -47,11 +72,20 @@ struct PostenEditor: View {
                         }
                     }
                     if posten.rhythmus != .monatlich {
-                        Picker(posten.rhythmus == .jaehrlich ? "Fällig im" : "Erstmals fällig im",
+                        Picker(posten.rhythmus == .vierteljaehrlich || posten.rhythmus == .halbjaehrlich
+                               ? "Erstmals fällig im" : "Fällig im",
                                selection: $posten.monat) {
                             Text("nicht festgelegt").tag(Int?.none)
                             ForEach(1...12, id: \.self) { m in
                                 Text(Monate.name(m)).tag(Int?.some(m))
+                            }
+                        }
+                    }
+                    if posten.istEinmalig {
+                        Picker("Jahr", selection: $posten.jahr) {
+                            Text("nicht festgelegt").tag(Int?.none)
+                            ForEach(jahre(mit: posten.jahr), id: \.self) { j in
+                                Text(String(j)).tag(Int?.some(j))
                             }
                         }
                     }
@@ -64,23 +98,61 @@ struct PostenEditor: View {
                 } header: {
                     Text("Betrag & Fälligkeit")
                 } footer: {
-                    if posten.rhythmus != .monatlich {
+                    if posten.istEinmalig {
+                        Text("Für Anschaffungen, Urlaub, Geschenke oder Reparaturen: Die App verteilt den Betrag auf die Monate bis dahin und zeigt, wie viel du monatlich zurücklegen solltest. Danach zählt der Posten nicht mehr mit.")
+                    } else if posten.rhythmus != .monatlich {
                         Text("Gib den tatsächlichen Betrag pro Zahlung ein – die App rechnet ihn automatisch auf den Monat um.")
                     }
                 }
 
-                if posten.rhythmus != .monatlich, let betrag {
+                if let v = vorschau, v.istEinmalig, v.faelligIndex != nil {
+                    Section("Ansparen") {
+                        if v.art == .einnahme {
+                            LabeledContent("Zählt im", value: Monate.titel(index: v.faelligIndex ?? 0))
+                        } else {
+                            LabeledContent("Ansparen ab", value: Monate.titel(index: v.seitIndex ?? Monate.aktuellerIndex()))
+                            LabeledContent("Monate bis dahin", value: String(v.ansparMonate))
+                            LabeledContent("Pro Monat zurücklegen") {
+                                Text(v.monatsbetrag.euro)
+                                    .fontWeight(.semibold)
+                                    .monospacedDigit()
+                            }
+                        }
+                    }
+                } else if let v = vorschau, v.rhythmus != .monatlich, !v.istEinmalig {
                     Section("Umgerechnet") {
                         LabeledContent("Pro Monat zurücklegen") {
-                            Text((betrag / Double(posten.rhythmus.monate)).euro)
+                            Text(v.monatsbetrag.euro)
                                 .fontWeight(.semibold)
                                 .monospacedDigit()
                         }
-                        LabeledContent("Pro Jahr", value: (betrag * 12 / Double(posten.rhythmus.monate)).euro)
-                        if !posten.faelligeMonate.isEmpty {
+                        LabeledContent("Pro Jahr", value: (v.monatsbetrag * 12).euro)
+                        if !v.faelligeMonate.isEmpty {
                             LabeledContent("Zahlungsmonate",
-                                           value: posten.faelligeMonate.map { Monate.kurz($0) }.joined(separator: ", "))
+                                           value: v.faelligeMonate.map { Monate.kurz($0) }.joined(separator: ", "))
                         }
+                    }
+                }
+
+                if !posten.istEinmalig {
+                    Section {
+                        Toggle("Endet zu einem bestimmten Zeitpunkt", isOn: $hatEnde)
+                        if hatEnde {
+                            Picker("Letzte Zahlung im", selection: $endeMonat) {
+                                ForEach(1...12, id: \.self) { m in
+                                    Text(Monate.name(m)).tag(m)
+                                }
+                            }
+                            Picker("Jahr", selection: $endeJahr) {
+                                ForEach(jahre(mit: endeJahr), id: \.self) { j in
+                                    Text(String(j)).tag(j)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Laufzeit")
+                    } footer: {
+                        Text("Zum Beispiel bei Finanzierungen oder befristeten Verträgen. Danach zählt der Posten automatisch nicht mehr mit, und die Übersicht zeigt dir, ab wann du mehr Geld frei hast.")
                     }
                 }
 
@@ -114,8 +186,13 @@ struct PostenEditor: View {
                 }
             }
             .onChange(of: posten.rhythmus) { _, neu in
-                if neu != .monatlich && posten.monat == nil {
-                    posten.monat = Monate.heute().monat
+                let h = Monate.heute()
+                if neu == .einmalig {
+                    let naechster = Monate.ausIndex(Monate.aktuellerIndex() + 1)
+                    if posten.monat == nil { posten.monat = naechster.monat }
+                    if posten.jahr == nil { posten.jahr = naechster.jahr }
+                } else if neu != .monatlich && posten.monat == nil {
+                    posten.monat = h.monat
                 }
             }
             .confirmationDialog("„\(posten.name)“ löschen?",
@@ -134,6 +211,7 @@ struct PostenEditor: View {
         guard let betrag else { return }
         var p = posten
         p.betrag = betrag
+        p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
         store.speichere(p.bereinigt)
         dismiss()
     }

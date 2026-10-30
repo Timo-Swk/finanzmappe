@@ -74,6 +74,20 @@ struct RootView: View {
         }
         .background(Theme.hintergrund.ignoresSafeArea())
         .ignoresSafeArea(.container, edges: .top)
+        .overlay(alignment: .bottom) {
+            if let text = store.letzteAenderung {
+                RueckgaengigLeiste(text: text)
+                    .padding(.bottom, 22)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: text) {
+                        try? await Task.sleep(for: .seconds(7))
+                        if store.letzteAenderung == text {
+                            withAnimation { store.letzteAenderung = nil }
+                        }
+                    }
+            }
+        }
+        .animation(.spring(duration: 0.3), value: store.letzteAenderung)
         .sheet(item: $neuerPosten) { p in
             PostenEditor(posten: p, istNeu: true)
         }
@@ -142,6 +156,42 @@ struct RootView: View {
         case .sparen: PostenListeView(art: .sparen)
         case .daten: DatenView()
         }
+    }
+}
+
+// MARK: - Rückgängig-Leiste
+
+private struct RueckgaengigLeiste: View {
+    @Environment(Store.self) private var store
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "trash")
+                .foregroundStyle(Theme.gedaempft)
+            Text(text)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.text)
+            Button("Rückgängig") {
+                withAnimation { store.rueckgaengig() }
+            }
+            .buttonStyle(.akzent)
+            Button {
+                withAnimation { store.letzteAenderung = nil }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.gedaempft)
+            }
+            .buttonStyle(.plain)
+            .help("Ausblenden")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .padding(.vertical, 8)
+        .background(Theme.flaeche, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.rand))
+        .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
     }
 }
 

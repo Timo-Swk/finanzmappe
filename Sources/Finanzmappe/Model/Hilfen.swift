@@ -20,6 +20,36 @@ enum Monate {
         return kalender.shortStandaloneMonthSymbols[monat - 1]
     }
 
+    /// Fortlaufende Monatsnummer, praktisch zum Vergleichen und Rechnen.
+    static func index(jahr: Int, monat: Int) -> Int {
+        jahr * 12 + (monat - 1)
+    }
+
+    static func ausIndex(_ i: Int) -> (jahr: Int, monat: Int) {
+        (i / 12, i % 12 + 1)
+    }
+
+    /// Monatsschlüssel im Format "2026-09".
+    static func schluessel(jahr: Int, monat: Int) -> String {
+        "\(jahr)-" + (monat < 10 ? "0\(monat)" : "\(monat)")
+    }
+
+    static func index(schluessel: String) -> Int? {
+        let t = schluessel.split(separator: "-").compactMap { Int($0) }
+        guard t.count == 2, (1...12).contains(t[1]) else { return nil }
+        return index(jahr: t[0], monat: t[1])
+    }
+
+    static func aktuellerIndex() -> Int {
+        let h = heute()
+        return index(jahr: h.jahr, monat: h.monat)
+    }
+
+    static func titel(index i: Int) -> String {
+        let t = ausIndex(i)
+        return titel(jahr: t.jahr, monat: t.monat)
+    }
+
     static func titel(jahr: Int, monat: Int) -> String {
         "\(name(monat)) \(String(jahr))"
     }

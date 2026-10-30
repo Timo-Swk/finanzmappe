@@ -1,6 +1,6 @@
 import Foundation
 
-/// Eine regelmäßige Einnahme, Ausgabe oder Sparrate.
+/// Eine regelmäßige oder einmalige Einnahme, Ausgabe oder Sparrate.
 struct Posten: Identifiable, Codable, Hashable {
     var id: UUID
     var name: String
@@ -16,6 +16,12 @@ struct Posten: Identifiable, Codable, Hashable {
     var notiz: String
     /// Inaktive Posten (z. B. pausierte Abos) zählen nicht in die Summen.
     var aktiv: Bool
+    /// Nur bei einmaligen Posten: Jahr der Fälligkeit.
+    var jahr: Int?
+    /// Ab diesem Monat ("2026-10") zählt der Posten. Bei einmaligen Posten: Beginn des Ansparens.
+    var seit: String?
+    /// Letzter Monat ("2028-03"), in dem gezahlt wird. `nil` = unbefristet.
+    var endetAm: String?
 
     init(id: UUID = UUID(),
          name: String,
@@ -26,7 +32,10 @@ struct Posten: Identifiable, Codable, Hashable {
          tag: Int? = nil,
          monat: Int? = nil,
          notiz: String = "",
-         aktiv: Bool = true) {
+         aktiv: Bool = true,
+         jahr: Int? = nil,
+         seit: String? = nil,
+         endetAm: String? = nil) {
         self.id = id
         self.name = name
         self.art = art
@@ -37,10 +46,13 @@ struct Posten: Identifiable, Codable, Hashable {
         self.monat = monat
         self.notiz = notiz
         self.aktiv = aktiv
+        self.jahr = jahr
+        self.seit = seit
+        self.endetAm = endetAm
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv
+        case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm
     }
 
     init(from decoder: Decoder) throws {
@@ -55,29 +67,98 @@ struct Posten: Identifiable, Codable, Hashable {
         monat = try c.decodeIfPresent(Int.self, forKey: .monat)
         notiz = try c.decodeIfPresent(String.self, forKey: .notiz) ?? ""
         aktiv = try c.decodeIfPresent(Bool.self, forKey: .aktiv) ?? true
+        jahr = try c.decodeIfPresent(Int.self, forKey: .jahr)
+        seit = try c.decodeIfPresent(String.self, forKey: .seit)
+        endetAm = try c.decodeIfPresent(String.self, forKey: .endetAm)
     }
 
     static func neu(art: PostenArt) -> Posten {
         Posten(name: "", art: art, kategorie: art.standardKategorie, betrag: 0, tag: 1)
     }
 
-    /// Auf einen Monat heruntergerechneter Betrag.
-    var monatsbetrag: Double { betrag / Double(rhythmus.monate) }
+    // MARK: Zeitbezug
 
-    /// Nicht-monatlicher Posten ohne Fälligkeitsmonat.
-    var fehltMonat: Bool { rhythmus != .monatlich && monat == nil }
+    var istEinmalig: Bool { rhythmus == .einmalig }
+
+    /// Monatsindex der Fälligkeit eines einmaligen Postens.
+    var faelligIndex: Int? {
+        guard istEinmalig, let j = jahr, let m = monat else { return nil }
+        return Monate.index(jahr: j, monat: m)
+    }
+
+    var seitIndex: Int? { seit.flatMap { Monate.index(schluessel: $0) } }
+    var endeIndex: Int? { endetAm.flatMap { Monate.index(schluessel: $0) } }
+
+    /// Über wie viele Monate eine einmalige Ausgabe angespart wird
+    /// (vom Ansparbeginn bis vor den Fälligkeitsmonat; mindestens 1).
+    var ansparMonate: Int {
+        guard let f = faelligIndex else { return 1 }
+        let s = seitIndex ?? f
+        return max(f - s, 1)
+    }
+
+    /// Auf einen Monat heruntergerechneter Betrag.
+    var monatsbetrag: Double {
+        if istEinmalig {
+            return art == .einnahme ? betrag : betrag / Double(ansparMonate)
+        }
+        return betrag / Double(rhythmus.monate)
+    }
+
+    /// Zählt der Posten in diesem Monat zu den monatlichen Kennzahlen?
+    func zaehlt(jahr j: Int, monat m: Int) -> Bool {
+        guard aktiv else { return false }
+        let i = Monate.index(jahr: j, monat: m)
+        if istEinmalig {
+            guard let f = faelligIndex else { return false }
+            if art == .einnahme { return i == f }
+            let s = min(seitIndex ?? f, f)
+            if s == f { return i == f }
+            return i >= s && i < f
+        }
+        if let s = seitIndex, i < s { return false }
+        if let e = endeIndex, i > e { return false }
+        return true
+    }
+
+    /// Wird in diesem Monat tatsächlich gezahlt?
+    func istFaellig(jahr j: Int, monat m: Int) -> Bool {
+        let i = Monate.index(jahr: j, monat: m)
+        if istEinmalig { return faelligIndex == i }
+        if let s = seitIndex, i < s { return false }
+        if let e = endeIndex, i > e { return false }
+        return rhythmus == .monatlich || faelligeMonate.contains(m)
+    }
+
+    /// Einmalig und bereits fällig gewesen, oder Laufzeit vorbei.
+    func istAbgelaufen(jahr j: Int, monat m: Int) -> Bool {
+        let i = Monate.index(jahr: j, monat: m)
+        if let f = faelligIndex { return i > f }
+        if let e = endeIndex { return i > e }
+        return false
+    }
+
+    var istAbgelaufenHeute: Bool {
+        let h = Monate.heute()
+        return istAbgelaufen(jahr: h.jahr, monat: h.monat)
+    }
+
+    /// Fälligkeit unvollständig (Monat bzw. Jahr fehlt).
+    var fehltMonat: Bool {
+        if istEinmalig { return monat == nil || jahr == nil }
+        return rhythmus != .monatlich && monat == nil
+    }
 
     /// Monate (1–12), in denen der Posten tatsächlich bezahlt wird.
     var faelligeMonate: [Int] {
+        if istEinmalig { return monat.map { [$0] } ?? [] }
         guard rhythmus != .monatlich, let start = monat else { return [] }
         return stride(from: 0, to: 12, by: rhythmus.monate)
             .map { ((start - 1 + $0) % 12) + 1 }
             .sorted()
     }
 
-    func istFaellig(monat m: Int) -> Bool {
-        rhythmus == .monatlich || faelligeMonate.contains(m)
-    }
+    // MARK: Texte
 
     var tagText: String {
         guard let tag else { return "ohne festen Tag" }
@@ -85,14 +166,31 @@ struct Posten: Identifiable, Codable, Hashable {
     }
 
     var faelligkeitText: String {
-        if rhythmus == .monatlich { return "monatlich · " + tagText }
-        guard let m = monat else { return "\(rhythmus.titel) · Fälligkeitsmonat fehlt" }
-        if rhythmus == .jaehrlich {
+        var text: String
+        switch rhythmus {
+        case .monatlich:
+            text = "monatlich · " + tagText
+        case .einmalig:
+            guard let m = monat, let j = jahr else { return "einmalig · Fälligkeit fehlt" }
             let tagTeil = tag.map { "\($0). " } ?? ""
-            return "jährlich · \(tagTeil)\(Monate.name(m))"
+            if istAbgelaufenHeute { return "einmalig · \(tagTeil)\(Monate.titel(jahr: j, monat: m)) · erledigt" }
+            text = "einmalig · \(tagTeil)\(Monate.titel(jahr: j, monat: m))"
+            if art != .einnahme && ansparMonate > 1 {
+                text += " · ansparen über \(ansparMonate) Monate"
+            }
+            return text
+        case .jaehrlich:
+            guard let m = monat else { return "jährlich · Fälligkeitsmonat fehlt" }
+            let tagTeil = tag.map { "\($0). " } ?? ""
+            text = "jährlich · \(tagTeil)\(Monate.name(m))"
+        default:
+            guard monat != nil else { return "\(rhythmus.titel) · Fälligkeitsmonat fehlt" }
+            text = "\(rhythmus.titel) · " + faelligeMonate.map { Monate.kurz($0) }.joined(separator: ", ")
         }
-        let liste = faelligeMonate.map { Monate.kurz($0) }.joined(separator: ", ")
-        return "\(rhythmus.titel) · \(liste)"
+        if let e = endeIndex {
+            text += istAbgelaufenHeute ? " · beendet" : " · bis \(Monate.titel(index: e))"
+        }
+        return text
     }
 
     /// Aufgeräumte Kopie zum Speichern.
@@ -101,6 +199,15 @@ struct Posten: Identifiable, Codable, Hashable {
         p.name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
         p.notiz = p.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
         if p.rhythmus == .monatlich { p.monat = nil }
+        if p.istEinmalig {
+            p.endetAm = nil
+            if p.seit == nil {
+                let h = Monate.heute()
+                p.seit = Monate.schluessel(jahr: h.jahr, monat: h.monat)
+            }
+        } else {
+            p.jahr = nil
+        }
         return p
     }
 }

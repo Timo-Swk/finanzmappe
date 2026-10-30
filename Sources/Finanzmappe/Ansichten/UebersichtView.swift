@@ -405,6 +405,28 @@ private struct HinweisSpalte: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.akzent, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
+            if let ende = store.daten.posten.naechstesLaufzeitende() {
+                Karte(polsterung: 18) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Bald mehr frei")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.gedaempft)
+                        Text("Ab \(Monate.titel(index: ende.abIndex))")
+                            .font(.system(size: 15, weight: .semibold))
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(ende.posten.name) endet")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.gedaempft)
+                                .lineLimit(1)
+                            Spacer()
+                            Text("+\(ende.posten.monatsbetrag.euroGerundet)/Mon.")
+                                .font(.zahl(20))
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.akzentText)
+                        }
+                    }
+                }
+            }
             if let g = grosse {
                 Karte(polsterung: 18) {
                     VStack(alignment: .leading, spacing: 4) {

@@ -9,14 +9,21 @@ struct PostenListeView: View {
         var id: Kategorie { kategorie }
         let kategorie: Kategorie
         let posten: [Posten]
-        var summe: Double { posten.filter(\.aktiv).reduce(0.0) { $0 + $1.monatsbetrag } }
+        var summe: Double {
+            let h = Monate.heute()
+            return posten.filter { $0.zaehlt(jahr: h.jahr, monat: h.monat) }.reduce(0.0) { $0 + $1.monatsbetrag }
+        }
     }
 
     private var gruppen: [Gruppe] {
         let nachKategorie = Dictionary(grouping: store.posten(art: art), by: { $0.kategorie })
         return Kategorie.allCases.compactMap { k in
             guard let p = nachKategorie[k] else { return nil }
-            return Gruppe(kategorie: k, posten: p.sorted { $0.monatsbetrag > $1.monatsbetrag })
+            // Laufende Posten zuerst, erledigte/beendete ans Ende.
+            return Gruppe(kategorie: k, posten: p.sorted {
+                if $0.istAbgelaufenHeute != $1.istAbgelaufenHeute { return !$0.istAbgelaufenHeute }
+                return $0.monatsbetrag > $1.monatsbetrag
+            })
         }
     }
 
@@ -117,7 +124,7 @@ struct PostenListeView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .opacity(p.aktiv ? 1 : 0.55)
+            .opacity(p.aktiv && !p.istAbgelaufenHeute ? 1 : 0.55)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

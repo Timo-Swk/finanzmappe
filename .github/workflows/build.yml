@@ -6,6 +6,7 @@ on:
     paths:
       - "Sources/**"
       - "Resources/**"
+      - "Tests/**"
       - "Package.swift"
       - "scripts/build-app.sh"
       - ".github/workflows/build.yml"
@@ -30,6 +31,11 @@ jobs:
           swift --version
           xcodebuild -version
 
+      - name: Tests
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log
+
       - name: App bauen
         env:
           BUILD_NUMMER: ${{ github.run_number }}
@@ -42,8 +48,9 @@ jobs:
       - name: Compilerfehler melden
         if: failure()
         run: |
-          grep -E "(error|Error):" build.log | sort -u | head -80 > fehler.txt || true
-          if [ ! -s fehler.txt ]; then tail -60 build.log > fehler.txt; fi
+          cat test.log build.log 2>/dev/null > alles.log || true
+          grep -E "(error|Error):|failed|XCTAssert" alles.log | sort -u | head -80 > fehler.txt || true
+          if [ ! -s fehler.txt ]; then tail -60 alles.log > fehler.txt; fi
           BODY=$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' fehler.txt | awk '{printf "%s%%0A", $0}')
           echo "::error title=Build fehlgeschlagen::$BODY"
           head -10 fehler.txt | while IFS= read -r zeile; do echo "::error::$zeile"; done

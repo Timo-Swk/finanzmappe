@@ -1,0 +1,182 @@
+import XCTest
+@testable import Finanzmappe
+
+/// Prüft die Rechenlogik. Läuft auf GitHub vor jedem Release – schlägt ein Test fehl,
+/// wird keine neue Version veröffentlicht.
+/// Hinweis: Nur ausgedachte Beispielwerte, keine echten Daten.
+final class BerechnungenTests: XCTestCase {
+
+    private func posten(_ name: String, _ art: PostenArt, _ betrag: Double,
+                        rhythmus: Rhythmus = .monatlich, tag: Int? = 1, monat: Int? = nil,
+                        jahr: Int? = nil, seit: String? = nil, endetAm: String? = nil,
+                        aktiv: Bool = true) -> Posten {
+        Posten(name: name, art: art, kategorie: art.standardKategorie, betrag: betrag,
+               rhythmus: rhythmus, tag: tag, monat: monat, aktiv: aktiv,
+               jahr: jahr, seit: seit, endetAm: endetAm)
+    }
+
+    // MARK: Kennzahlen
+
+    func testKennzahlenRechnenJahresbetraegeAufDenMonatUm() {
+        let liste = [
+            posten("Gehalt", .einnahme, 3000),
+            posten("Miete", .ausgabe, 1000),
+            posten("Versicherung", .ausgabe, 1200, rhythmus: .jaehrlich, monat: 9),
+            posten("Beitrag", .ausgabe, 60, rhythmus: .vierteljaehrlich, monat: 2),
+            posten("Sparplan", .sparen, 200),
+            posten("Pausiert", .ausgabe, 50, aktiv: false),
+        ]
+        let k = Kennzahlen(posten: liste, jahr: 2026, monat: 5)
+        XCTAssertEqual(k.einnahmen, 3000)
+        XCTAssertEqual(k.fixkosten, 1000)
+        XCTAssertEqual(k.ruecklagen, 120, accuracy: 0.001)   // 1200/12 + 60/3
+        XCTAssertEqual(k.sparen, 200)
+        XCTAssertEqual(k.frei, 1680, accuracy: 0.001)
+        XCTAssertEqual(k.sparquote, 200.0 / 3000.0, accuracy: 0.0001)
+    }
+
+    func testFaelligeMonateBeiQuartal() {
+        let p = posten("Beitrag", .ausgabe, 60, rhythmus: .vierteljaehrlich, monat: 2)
+        XCTAssertEqual(p.faelligeMonate, [2, 5, 8, 11])
+        XCTAssertTrue(p.istFaellig(jahr: 2026, monat: 11))
+        XCTAssertFalse(p.istFaellig(jahr: 2026, monat: 12))
+    }
+
+    func testTag31WirdImFebruarAufMonatsendeGekuerzt() {
+        let liste = [posten("Strom", .ausgabe, 80, tag: 31)]
+        let feb = liste.buchungen(jahr: 2026, monat: 2)
+        XCTAssertEqual(feb.first?.tag, 28)
+        let schaltjahr = liste.buchungen(jahr: 2028, monat: 2)
+        XCTAssertEqual(schaltjahr.first?.tag, 29)
+    }
+
+    // MARK: Einmalige Posten
+
+    func testEinmaligeAusgabeWirdBisZurFaelligkeitAngespart() {
+        // Angelegt im Oktober 2026, fällig im Januar 2027 → Okt, Nov, Dez ansparen.
+        let urlaub = posten("Urlaub", .ausgabe, 900, rhythmus: .einmalig, monat: 1, jahr: 2027, seit: "2026-10")
+        XCTAssertEqual(urlaub.ansparMonate, 3)
+        XCTAssertEqual(urlaub.monatsbetrag, 300, accuracy: 0.001)
+
+        XCTAssertFalse(urlaub.zaehlt(jahr: 2026, monat: 9))
+        XCTAssertTrue(urlaub.zaehlt(jahr: 2026, monat: 10))
+        XCTAssertTrue(urlaub.zaehlt(jahr: 2026, monat: 12))
+        XCTAssertFalse(urlaub.zaehlt(jahr: 2027, monat: 1))
+
+        XCTAssertEqual(Kennzahlen(posten: [urlaub], jahr: 2026, monat: 11).ruecklagen, 300, accuracy: 0.001)
+        XCTAssertEqual(Kennzahlen(posten: [urlaub], jahr: 2027, monat: 2).ruecklagen, 0)
+
+        // Gebucht wird nur im Fälligkeitsmonat – mit dem vollen Betrag.
+        XCTAssertTrue([urlaub].buchungen(jahr: 2026, monat: 12).isEmpty)
+        XCTAssertEqual([urlaub].buchungen(jahr: 2027, monat: 1).first?.betrag, 900)
+        XCTAssertTrue(urlaub.istAbgelaufen(jahr: 2027, monat: 2))
+    }
+
+    func testEinmaligImSelbenMonatZaehltSofortVoll() {
+        let reparatur = posten("Reparatur", .ausgabe, 400, rhythmus: .einmalig, monat: 3, jahr: 2027, seit: "2027-03")
+        XCTAssertEqual(reparatur.ansparMonate, 1)
+        XCTAssertEqual(Kennzahlen(posten: [reparatur], jahr: 2027, monat: 3).ruecklagen, 400)
+    }
+
+    func testEinmaligeEinnahmeZaehltNurImMonatDesEingangs() {
+        let bonus = posten("Bonus", .einnahme, 1000, rhythmus: .einmalig, monat: 6, jahr: 2027, seit: "2027-01")
+        XCTAssertEqual(Kennzahlen(posten: [bonus], jahr: 2027, monat: 5).einnahmen, 0)
+        XCTAssertEqual(Kennzahlen(posten: [bonus], jahr: 2027, monat: 6).einnahmen, 1000)
+    }
+
+    func testBereinigtSetztAnsparbeginnUndEntferntLaufzeit() {
+        let p = posten("Laptop", .ausgabe, 1200, rhythmus: .einmalig, monat: 12, jahr: 2030, endetAm: "2031-01").bereinigt
+        XCTAssertNotNil(p.seit)
+        XCTAssertNil(p.endetAm)
+        let monatlich = posten("Abo", .ausgabe, 10, monat: 5, jahr: 2027).bereinigt
+        XCTAssertNil(monatlich.monat)
+        XCTAssertNil(monatlich.jahr)
+    }
+
+    // MARK: Laufzeiten
+
+    func testPostenMitEnddatumZaehltDanachNichtMehr() {
+        let kredit = posten("Kredit", .ausgabe, 250, endetAm: "2027-03")
+        XCTAssertEqual(Kennzahlen(posten: [kredit], jahr: 2027, monat: 3).fixkosten, 250)
+        XCTAssertEqual(Kennzahlen(posten: [kredit], jahr: 2027, monat: 4).fixkosten, 0)
+        XCTAssertFalse([kredit].buchungen(jahr: 2027, monat: 4).contains { $0.posten.id == kredit.id })
+        XCTAssertTrue(kredit.istAbgelaufen(jahr: 2027, monat: 4))
+    }
+
+    func testPostenMitStartZaehltErstAbStart() {
+        let neu = posten("Neuer Vertrag", .ausgabe, 30, seit: "2027-01")
+        XCTAssertEqual(Kennzahlen(posten: [neu], jahr: 2026, monat: 12).fixkosten, 0)
+        XCTAssertEqual(Kennzahlen(posten: [neu], jahr: 2027, monat: 1).fixkosten, 30)
+    }
+
+    // MARK: Ziele & Szenario
+
+    func testSparzielMonateBisZiel() {
+        var k = Kennzahlen()
+        k.fixkosten = 1000
+        var ziel = Sparziel.notgroschen()   // automatisch: 3 × 1000
+        ziel.stand = 1000
+        ziel.monatlich = 250
+        XCTAssertEqual(ziel.ziel(bei: k), 3000)
+        XCTAssertEqual(ziel.monateBisZiel(bei: k), 8)
+        XCTAssertEqual(ziel.monateBisZiel(bei: k, zusaetzlich: 250), 4)
+        ziel.monatlich = 0
+        XCTAssertNil(ziel.monateBisZiel(bei: k))
+    }
+
+    func testSzenarioLaesstPostenWegUndRechnetZusaetze() {
+        let gehalt = posten("Gehalt", .einnahme, 2000)
+        let abo = posten("Abo", .ausgabe, 20)
+        var s = Szenario()
+        s.weggelassen = [abo.id]
+        s.mehrEinkommen = 100
+        s.mehrSparen = 50
+        let k = s.kennzahlen(posten: [gehalt, abo])
+        XCTAssertEqual(k.einnahmen, 2100)
+        XCTAssertEqual(k.fixkosten, 0)
+        XCTAssertEqual(k.sparen, 50)
+        XCTAssertEqual(k.frei, 2050)
+    }
+
+    // MARK: Eingaben & Datenformat
+
+    func testZahlenEingabe() {
+        XCTAssertEqual(Zahl.wert("24,95"), 24.95)
+        XCTAssertEqual(Zahl.wert("1.608"), 1608)
+        XCTAssertEqual(Zahl.wert("1.608,50"), 1608.5)
+        XCTAssertEqual(Zahl.wert("24.95"), 24.95)
+        XCTAssertEqual(Zahl.wert("-120"), -120)
+        XCTAssertEqual(Zahl.wert("900 €"), 900)
+        XCTAssertNil(Zahl.wert(""))
+        XCTAssertNil(Zahl.wert("abc"))
+    }
+
+    func testMonatsIndex() {
+        XCTAssertEqual(Monate.index(schluessel: "2026-12").map { Monate.ausIndex($0 + 1).jahr }, 2027)
+        XCTAssertEqual(Monate.schluessel(jahr: 2027, monat: 3), "2027-03")
+        XCTAssertNil(Monate.index(schluessel: "2027-13"))
+    }
+
+    func testAltesDatenformatVersion1WirdGelesen() throws {
+        let json = """
+        {"version":1,"geaendert":700000000,
+         "posten":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Miete","art":"ausgabe",
+                    "kategorie":"wohnen","betrag":800,"rhythmus":"monatlich","tag":1,"notiz":"","aktiv":true}],
+         "verlauf":[{"id":"2026-09","einnahmen":2000,"fixkosten":800,"ruecklagen":0,"sparen":100,"notiz":""}]}
+        """
+        let daten = try JSONDecoder().decode(AppDaten.self, from: Data(json.utf8))
+        XCTAssertEqual(daten.posten.count, 1)
+        XCTAssertNil(daten.posten[0].endetAm)
+        XCTAssertNil(daten.posten[0].jahr)
+        XCTAssertEqual(daten.verlauf.first?.abgeschlossen, false)
+        XCTAssertEqual(daten.verlauf.first?.automatisch, false)
+        XCTAssertTrue(daten.ziele.isEmpty)
+    }
+
+    func testUnbekannterRhythmusFaelltAufMonatlichZurueck() throws {
+        let json = #"{"name":"X","art":"ausgabe","kategorie":"neu-unbekannt","betrag":5,"rhythmus":"woechentlich"}"#
+        let p = try JSONDecoder().decode(Posten.self, from: Data(json.utf8))
+        XCTAssertEqual(p.rhythmus, .monatlich)
+        XCTAssertEqual(p.kategorie, .sonstiges)
+    }
+}

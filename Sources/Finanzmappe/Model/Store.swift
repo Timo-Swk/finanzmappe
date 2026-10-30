@@ -14,6 +14,14 @@ final class Store {
     private(set) var daten: AppDaten
     /// Hinweis, der einmal angezeigt wird.
     var meldung: String? = nil
+    /// Kurzer Text zur letzten Änderung, die sich rückgängig machen lässt (für die Hinweisleiste).
+    var letzteAenderung: String? = nil
+    private(set) var kannRueckgaengig = false
+    private(set) var kannWiederholen = false
+
+    @ObservationIgnored private var rueckgaengigStapel: [AppDaten] = []
+    @ObservationIgnored private var wiederholenStapel: [AppDaten] = []
+    private static let maxRueckgaengig = 50
 
     private(set) var datenOrdner: URL
 
@@ -126,7 +134,48 @@ final class Store {
 
     // MARK: Posten
 
+    // MARK: Rückgängig
+
+    /// Merkt sich den Stand vor einer Änderung durch den Nutzer.
+    private func merken(_ beschreibung: String? = nil) {
+        rueckgaengigStapel.append(daten)
+        if rueckgaengigStapel.count > Store.maxRueckgaengig {
+            rueckgaengigStapel.removeFirst()
+        }
+        wiederholenStapel.removeAll()
+        letzteAenderung = beschreibung
+        undoStatus()
+    }
+
+    private func undoStatus() {
+        kannRueckgaengig = !rueckgaengigStapel.isEmpty
+        kannWiederholen = !wiederholenStapel.isEmpty
+    }
+
+    func rueckgaengig() {
+        guard let vorher = rueckgaengigStapel.popLast() else { return }
+        wiederholenStapel.append(daten)
+        daten = vorher
+        daten.geaendert = Date()
+        speichernLokal()
+        letzteAenderung = nil
+        undoStatus()
+    }
+
+    func wiederholen() {
+        guard let nachher = wiederholenStapel.popLast() else { return }
+        rueckgaengigStapel.append(daten)
+        daten = nachher
+        daten.geaendert = Date()
+        speichernLokal()
+        letzteAenderung = nil
+        undoStatus()
+    }
+
+    // MARK: Posten ändern
+
     func speichere(_ posten: Posten) {
+        merken()
         if let i = daten.posten.firstIndex(where: { $0.id == posten.id }) {
             daten.posten[i] = posten
         } else {
@@ -136,6 +185,7 @@ final class Store {
     }
 
     func loesche(_ posten: Posten) {
+        merken("„\(posten.name)“ gelöscht")
         daten.posten.removeAll { $0.id == posten.id }
         geaendert()
     }
@@ -150,6 +200,7 @@ final class Store {
     // MARK: Monatsabschluss
 
     private func mitEintrag(jahr: Int, monat: Int, _ aendern: (inout MonatsEintrag) -> Void) {
+        merken()
         let s = MonatsEintrag.schluessel(jahr: jahr, monat: monat)
         if let i = daten.verlauf.firstIndex(where: { $0.id == s }) {
             aendern(&daten.verlauf[i])
@@ -251,6 +302,7 @@ final class Store {
     }
 
     func speichere(_ eintrag: MonatsEintrag) {
+        merken()
         if let i = daten.verlauf.firstIndex(where: { $0.id == eintrag.id }) {
             daten.verlauf[i] = eintrag
         } else {
@@ -261,6 +313,7 @@ final class Store {
     }
 
     func loesche(_ eintrag: MonatsEintrag) {
+        merken("\(eintrag.titel) aus dem Verlauf gelöscht")
         daten.verlauf.removeAll { $0.id == eintrag.id }
         geaendert()
     }
@@ -268,6 +321,7 @@ final class Store {
     // MARK: Ziele
 
     func speichere(_ ziel: Sparziel) {
+        merken()
         if let i = daten.ziele.firstIndex(where: { $0.id == ziel.id }) {
             daten.ziele[i] = ziel
         } else {
@@ -277,6 +331,7 @@ final class Store {
     }
 
     func loesche(_ ziel: Sparziel) {
+        merken("Ziel „\(ziel.name)“ gelöscht")
         daten.ziele.removeAll { $0.id == ziel.id }
         geaendert()
     }
@@ -383,6 +438,7 @@ final class Store {
             let data = try Data(contentsOf: url)
             let neu = try Store.decoder.decode(AppDaten.self, from: data)
             sichern(anlass: "Import")
+            merken("Sicherung importiert")
             daten = neu
             geaendert()
             meldung = "\(neu.posten.count) Posten importiert."
@@ -392,6 +448,7 @@ final class Store {
     }
 
     func allesLoeschen() {
+        merken("Alle Daten gelöscht")
         sichern(anlass: "Loeschen")
         daten = AppDaten()
         speichernLokal()

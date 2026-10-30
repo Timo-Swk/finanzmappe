@@ -12,8 +12,13 @@ struct Kennzahlen: Equatable {
 
     init() {}
 
-    init(posten: [Posten]) {
-        for p in posten where p.aktiv {
+    /// Kennzahlen eines Monats (Standard: aktueller Monat). Berücksichtigt Laufzeiten
+    /// und einmalige Posten, die nur in ihren Ansparmonaten zählen.
+    init(posten: [Posten], jahr: Int? = nil, monat: Int? = nil) {
+        let h = Monate.heute()
+        let j = jahr ?? h.jahr
+        let m = monat ?? h.monat
+        for p in posten where p.zaehlt(jahr: j, monat: m) {
             switch p.art {
             case .einnahme:
                 einnahmen += p.monatsbetrag
@@ -90,7 +95,7 @@ extension Array where Element == Posten {
     func buchungen(jahr: Int, monat: Int) -> [Buchung] {
         let tageImMonat = Monate.anzahlTage(jahr: jahr, monat: monat)
         return self
-            .filter { $0.aktiv && $0.istFaellig(monat: monat) }
+            .filter { $0.aktiv && $0.istFaellig(jahr: jahr, monat: monat) }
             .map { p in Buchung(posten: p, tag: p.tag.map { Swift.min($0, tageImMonat) }) }
             .sorted { lhs, rhs in
                 let l = lhs.tag ?? 99
@@ -128,7 +133,7 @@ extension Array where Element == Posten {
             let j = Monate.kalender.component(.year, from: start)
             let m = Monate.kalender.component(.month, from: start)
             let tage = Monate.anzahlTage(jahr: j, monat: m)
-            for p in self where p.aktiv && p.art != .einnahme && p.rhythmus != .monatlich && p.istFaellig(monat: m) {
+            for p in self where p.aktiv && p.art != .einnahme && p.rhythmus != .monatlich && p.istFaellig(jahr: j, monat: m) {
                 if index == 0, let t = p.tag, t < heute.tag { continue }
                 let tag = Swift.min(p.tag ?? 1, tage)
                 ergebnis.append(DatierteBuchung(
@@ -142,7 +147,8 @@ extension Array where Element == Posten {
 
     func summenNachKategorie(art: PostenArt) -> [KategorieSumme] {
         var summen: [Kategorie: Double] = [:]
-        for p in self where p.aktiv && p.art == art {
+        let h = Monate.heute()
+        for p in self where p.art == art && p.zaehlt(jahr: h.jahr, monat: h.monat) {
             summen[p.kategorie, default: 0] += p.monatsbetrag
         }
         return summen
@@ -152,6 +158,26 @@ extension Array where Element == Posten {
 
     var ohneFaelligkeitsmonat: [Posten] {
         filter { $0.aktiv && $0.art != .einnahme && $0.fehltMonat }
+    }
+
+    /// Der nächste Posten, dessen Laufzeit endet – und ab welchem Monat er wegfällt.
+    func naechstesLaufzeitende() -> (posten: Posten, abIndex: Int)? {
+        let jetzt = Monate.aktuellerIndex()
+        return self
+            .filter { $0.aktiv && !$0.istEinmalig && $0.art != .einnahme }
+            .compactMap { p -> (posten: Posten, abIndex: Int)? in
+                guard let e = p.endeIndex, e >= jetzt else { return nil }
+                return (p, e + 1)
+            }
+            .min { $0.abIndex < $1.abIndex }
+    }
+
+    /// Einmalige Ausgaben, die noch bevorstehen, nach Datum sortiert.
+    var bevorstehendeEinmalige: [Posten] {
+        let jetzt = Monate.aktuellerIndex()
+        return self
+            .filter { $0.aktiv && $0.istEinmalig && $0.art != .einnahme && ($0.faelligIndex ?? -1) >= jetzt }
+            .sorted { ($0.faelligIndex ?? 0) < ($1.faelligIndex ?? 0) }
     }
 }
 
