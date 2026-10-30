@@ -1,0 +1,37 @@
+{
+  "fill" : {
+    "automatic-gradient" : "extended-srgb:0.10196,0.12941,0.08235,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "balken-lila.png",
+          "name" : "balken-lila"
+        },
+        {
+          "glass" : true,
+          "image-name" : "balken-lime.png",
+          "name" : "balken-lime"
+        },
+        {
+          "glass" : true,
+          "image-name" : "balken-blau.png",
+          "name" : "balken-blau"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}
