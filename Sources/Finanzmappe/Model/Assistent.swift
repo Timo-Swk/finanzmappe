@@ -275,3 +275,104 @@ extension Posten {
                       aktiv: aktiv, seit: Monate.schluessel(jahr: t.jahr, monat: t.monat), gehoertZu: id)
     }
 }
+
+// MARK: - Umbuchungen und Girokonto-Vorschau
+
+/// Was in einem Monat zwischen Girokonto und Rücklagenkonto bewegt werden sollte.
+struct Umbuchung {
+    /// Rücklagen + markierte Sparposten, die aufs Rücklagenkonto gehen.
+    let aufsRuecklagenkonto: Double
+    /// Fällige Jahres-/Quartals-/Einmalzahlungen, die zurück aufs Girokonto müssen.
+    let zurueck: Double
+    let zahlungen: [Buchung]
+
+    func text(kontoName: String) -> String {
+        var teile: [String] = []
+        if aufsRuecklagenkonto > 0 { teile.append("\(aufsRuecklagenkonto.euro) aufs \(kontoName)") }
+        if zurueck > 0 {
+            let namen = zahlungen.prefix(2)
+                .map { b in b.tag.map { "\(b.posten.name) am \($0)." } ?? b.posten.name }
+                .joined(separator: ", ")
+            teile.append("\(zurueck.euro) zurück aufs Girokonto (\(namen)\(zahlungen.count > 2 ? " …" : ""))")
+        }
+        return teile.joined(separator: " · ")
+    }
+}
+
+extension Array where Element == Posten {
+    func umbuchung(jahr: Int, monat: Int) -> Umbuchung? {
+        let auf = ruecklagenZufluss(jahr: jahr, monat: monat)
+        let zurueck = ruecklagenAbfluss(jahr: jahr, monat: monat)
+        guard auf > 0 || zurueck > 0 else { return nil }
+        let faellig = buchungen(jahr: jahr, monat: monat)
+            .filter { $0.posten.art == .ausgabe && $0.posten.rhythmus != .monatlich }
+        return Umbuchung(aufsRuecklagenkonto: auf, zurueck: zurueck, zahlungen: faellig)
+    }
+
+    /// Voraussichtlicher Girokonto-Stand am Ende jedes Tages (Element 0 = Tag 1).
+    /// Annahmen: Umbuchung aufs Rücklagenkonto am 1., fällige Jahreszahlungen werden zurückgeholt,
+    /// Zahlungen ohne Tag am 1. bzw. Einnahmen ohne Tag am Monatsende, das frei verfügbare Geld
+    /// wird gleichmäßig ausgegeben (vorsichtig gerechnet).
+    func girokontoVerlauf(jahr: Int, monat: Int, startStand: Double, mitRuecklagenkonto: Bool) -> [Double] {
+        let tage = Monate.anzahlTage(jahr: jahr, monat: monat)
+        var proTag = [Double](repeating: 0, count: tage + 1)
+        for b in buchungen(jahr: jahr, monat: monat) {
+            let p = b.posten
+            if mitRuecklagenkonto {
+                if p.art == .ausgabe && p.rhythmus != .monatlich { continue }
+                if p.art == .sparen && p.aufRuecklagenkonto { continue }
+            }
+            if p.art == .einnahme {
+                proTag[b.tag ?? tage] += b.betrag
+            } else {
+                proTag[b.tag ?? 1] -= b.betrag
+            }
+        }
+        if mitRuecklagenkonto { proTag[1] -= ruecklagenZufluss(jahr: jahr, monat: monat) }
+        let alltag = Swift.max(Kennzahlen(posten: self, jahr: jahr, monat: monat).frei, 0) / Double(tage)
+        var stand = startStand
+        var verlauf: [Double] = []
+        for t in 1...tage {
+            stand += proTag[t] - alltag
+            verlauf.append(Zahl.cent(stand))
+        }
+        return verlauf
+    }
+}
+
+/// Tag, an dem das Girokonto laut Plan ins Minus rutscht (tiefster Punkt ab heute).
+struct GirokontoEngpass {
+    let jahr: Int
+    let monat: Int
+    let tag: Int
+    let stand: Double
+    var datumText: String { "\(tag). \(Monate.name(monat))" }
+}
+
+extension Store {
+    /// Rechnet vom letzten eingetragenen Girokonto-Stand (höchstens 3 Monate alt) bis Ende nächsten Monats
+    /// vorwärts und meldet den tiefsten Punkt, falls das Konto ab heute ins Minus rutschen würde.
+    func girokontoEngpass(mitRuecklagenkonto: Bool) -> GirokontoEngpass? {
+        let jetzt = Monate.aktuellerIndex()
+        guard let start = daten.verlauf
+            .filter({ $0.kontostand != nil && $0.index < jetzt && $0.index >= jetzt - 3 })
+            .max(by: { $0.index < $1.index }) else { return nil }
+        let heute = Monate.heute()
+        var stand = start.kontostand ?? 0
+        var tiefster: GirokontoEngpass?
+        for i in (start.index + 1)...(jetzt + 1) {
+            let t = Monate.ausIndex(i)
+            let verlauf = daten.posten.girokontoVerlauf(jahr: t.jahr, monat: t.monat, startStand: stand,
+                                                        mitRuecklagenkonto: mitRuecklagenkonto)
+            for (n, s) in verlauf.enumerated() where i >= jetzt && s < 0 {
+                if i == jetzt && n + 1 < heute.tag { continue }
+                if s < (tiefster?.stand ?? 0) {
+                    tiefster = GirokontoEngpass(jahr: t.jahr, monat: t.monat, tag: n + 1, stand: s)
+                }
+            }
+            if tiefster != nil { return tiefster }
+            stand = verlauf.last ?? stand
+        }
+        return nil
+    }
+}

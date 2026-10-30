@@ -209,6 +209,30 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertNil(kredit.anschlussPosten(rate: 0))
     }
 
+    func testUmbuchungUndGirokontoVerlauf() {
+        let gehalt = posten("Gehalt", .einnahme, 3000, tag: 28)
+        let miete = posten("Miete", .ausgabe, 1000, tag: 1)
+        let jahres = posten("Versicherung", .ausgabe, 600, rhythmus: .jaehrlich, tag: 15, monat: 3)
+        let liste = [gehalt, miete, jahres]
+
+        let u = liste.umbuchung(jahr: 2027, monat: 3)
+        XCTAssertEqual(u?.aufsRuecklagenkonto, 50)
+        XCTAssertEqual(u?.zurueck, 600)
+        XCTAssertEqual(u?.zahlungen.count, 1)
+        XCTAssertEqual(liste.umbuchung(jahr: 2027, monat: 4)?.zurueck, 0)
+
+        // Mit Rücklagenkonto: Jahreszahlung kommt vom Tagesgeld, am 1. gehen Miete + 50 € Umbuchung ab.
+        let v = liste.girokontoVerlauf(jahr: 2027, monat: 3, startStand: 500, mitRuecklagenkonto: true)
+        XCTAssertEqual(v.count, 31)
+        let alltag = 1950.0 / 31
+        XCTAssertEqual(v[0], 500 - 1000 - 50 - alltag, accuracy: 0.01)
+        XCTAssertEqual(v[30], 500, accuracy: 0.05)   // alles verplant → Monatsende wie Start
+
+        // Ohne Rücklagenkonto: Jahreszahlung am 15. direkt vom Girokonto.
+        let ohne = liste.girokontoVerlauf(jahr: 2027, monat: 3, startStand: 500, mitRuecklagenkonto: false)
+        XCTAssertEqual(ohne[14] - ohne[13], -600 - alltag, accuracy: 0.02)
+    }
+
     func testOhneEnddatumKeineSchlussrate() {
         var p = posten("Kredit", .ausgabe, 100)
         p.schlussrate = 1000

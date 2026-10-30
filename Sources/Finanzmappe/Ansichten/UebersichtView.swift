@@ -15,12 +15,10 @@ struct UebersichtView: View {
             .buttonStyle(.akzent)
             .keyboardShortcut("n", modifiers: .command)
         } inhalt: {
-            AbschlussHinweisKarte {
+            GeradeWichtigKarte(auswahl: $auswahl) {
                 monatsabschlussVersatz = -1
                 auswahl = .monat
             }
-            EinrichtungsKarte(auswahl: $auswahl)
-            WechselKarte()
             HStack(alignment: .top, spacing: 18) {
                 HeroKarte()
                     .frame(maxWidth: .infinity)
@@ -42,139 +40,179 @@ struct UebersichtView: View {
     }
 }
 
-// MARK: - Monatsabschluss-Hinweis
+// MARK: - Gerade wichtig
 
-/// Erinnert am Monatsanfang daran, den Vormonat abzuschließen bzw. den Kontostand nachzutragen.
-private struct AbschlussHinweisKarte: View {
-    @Environment(Store.self) private var store
-    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
-    @AppStorage("ausgeblendeterAbschlussHinweis") private var ausgeblendet = ""
-    let oeffnen: () -> Void
-
-    var body: some View {
-        if let hinweis = store.abschlussHinweis(nachTagen: autoAbschlussTage) {
-            switch hinweis {
-            case .offen(let e, let rest):
-                karte(symbol: "calendar.badge.exclamationmark",
-                      titel: "\(Monate.name(e.monat)) ist noch nicht abgeschlossen",
-                      text: offenText(rest),
-                      knopf: "Jetzt abschließen",
-                      id: nil)
-            case .automatisch(let e):
-                if ausgeblendet != e.id {
-                    karte(symbol: "checkmark.seal",
-                          titel: "\(Monate.name(e.monat)) wurde automatisch abgeschlossen",
-                          text: "Trag noch deine Kontostände vom Monatsende nach, damit Verlauf und Rücklagen-Check stimmen.",
-                          knopf: "Stände nachtragen",
-                          id: e.id)
-                }
-            }
-        }
-    }
-
-    private func offenText(_ rest: Int?) -> String {
-        let basis = "Trag deine Kontostände vom Monatsende ein."
-        guard let rest else { return basis }
-        if rest <= 0 { return basis + " Sonst schließt die App den Monat heute automatisch ab." }
-        if rest == 1 { return basis + " Sonst schließt die App ihn morgen automatisch ab." }
-        return basis + " Sonst schließt die App ihn in \(rest) Tagen automatisch ab."
-    }
-
-    private func karte(symbol: String, titel: String, text: String, knopf: String, id: String?) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            IconBadge(symbol: symbol, farbe: Theme.ruecklagen, groesse: 44)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(titel)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                Text(text)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.gedaempft)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
-            Button(knopf, action: oeffnen)
-                .buttonStyle(.akzent)
-            if let id {
-                Button {
-                    ausgeblendet = id
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Theme.gedaempft)
-                        .frame(width: 28, height: 28)
-                        .background(Theme.flaeche2, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Hinweis ausblenden")
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-            .strokeBorder(Theme.ruecklagen.opacity(0.3), lineWidth: 1))
-    }
+/// Ein Punkt, um den du dich kümmern solltest.
+private struct Hinweis: Identifiable {
+    let id: String
+    let symbol: String
+    let farbe: Color
+    let titel: String
+    let text: String
+    let knopf: String
+    let aktion: () -> Void
+    var nebenKnopf: String? = nil
+    var nebenAktion: (() -> Void)? = nil
+    var hilfe: String? = nil
 }
 
-// MARK: - Einrichtungs-Checkliste
-
-/// Offene Punkte, damit alle Berechnungen stimmen. Verschwindet, sobald alles erledigt ist.
-private struct EinrichtungsKarte: View {
+/// Alle Hinweise an einer Stelle, nach Dringlichkeit sortiert – höchstens drei sichtbar.
+/// Verschwindet ganz, wenn nichts ansteht.
+private struct GeradeWichtigKarte: View {
     @Environment(Store.self) private var store
     @Binding var auswahl: Bereich
+    let zumAbschluss: () -> Void
+    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    @AppStorage("ausgeblendeterAbschlussHinweis") private var abschlussAusgeblendet = ""
+    @AppStorage("umbuchungErledigt") private var umbuchungErledigt = ""
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
+    @State private var alleZeigen = false
 
     private var uebersprungen: Set<String> {
         Set(uebersprungenText.split(separator: ",").map(String.init))
     }
 
     var body: some View {
-        let punkte = store.einrichtungsPunkte(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
-                                              uebersprungen: uebersprungen)
-        if !punkte.isEmpty {
+        let liste = hinweise
+        if !liste.isEmpty {
             Karte(polsterung: 20) {
                 HStack {
-                    Image(systemName: "checklist")
+                    Image(systemName: "sparkles")
                         .foregroundStyle(Theme.akzentText)
-                    Text(punkte.count == 1 ? "Noch 1 Punkt, damit alles stimmt" : "Noch \(punkte.count) Punkte, damit alles stimmt")
+                    Text("Gerade wichtig")
                         .font(.system(size: 15, weight: .semibold))
                     Spacer()
+                    if liste.count > 3 {
+                        Button(alleZeigen ? "Weniger zeigen" : "+\(liste.count - 3) weitere") {
+                            withAnimation(.easeOut(duration: 0.2)) { alleZeigen.toggle() }
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.gedaempft)
+                    }
                 }
                 VStack(spacing: 8) {
-                    ForEach(punkte) { punkt in
-                        HStack(spacing: 14) {
-                            Circle()
-                                .strokeBorder(Theme.leise, lineWidth: 1.5)
-                                .frame(width: 18, height: 18)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(punkt.titel)
-                                    .font(.system(size: 14, weight: .medium))
-                                Text(punkt.text)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.gedaempft)
-                            }
-                            Spacer(minLength: 12)
-                            if punkt.ueberspringbar {
-                                Button("Überspringen") {
-                                    uebersprungenText = (Array(uebersprungen) + [punkt.id]).joined(separator: ",")
-                                }
-                                .buttonStyle(.plain)
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.gedaempft)
-                            }
-                            Button(punkt.knopf) { ausfuehren(punkt.aktion) }
-                                .buttonStyle(.akzent)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    ForEach(alleZeigen ? liste : Array(liste.prefix(3))) { h in
+                        zeile(h)
                     }
                 }
             }
         }
+    }
+
+    private func zeile(_ h: Hinweis) -> some View {
+        HStack(spacing: 14) {
+            IconBadge(symbol: h.symbol, farbe: h.farbe, groesse: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(h.titel)
+                    .font(.system(size: 14, weight: .medium))
+                Text(h.text)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.gedaempft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            if let neben = h.nebenKnopf, let nebenAktion = h.nebenAktion {
+                Button(neben, action: nebenAktion)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.gedaempft)
+            }
+            Button(h.knopf, action: h.aktion)
+                .buttonStyle(.akzent)
+                .help(h.hilfe ?? h.titel)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+    }
+
+    /// Reihenfolge = Dringlichkeit.
+    private var hinweise: [Hinweis] {
+        var liste: [Hinweis] = []
+        let heute = Monate.heute()
+
+        // 1. Girokonto wird knapp
+        if let e = store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn) {
+            let tipp = ruecklagenkontoAn ? "Hol rechtzeitig etwas vom \(kontoName) zurück" : "Plane einen Puffer ein"
+            liste.append(Hinweis(
+                id: "engpass", symbol: "exclamationmark.triangle", farbe: Theme.fehler,
+                titel: "Girokonto wird am \(e.datumText) knapp",
+                text: "Laut Plan voraussichtlich \(e.stand.euroGerundet). \(tipp) oder schieb eine Ausgabe.",
+                knopf: "Kalender", aktion: { auswahl = .kalender },
+                hilfe: "Gerechnet ab deinem letzten Kontostand, mit allen geplanten Zahlungen – und als ob du dein frei verfügbares Geld gleichmäßig ausgibst."))
+        }
+
+        // 2. Monatsabschluss
+        if let abschluss = store.abschlussHinweis(nachTagen: autoAbschlussTage) {
+            switch abschluss {
+            case .offen(let e, let rest):
+                liste.append(Hinweis(
+                    id: "abschluss", symbol: "calendar.badge.exclamationmark", farbe: Theme.ruecklagen,
+                    titel: "\(Monate.name(e.monat)) abschließen", text: offenText(rest),
+                    knopf: "Abschließen", aktion: zumAbschluss))
+            case .automatisch(let e):
+                if abschlussAusgeblendet != e.id {
+                    var h = Hinweis(
+                        id: "abschluss", symbol: "checkmark.seal", farbe: Theme.ruecklagen,
+                        titel: "\(Monate.name(e.monat)) wurde automatisch abgeschlossen",
+                        text: "Trag noch deine Kontostände vom Monatsende nach, damit Verlauf und Checks stimmen.",
+                        knopf: "Nachtragen", aktion: zumAbschluss)
+                    h.nebenKnopf = "Ausblenden"
+                    h.nebenAktion = { abschlussAusgeblendet = e.id }
+                    liste.append(h)
+                }
+            }
+        }
+
+        // 3. Umbuchung zum Monatsanfang
+        let monatsSchluessel = Monate.schluessel(jahr: heute.jahr, monat: heute.monat)
+        if ruecklagenkontoAn, heute.tag <= 10, umbuchungErledigt != monatsSchluessel,
+           let u = store.daten.posten.umbuchung(jahr: heute.jahr, monat: heute.monat) {
+            liste.append(Hinweis(
+                id: "umbuchung", symbol: "arrow.left.arrow.right", farbe: Theme.ruecklagen,
+                titel: "Umbuchen im \(Monate.name(heute.monat))", text: u.text(kontoName: kontoName),
+                knopf: "Erledigt", aktion: { umbuchungErledigt = monatsSchluessel },
+                hilfe: "Blendet den Hinweis für diesen Monat aus. Nach dem 10. verschwindet er von selbst."))
+        }
+
+        // 4. Wechsel-Check
+        for k in store.wechselKandidaten(uebersprungen: uebersprungen) {
+            var h = Hinweis(
+                id: "wechsel-\(k.id.uuidString)", symbol: "arrow.triangle.2.circlepath", farbe: Theme.einnahmen,
+                titel: "Vergleichen: \(k.posten.name) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)",
+                text: k.grund,
+                knopf: "Verglichen ✓", aktion: { store.alsVerglichenMarkieren(k.posten) },
+                hilfe: "Heißt: geprüft, ob es günstiger geht – egal ob du gewechselt hast. Die App erinnert dich in einem Jahr bzw. vor der nächsten Verlängerung wieder.")
+            h.nebenKnopf = "Nicht erinnern"
+            h.nebenAktion = { store.wechselWeckerAus(k.posten) }
+            liste.append(h)
+        }
+
+        // 5. Einrichtung
+        for p in store.einrichtungsPunkte(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
+                                          uebersprungen: uebersprungen) {
+            var h = Hinweis(id: p.id, symbol: "checklist", farbe: Theme.akzentText,
+                            titel: p.titel, text: p.text, knopf: p.knopf,
+                            aktion: { ausfuehren(p.aktion) })
+            if p.ueberspringbar {
+                let bisher = uebersprungen
+                h.nebenKnopf = "Überspringen"
+                h.nebenAktion = { uebersprungenText = (Array(bisher) + [p.id]).joined(separator: ",") }
+            }
+            liste.append(h)
+        }
+        return liste
+    }
+
+    private func offenText(_ rest: Int?) -> String {
+        let basis = "Trag deine Kontostände vom Monatsende ein."
+        guard let rest else { return basis }
+        if rest <= 0 { return basis + " Sonst schließt die App ihn heute automatisch ab." }
+        if rest == 1 { return basis + " Sonst schließt die App ihn morgen automatisch ab." }
+        return basis + " Sonst schließt die App ihn in \(rest) Tagen automatisch ab."
     }
 
     private func ausfuehren(_ aktion: EinrichtungsPunkt.Aktion) {
@@ -183,59 +221,6 @@ private struct EinrichtungsKarte: View {
             NotificationCenter.default.post(name: .bearbeitePosten, object: id)
         case .bereich(let b):
             auswahl = b
-        }
-    }
-}
-
-// MARK: - Wechsel-Wecker
-
-/// Erinnert an einen Anbietervergleich bei Strom, Internet, Handy und Versicherungen.
-private struct WechselKarte: View {
-    @Environment(Store.self) private var store
-    @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
-
-    var body: some View {
-        let kandidaten = store.wechselKandidaten(uebersprungen: Set(uebersprungenText.split(separator: ",").map(String.init)))
-        if !kandidaten.isEmpty {
-            Karte(polsterung: 20) {
-                HStack(spacing: 10) {
-                    IconBadge(symbol: "arrow.left.arrow.right", farbe: Theme.einnahmen, groesse: 32)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Wechsel-Check: Vergleichen lohnt sich")
-                            .font(.system(size: 15, weight: .semibold))
-                        Text("Bei Strom, Internet, Handy und Versicherungen zahlen Bestandskunden oft deutlich mehr als Neukunden.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.gedaempft)
-                    }
-                    Spacer()
-                }
-                VStack(spacing: 8) {
-                    ForEach(kandidaten) { k in
-                        HStack(spacing: 14) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(k.posten.name) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)")
-                                    .font(.system(size: 14, weight: .medium))
-                                Text(k.grund)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.gedaempft)
-                            }
-                            Spacer(minLength: 12)
-                            Button("Nicht erinnern") { store.wechselWeckerAus(k.posten) }
-                                .buttonStyle(.plain)
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.gedaempft)
-                            Button("Verglichen ✓") { store.alsVerglichenMarkieren(k.posten) }
-                                .buttonStyle(.akzent)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                    }
-                }
-                Text("„Verglichen“ heißt: geprüft, ob es günstiger geht – egal ob du gewechselt hast. Die App erinnert dich dann in einem Jahr bzw. vor der nächsten Verlängerung wieder. Hast du gewechselt, pass den Betrag im Posten an.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.leise)
-            }
         }
     }
 }

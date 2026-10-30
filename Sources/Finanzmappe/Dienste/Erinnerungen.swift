@@ -10,7 +10,9 @@ enum Erinnerungen {
         Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil
     }
 
-    static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double, monatsabschluss: Bool = false) async {
+    /// `ruecklagenkonto`: Name des Rücklagenkontos, falls genutzt – dann steht die Umbuchung mit in der Mitteilung.
+    static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double, monatsabschluss: Bool = false,
+                              ruecklagenkonto: String? = nil) async {
         guard verfuegbar else { return }
         let center = UNUserNotificationCenter.current()
         let alte = await center.pendingNotificationRequests()
@@ -35,6 +37,10 @@ enum Erinnerungen {
                 let inhalt = UNMutableNotificationContent()
                 inhalt.title = "\(name) abschließen"
                 inhalt.body = "Trag deine Kontostände vom Monatsende ein – dauert eine Minute."
+                if let konto = ruecklagenkonto,
+                   let u = posten.umbuchung(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start)) {
+                    inhalt.body += " Umbuchen: " + u.text(kontoName: konto) + "."
+                }
                 inhalt.sound = .default
                 let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
                 let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)

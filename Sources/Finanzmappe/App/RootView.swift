@@ -62,6 +62,8 @@ struct RootView: View {
     @AppStorage("erinnerungenAb") private var erinnerungenAb = 0.0
     @AppStorage("abschlussErinnerung") private var abschlussErinnerung = false
     @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
+    @AppStorage("ruecklagenkontoName") private var ruecklagenkontoName = "Tagesgeld"
     @State private var monatsabschlussVersatz = 0
 
     var body: some View {
@@ -132,7 +134,8 @@ struct RootView: View {
         }
         .task(id: erinnerungsSchluessel) {
             await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn,
-                                             abBetrag: erinnerungenAb, monatsabschluss: abschlussErinnerung)
+                                             abBetrag: erinnerungenAb, monatsabschluss: abschlussErinnerung,
+                                             ruecklagenkonto: ruecklagenkontoAn ? ruecklagenkontoName : nil)
         }
     }
 
@@ -145,7 +148,7 @@ struct RootView: View {
     }
 
     private var erinnerungsSchluessel: String {
-        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(erinnerungenAb)-\(abschlussErinnerung)"
+        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(erinnerungenAb)-\(abschlussErinnerung)-\(ruecklagenkontoAn)-\(ruecklagenkontoName)"
     }
 
     private var meldungSichtbar: Binding<Bool> {
