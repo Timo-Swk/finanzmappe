@@ -16,7 +16,7 @@ struct PostenEditor: View {
         _posten = State(initialValue: posten)
         _betragText = State(initialValue: posten.betrag == 0 ? "" : Zahl.text(posten.betrag))
         let h = Monate.heute()
-        let ende = posten.endeIndex.map { Monate.ausIndex($0) } ?? (h.jahr + 1, h.monat)
+        let ende: (jahr: Int, monat: Int) = posten.endeIndex.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
         _hatEnde = State(initialValue: posten.endetAm != nil)
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
