@@ -265,7 +265,9 @@ extension Store {
         }
 
         let sparpostenAktiv = daten.posten.filter { $0.aktiv && $0.art == .sparen && !$0.istAbgelaufenHeute }
-        if !sparpostenAktiv.isEmpty, let z = daten.ziele.first(where: { $0.postenID == nil }),
+        // Erreichte Ziele brauchen keine Sparrate mehr.
+        if !sparpostenAktiv.isEmpty,
+           let z = daten.ziele.first(where: { $0.postenID == nil && $0.anteil(bei: kennzahlen) < 1 }),
            !uebersprungen.contains("ziel-\(z.id.uuidString)") {
             punkte.append(EinrichtungsPunkt(
                 id: "ziel-\(z.id.uuidString)",
@@ -467,6 +469,15 @@ extension Posten {
         guard art == .ausgabe else { return false }
         let n = name.lowercased()
         return Store.laufzeitHinweise.contains { n.contains($0) }
+    }
+}
+
+extension Store {
+    /// Vorschläge mit Ein-Klick-Annahme für „Gerade wichtig“.
+    func vorschlaege(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>) -> [Vorschlag] {
+        daten.vorschlaege(jetzt: Monate.aktuellerIndex(),
+                          ruecklagenStart: ruecklagenkontoAn ? letzterTagesgeldStand() : nil,
+                          kontoName: kontoName, uebersprungen: uebersprungen)
     }
 }
 

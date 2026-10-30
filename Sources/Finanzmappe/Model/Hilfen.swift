@@ -34,6 +34,11 @@ enum Monate {
         "\(jahr)-" + (monat < 10 ? "0\(monat)" : "\(monat)")
     }
 
+    static func schluessel(index i: Int) -> String {
+        let t = ausIndex(i)
+        return schluessel(jahr: t.jahr, monat: t.monat)
+    }
+
     static func index(schluessel: String) -> Int? {
         let t = schluessel.split(separator: "-").compactMap { Int($0) }
         guard t.count == 2, (1...12).contains(t[1]) else { return nil }

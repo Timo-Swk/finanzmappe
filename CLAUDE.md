@@ -82,7 +82,7 @@ Laufzeit-Arten im Editor: „Unbefristet“ / „Zahlung endet“ (`endetAm`, Fi
 weiter“ (`bindungBis`, Handy/Internet/Strom – Kosten laufen weiter, Wechsel-Wecker meldet sich 2 Monate vor Ende,
 Checkliste fragt bei typischen Monatsverträgen danach). `endetAm` und `bindungBis` schließen sich aus (`bereinigt`).
 Übersicht: **eine** Karte „Gerade wichtig“ (`GeradeWichtigKarte`, max. 3 sichtbar, nach Dringlichkeit:
-Girokonto-Engpass → Monatsabschluss → Umbuchung → Wechsel-Check/Kündigung → Abo-Check → Einrichtung). Neue Hinweise dort einreihen,
+Girokonto-Engpass → Monatsabschluss → Umbuchung → Wechsel-Check/Kündigung → Abo-Check → Vorschläge → Einrichtung). Neue Hinweise dort einreihen,
 keine neuen Karten. Umbuchung (`umbuchung(jahr:monat:)`, 1.–10. des Monats + in der Mitteilung am 1.),
 Girokonto-Vorschau (`girokontoVerlauf`, `Store.girokontoEngpass`: ab letztem Kontostand, freies Geld gleichmäßig
 ausgegeben, meldet nur Minus).
@@ -93,6 +93,12 @@ nicht-monatlichem Rhythmus): `kuendigungsTermin(ab:)` → Stichtag (Monatsende) 
 erinnert dann 2 Monate vor dem Stichtag („Behalten oder kündigen?“, Knopf „Gekündigt“ → `Store.kuendige` setzt `endetAm`),
 Mitteilung am Monatsersten im letzten Kündigungsmonat. Jährlicher Abo-Check (`laufendeAbos`, Kategorien Abos + Freizeit,
 `AboCheck.faellig`, `@AppStorage("aboCheckAm")`, Blatt `AboCheckBlatt`): Hinweis in „Gerade wichtig“ nach dem Wechsel-Check.
+Ein-Klick-Vorschläge (`Model/Vorschlaege.swift`, `AppDaten.vorschlaege`, `Store.uebernehme`, ⌘Z-fähig): Rücklagenkonto
+reicht nicht → befristete „Extra-Rücklage“ (Sparposten aufs Rücklagenkonto, endet nach dem letzten Minus-Monat);
+Zahlung endet (letzter Monat + 2 Monate danach, ab 20 €, nicht bei offener Schlussrate/Anschluss) → Sparrate des
+offenen Ziels bzw. größten Sparpostens per „Neuer Betrag ab …“ erhöhen (Ziel wird umgehängt), sonst neuer Sparposten;
+Ziel erreicht → Rate aufs nächste offene Ziel umleiten (erreichtes Ziel wird eingefroren). „Nein danke“ und
+Übernehmen merken die ID in `einrichtungUebersprungen` (keine neue Einstellung).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
@@ -120,6 +126,5 @@ Mitteilung am Monatsersten im letzten Kündigungsmonat. Jährlicher Abo-Check (`
      Endstand übernehmen (größter Brocken; braucht anonymisiertes Beispiel-PDF seiner Bank).
   2. Kontostand vorschlagen statt eintippen (für Tagesgeld schon umgesetzt: „Erwartet laut Plan … Übernehmen“).
   3. Rechnung/Vertrag als PDF/Foto reinziehen → Posten-Vorschlag (Betrag, Datum, Anbieter).
-  4. Mitdenkende Vorschläge mit Ein-Klick-Annahme (frei werdendes Geld nach Laufzeitende verplanen,
-     Rücklage erhöhen, Sparrate umleiten wenn Ziel erreicht).
+  4. ~~Mitdenkende Vorschläge mit Ein-Klick-Annahme~~ (erledigt, siehe oben).
   5. Fälligkeiten im Apple-Kalender (Achtung: Kalender-Erlaubnis evtl. nach jedem Update neu wegen Ad-hoc-Signatur).

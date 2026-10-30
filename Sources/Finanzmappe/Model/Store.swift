@@ -297,6 +297,13 @@ final class Store {
         geaendert()
     }
 
+    /// Vorschlag aus „Gerade wichtig“ übernehmen (lässt sich mit ⌘Z zurücknehmen).
+    func uebernehme(_ vorschlag: Vorschlag) {
+        merken(vorschlag.erledigt)
+        daten = vorschlag.anwenden(daten)
+        geaendert()
+    }
+
     func dupliziere(_ posten: Posten) {
         var kopie = posten
         kopie.id = UUID()

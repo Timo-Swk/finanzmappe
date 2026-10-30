@@ -208,7 +208,22 @@ private struct GeradeWichtigKarte: View {
             liste.append(h)
         }
 
-        // 6. Einrichtung
+        // 6. Vorschläge mit Ein-Klick-Annahme
+        for v in store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
+                                   uebersprungen: uebersprungen) {
+            let bisher = uebersprungen
+            let merken = { uebersprungenText = (Array(bisher) + [v.id]).joined(separator: ",") }
+            var h = Hinweis(
+                id: v.id, symbol: v.symbol, farbe: Theme.sparen,
+                titel: v.titel, text: v.text, knopf: v.knopf,
+                aktion: { store.uebernehme(v); merken() },
+                hilfe: "Übernimmt den Vorschlag in deine Posten. ⌘Z macht es rückgängig.")
+            h.nebenKnopf = "Nein danke"
+            h.nebenAktion = merken
+            liste.append(h)
+        }
+
+        // 7. Einrichtung
         for p in store.einrichtungsPunkte(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
                                           uebersprungen: uebersprungen) {
             var h = Hinweis(id: p.id, symbol: "checklist", farbe: Theme.akzentText,
