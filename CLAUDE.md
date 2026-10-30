@@ -69,6 +69,11 @@ Anschlussfinanzierung (`SchlussrateZahlung.anschluss`): verknüpfter **Monats**p
 Laufzeit-Arten im Editor: „Unbefristet“ / „Zahlung endet“ (`endetAm`, Finanzierung) / „Mindestlaufzeit, läuft danach
 weiter“ (`bindungBis`, Handy/Internet/Strom – Kosten laufen weiter, Wechsel-Wecker meldet sich 2 Monate vor Ende,
 Checkliste fragt bei typischen Monatsverträgen danach). `endetAm` und `bindungBis` schließen sich aus (`bereinigt`).
+Übersicht: **eine** Karte „Gerade wichtig“ (`GeradeWichtigKarte`, max. 3 sichtbar, nach Dringlichkeit:
+Girokonto-Engpass → Monatsabschluss → Umbuchung → Wechsel-Check → Einrichtung). Neue Hinweise dort einreihen,
+keine neuen Karten. Umbuchung (`umbuchung(jahr:monat:)`, 1.–10. des Monats + in der Mitteilung am 1.),
+Girokonto-Vorschau (`girokontoVerlauf`, `Store.girokontoEngpass`: ab letztem Kontostand, freies Geld gleichmäßig
+ausgegeben, meldet nur Minus).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
