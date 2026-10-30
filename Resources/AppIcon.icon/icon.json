@@ -1,24 +1,24 @@
 {
   "fill" : {
-    "automatic-gradient" : "extended-srgb:0.10196,0.12941,0.08235,1.00000"
+    "automatic-gradient" : "extended-srgb:0.07059,0.07451,0.08235,1.00000"
   },
   "groups" : [
     {
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "balken-lila.png",
-          "name" : "balken-lila"
+          "image-name" : "balken-mitte.png",
+          "name" : "balken-mitte"
         },
         {
           "glass" : true,
-          "image-name" : "balken-lime.png",
-          "name" : "balken-lime"
+          "image-name" : "balken-rechts.png",
+          "name" : "balken-rechts"
         },
         {
           "glass" : true,
-          "image-name" : "balken-blau.png",
-          "name" : "balken-blau"
+          "image-name" : "balken-links.png",
+          "name" : "balken-links"
         }
       ],
       "shadow" : {
@@ -27,7 +27,7 @@
       },
       "translucency" : {
         "enabled" : true,
-        "value" : 0.4
+        "value" : 0.3
       }
     }
   ],
