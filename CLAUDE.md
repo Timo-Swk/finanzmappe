@@ -17,7 +17,10 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
 
 ## Aufbau
 
-- `App/` – Einstieg (`FinanzmappeApp`: Fenster + Menüleiste + Befehle), `RootView` mit Seitenleiste, Willkommen
+- `App/` – Einstieg (`FinanzmappeApp`: Fenster + Menüleiste + Befehle), `RootView` mit Seitenleiste, Willkommen.
+  Seitenleiste (Okt. 2026 vereinfacht, **nicht wieder aufblähen**): Übersicht, Fälligkeiten, Posten (Reiter
+  Einnahmen/Ausgaben/Sparen, `@AppStorage("postenReiter")`), Ziele (ohne Szenario-Rechner), Verlauf, Einstellungen.
+  Monatsabschluss ist ein Blatt (`MonatsabschlussBlatt`, Notification `.monatAbschliessen`), kein Bereich.
 - `Model/` – Datentypen, Berechnungen (`Kennzahlen`, Buchungen, Szenario), `Store` (Laden/Speichern)
 - `Design/` – `Theme`, wiederverwendbare Komponenten (`Seite`, `Karte`, `Chip`, Ring, Balken …)
 - `Ansichten/` – eine Datei pro Bereich
@@ -39,6 +42,12 @@ gh api repos/Timo-Swk/finanzmappe/check-runs/<id>/annotations --jq '.[].message'
 
 Bei Fehlern schreibt der Workflow die Compiler-Meldungen als Annotationen (Schritt „Compilerfehler melden“).
 Erst dem Nutzer Bescheid geben, wenn ein Release mit grünem Build existiert.
+
+## Einfachheit (Timo, 30.10.2026)
+
+„Die App soll Aufgaben abnehmen und nicht alles überkomplizieren.“ Neue Hinweise nur in „Gerade wichtig“,
+selten genutzte Felder im Editor unter „Weitere Optionen“, keine neuen Einstellungen ohne Not
+(Mitteilungen = ein Schalter, Auto-Abschluss fest `Store.autoAbschlussTage` = 5).
 
 ## Produktgrundsatz
 
