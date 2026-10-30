@@ -118,8 +118,8 @@ struct PostenEditor: View {
                             }
                         }
                     }
-                    if posten.istEinmalig {
-                        Picker("Jahr", selection: $posten.jahr) {
+                    if posten.istEinmalig || posten.rhythmus == .zweijaehrlich {
+                        Picker(posten.istEinmalig ? "Jahr" : "Nächstes Mal im Jahr", selection: $posten.jahr) {
                             Text("nicht festgelegt").tag(Int?.none)
                             ForEach(jahre(mit: posten.jahr), id: \.self) { j in
                                 Text(String(j)).tag(Int?.some(j))
@@ -307,6 +307,9 @@ struct PostenEditor: View {
                     if posten.jahr == nil { posten.jahr = naechster.jahr }
                 } else if neu != .monatlich && posten.monat == nil {
                     posten.monat = h.monat
+                }
+                if neu == .zweijaehrlich && posten.jahr == nil {
+                    posten.jahr = h.jahr
                 }
             }
             .confirmationDialog("„\(posten.name)“ löschen?",

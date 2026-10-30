@@ -6,6 +6,7 @@ struct PostenListeView: View {
     @Environment(Store.self) private var store
     @AppStorage("postenReiter") private var art: PostenArt = .ausgabe
     @State private var blatt: ListenBlatt?
+    @State private var zeigeBeendet = false
 
     private enum ListenBlatt: Identifiable {
         case bearbeiten(Posten)
@@ -28,16 +29,18 @@ struct PostenListeView: View {
         }
     }
 
+    /// Laufende Posten nach Kategorie; Beendetes (abbezahlt, erledigt, alter Betrag) steht gesammelt unten.
     private var gruppen: [Gruppe] {
-        let nachKategorie = Dictionary(grouping: store.posten(art: art), by: { $0.kategorie })
+        let laufend = store.posten(art: art).filter { !$0.istAbgelaufenHeute }
+        let nachKategorie = Dictionary(grouping: laufend, by: { $0.kategorie })
         return Kategorie.allCases.compactMap { k in
             guard let p = nachKategorie[k] else { return nil }
-            // Laufende Posten zuerst, erledigte/beendete ans Ende.
-            return Gruppe(kategorie: k, posten: p.sorted {
-                if $0.istAbgelaufenHeute != $1.istAbgelaufenHeute { return !$0.istAbgelaufenHeute }
-                return $0.monatsbetrag > $1.monatsbetrag
-            })
+            return Gruppe(kategorie: k, posten: p.sorted { $0.monatsbetrag > $1.monatsbetrag })
         }
+    }
+
+    private var beendet: [Posten] {
+        store.posten(art: art).filter(\.istAbgelaufenHeute).sorted { $0.name < $1.name }
     }
 
     var body: some View {
@@ -50,7 +53,7 @@ struct PostenListeView: View {
         } inhalt: {
             Picker("Art", selection: $art) {
                 ForEach(PostenArt.allCases) { a in
-                    Text("\(a.titel) · \(store.posten(art: a).count)").tag(a)
+                    Text("\(a.titel) · \(store.posten(art: a).filter { !$0.istAbgelaufenHeute }.count)").tag(a)
                 }
             }
             .pickerStyle(.segmented)
@@ -99,6 +102,34 @@ struct PostenListeView: View {
                     VStack(spacing: 6) {
                         ForEach(g.posten) { p in
                             zeile(p)
+                        }
+                    }
+                }
+            }
+
+            if !beendet.isEmpty {
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { zeigeBeendet.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: zeigeBeendet ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("Beendet · \(beendet.count)")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("abbezahlt, erledigt oder durch neuen Betrag ersetzt")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.leise)
+                    }
+                    .foregroundStyle(Theme.gedaempft)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if zeigeBeendet {
+                    Karte(polsterung: 18) {
+                        VStack(spacing: 6) {
+                            ForEach(beendet) { p in
+                                zeile(p)
+                            }
                         }
                     }
                 }

@@ -164,6 +164,8 @@ struct Posten: Identifiable, Codable, Hashable {
         if istEinmalig { return faelligIndex == i }
         if let s = seitIndex, i < s { return false }
         if let e = endeIndex, i > e { return false }
+        // Alle 2 Jahre: nur in Jahren im Abstand von 2 zum hinterlegten Fälligkeitsjahr.
+        if rhythmus == .zweijaehrlich, let j0 = jahr, (j - j0) % 2 != 0 { return false }
         return rhythmus == .monatlich || faelligeMonate.contains(m)
     }
 
@@ -182,7 +184,7 @@ struct Posten: Identifiable, Codable, Hashable {
 
     /// Fälligkeit unvollständig (Monat bzw. Jahr fehlt).
     var fehltMonat: Bool {
-        if istEinmalig { return monat == nil || jahr == nil }
+        if istEinmalig || rhythmus == .zweijaehrlich { return monat == nil || jahr == nil }
         return rhythmus != .monatlich && monat == nil
     }
 
@@ -216,6 +218,13 @@ struct Posten: Identifiable, Codable, Hashable {
                 text += " · ansparen über \(ansparMonate) Monate"
             }
             return text
+        case .zweijaehrlich:
+            guard let m = monat, jahr != nil else { return "alle 2 Jahre · Fälligkeit fehlt" }
+            let tagTeil = tag.map { "\($0). " } ?? ""
+            text = "alle 2 Jahre · \(tagTeil)\(Monate.name(m))"
+            if let n = naechsteFaelligkeit(ab: Monate.aktuellerIndex()) {
+                text += " · nächste \(String(Monate.ausIndex(n).jahr))"
+            }
         case .jaehrlich:
             guard let m = monat else { return "jährlich · Fälligkeitsmonat fehlt" }
             let tagTeil = tag.map { "\($0). " } ?? ""
@@ -255,7 +264,7 @@ struct Posten: Identifiable, Codable, Hashable {
                 let h = Monate.heute()
                 p.seit = Monate.schluessel(jahr: h.jahr, monat: h.monat)
             }
-        } else {
+        } else if p.rhythmus != .zweijaehrlich {
             p.jahr = nil
         }
         return p

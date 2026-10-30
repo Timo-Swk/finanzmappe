@@ -233,6 +233,41 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(ohne[14] - ohne[13], -600 - alltag, accuracy: 0.02)
     }
 
+    func testAlleZweiJahre() {
+        let tuev = posten("Prüfung", .ausgabe, 240, rhythmus: .zweijaehrlich, tag: 10, monat: 5, jahr: 2027)
+        XCTAssertEqual(tuev.monatsbetrag, 10)
+        XCTAssertTrue(tuev.istFaellig(jahr: 2027, monat: 5))
+        XCTAssertFalse(tuev.istFaellig(jahr: 2028, monat: 5))
+        XCTAssertTrue(tuev.istFaellig(jahr: 2029, monat: 5))
+        XCTAssertFalse(tuev.istFaellig(jahr: 2027, monat: 6))
+        XCTAssertEqual(tuev.bereinigt.jahr, 2027)
+        XCTAssertEqual(tuev.naechsteFaelligkeit(ab: Monate.index(jahr: 2027, monat: 6)), Monate.index(jahr: 2029, monat: 5))
+        XCTAssertEqual([tuev].ruecklagenAbfluss(jahr: 2028, monat: 5), 0)
+        XCTAssertEqual([tuev].ruecklagenAbfluss(jahr: 2029, monat: 5), 240)
+        var ohneJahr = tuev
+        ohneJahr.jahr = nil
+        XCTAssertTrue(ohneJahr.fehltMonat)
+    }
+
+    func testSparzielSchreibtSichFort() {
+        let rate = posten("Sparplan", .sparen, 100, seit: "2026-01")
+        let ziel = Sparziel(name: "Urlaub", zielbetrag: 1000, stand: 300, postenID: rate.id, standAm: "2026-10")
+        let jetzt = Monate.index(jahr: 2027, monat: 1)
+        let z = ziel.aktualisiert(posten: [rate], jetzt: jetzt)
+        XCTAssertEqual(z.stand, 600)          // Nov, Dez, Jan
+        XCTAssertEqual(z.monatlich, 100)
+        XCTAssertEqual(z.standAm, "2027-01")
+        // Erneut aktualisiert im selben Monat: nichts doppelt.
+        XCTAssertEqual(z.aktualisiert(posten: [rate], jetzt: jetzt).stand, 600)
+        // Ohne Verknüpfung bleibt alles, wie es ist.
+        let frei = Sparziel(name: "X", zielbetrag: 500, stand: 50, monatlich: 20)
+        XCTAssertEqual(frei.aktualisiert(posten: [rate], jetzt: jetzt).stand, 50)
+        // Pausierter Posten zählt nicht.
+        var pause = rate
+        pause.aktiv = false
+        XCTAssertEqual(ziel.aktualisiert(posten: [pause], jetzt: jetzt).stand, 300)
+    }
+
     func testOhneEnddatumKeineSchlussrate() {
         var p = posten("Kredit", .ausgabe, 100)
         p.schlussrate = 1000

@@ -58,11 +58,10 @@ extension Posten {
     /// Nächster Monat (Index), in dem ein nicht-monatlicher Posten fällig wird.
     func naechsteFaelligkeit(ab jetzt: Int) -> Int? {
         guard !faelligeMonate.isEmpty else { return nil }
-        let jahr = Monate.ausIndex(jetzt).jahr
-        return [jahr, jahr + 1]
-            .flatMap { j in faelligeMonate.map { Monate.index(jahr: j, monat: $0) } }
-            .filter { $0 >= jetzt }
-            .min()
+        return (jetzt...(jetzt + 24)).first { i in
+            let t = Monate.ausIndex(i)
+            return istFaellig(jahr: t.jahr, monat: t.monat)
+        }
     }
 
     /// Grund für einen Vergleich jetzt – oder `nil`, wenn gerade nichts zu tun ist.
@@ -191,6 +190,18 @@ extension Store {
                 text: "Dann erinnert dich der Wechsel-Wecker rechtzeitig vor dem Ende. Keine Bindung? Einfach überspringen.",
                 knopf: "Eintragen",
                 aktion: .posten(p.id),
+                ueberspringbar: true))
+        }
+
+        let sparpostenAktiv = daten.posten.filter { $0.aktiv && $0.art == .sparen && !$0.istAbgelaufenHeute }
+        if !sparpostenAktiv.isEmpty, let z = daten.ziele.first(where: { $0.postenID == nil }),
+           !uebersprungen.contains("ziel-\(z.id.uuidString)") {
+            punkte.append(EinrichtungsPunkt(
+                id: "ziel-\(z.id.uuidString)",
+                titel: "Sparziel „\(z.name)“ mit einem Sparposten verknüpfen",
+                text: "Dann wächst der Stand jeden Monat von selbst – kein Nachtragen mehr.",
+                knopf: "Ziele öffnen",
+                aktion: .bereich(.ziele),
                 ueberspringbar: true))
         }
 
@@ -385,5 +396,34 @@ extension Posten {
         guard art == .ausgabe else { return false }
         let n = name.lowercased()
         return Store.laufzeitHinweise.contains { n.contains($0) }
+    }
+}
+
+// MARK: - Sparziele, die sich selbst fortschreiben
+
+extension Sparziel {
+    /// Stand und Rate, wie sie heute sind: Bei verknüpftem Sparposten kommt dessen Rate für jeden Monat
+    /// seit `standAm` dazu (Monate, in denen der Posten nicht zählt, bleiben außen vor).
+    func aktualisiert(posten: [Posten], jetzt: Int) -> Sparziel {
+        guard let pid = postenID, let p = posten.first(where: { $0.id == pid }) else { return self }
+        var z = self
+        let t = Monate.ausIndex(jetzt)
+        z.monatlich = p.zaehlt(jahr: t.jahr, monat: t.monat) ? Zahl.cent(p.monatsbetrag) : 0
+        if let s = standAm.flatMap({ Monate.index(schluessel: $0) }), jetzt > s {
+            for i in (s + 1)...jetzt {
+                let m = Monate.ausIndex(i)
+                if p.zaehlt(jahr: m.jahr, monat: m.monat) { z.stand += p.monatsbetrag }
+            }
+        }
+        z.stand = Zahl.cent(z.stand)
+        z.standAm = Monate.schluessel(jahr: t.jahr, monat: t.monat)
+        return z
+    }
+}
+
+extension Store {
+    /// Ziel mit heutigem Stand (für Anzeige und Editor).
+    func aktuell(_ ziel: Sparziel) -> Sparziel {
+        ziel.aktualisiert(posten: daten.posten, jetzt: Monate.aktuellerIndex())
     }
 }

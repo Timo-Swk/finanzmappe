@@ -87,18 +87,25 @@ struct Sparziel: Identifiable, Codable, Hashable {
     var stand: Double
     /// Geplante monatliche Sparrate für dieses Ziel.
     var monatlich: Double
+    /// Verknüpfter Sparposten: Dessen Rate wächst jeden Monat automatisch auf den Stand.
+    var postenID: UUID?
+    /// Monat („JJJJ-MM“), zu dem `stand` zuletzt gesetzt bzw. fortgeschrieben wurde (inkl. dessen Rate).
+    var standAm: String?
 
-    init(id: UUID = UUID(), name: String, symbol: String = "target", zielbetrag: Double?, stand: Double = 0, monatlich: Double = 0) {
+    init(id: UUID = UUID(), name: String, symbol: String = "target", zielbetrag: Double?, stand: Double = 0,
+         monatlich: Double = 0, postenID: UUID? = nil, standAm: String? = nil) {
         self.id = id
         self.name = name
         self.symbol = symbol
         self.zielbetrag = zielbetrag
         self.stand = stand
         self.monatlich = monatlich
+        self.postenID = postenID
+        self.standAm = standAm
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, symbol, zielbetrag, stand, monatlich
+        case id, name, symbol, zielbetrag, stand, monatlich, postenID, standAm
     }
 
     init(from decoder: Decoder) throws {
@@ -109,6 +116,8 @@ struct Sparziel: Identifiable, Codable, Hashable {
         zielbetrag = try c.decodeIfPresent(Double.self, forKey: .zielbetrag)
         stand = try c.decodeIfPresent(Double.self, forKey: .stand) ?? 0
         monatlich = try c.decodeIfPresent(Double.self, forKey: .monatlich) ?? 0
+        postenID = try c.decodeIfPresent(UUID.self, forKey: .postenID)
+        standAm = try c.decodeIfPresent(String.self, forKey: .standAm)
     }
 
     static func notgroschen() -> Sparziel {

@@ -11,8 +11,9 @@ struct ZieleView: View {
         } inhalt: {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
                 ForEach(store.daten.ziele) { ziel in
-                    ZielKarte(ziel: ziel, k: k, zusaetzlich: 0) {
-                        bearbeiten = ziel
+                    let aktuell = store.aktuell(ziel)
+                    ZielKarte(ziel: aktuell, k: k, zusaetzlich: 0) {
+                        bearbeiten = aktuell
                     }
                 }
                 if !store.daten.ziele.contains(where: { $0.zielbetrag == nil }) {
@@ -57,7 +58,8 @@ private struct ZielKarte: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ziel.name)
                         .font(.system(size: 15, weight: .semibold))
-                    Text(ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
+                    Text((ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
+                         + (ziel.postenID != nil ? " · aktualisiert sich selbst" : ""))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.gedaempft)
                 }
@@ -150,6 +152,10 @@ struct ZielEditor: View {
         self.istNeu = istNeu
     }
 
+    private var sparposten: [Posten] {
+        store.daten.posten.filter { $0.art == .sparen && (!$0.istAbgelaufenHeute || $0.id == ziel.postenID) }
+    }
+
     private var gueltig: Bool {
         !ziel.name.trimmingCharacters(in: .whitespaces).isEmpty
             && (automatisch || Zahl.wert(zielText) != nil)
@@ -174,12 +180,24 @@ struct ZielEditor: View {
                         TextField("Zielbetrag in €", text: $zielText, prompt: Text("z. B. 2.000"))
                             .multilineTextAlignment(.trailing)
                     }
-                    TextField("Bereits angespart in €", text: $standText, prompt: Text("0"))
+                    TextField("Aktueller Stand in €", text: $standText, prompt: Text("0"))
                         .multilineTextAlignment(.trailing)
-                    TextField("Monatliche Sparrate in €", text: $rateText, prompt: Text("z. B. 100"))
-                        .multilineTextAlignment(.trailing)
+                    Picker("Sparrate", selection: $ziel.postenID) {
+                        Text("Selbst eintragen").tag(UUID?.none)
+                        ForEach(sparposten) { p in
+                            Text("\(p.name) · \(p.monatsbetrag.euro)/Monat").tag(UUID?.some(p.id))
+                        }
+                    }
+                    if ziel.postenID == nil {
+                        TextField("Monatliche Sparrate in €", text: $rateText, prompt: Text("z. B. 100"))
+                            .multilineTextAlignment(.trailing)
+                    }
                 } footer: {
-                    Text("Den Stand aktualisierst du am besten beim Monatsabschluss.")
+                    if ziel.postenID != nil {
+                        Text("Der Stand wächst jeden Monat automatisch um die Rate dieses Sparpostens. Weicht er mal ab, trag einfach den echten Stand ein.")
+                    } else {
+                        Text("Wähle einen Sparposten als Sparrate, dann aktualisiert sich der Stand jeden Monat von selbst.")
+                    }
                 }
                 if !istNeu {
                     Section {
@@ -215,7 +233,13 @@ struct ZielEditor: View {
         z.name = z.name.trimmingCharacters(in: .whitespacesAndNewlines)
         z.zielbetrag = automatisch ? nil : Zahl.wert(zielText)
         z.stand = Zahl.wert(standText) ?? 0
-        z.monatlich = Zahl.wert(rateText) ?? 0
+        let h = Monate.heute()
+        z.standAm = Monate.schluessel(jahr: h.jahr, monat: h.monat)
+        if let pid = z.postenID, let p = store.daten.posten.first(where: { $0.id == pid }) {
+            z.monatlich = Zahl.cent(p.monatsbetrag)
+        } else {
+            z.monatlich = Zahl.wert(rateText) ?? 0
+        }
         store.speichere(z)
         dismiss()
     }

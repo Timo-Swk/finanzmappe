@@ -33,7 +33,7 @@ enum PostenArt: String, Codable, CaseIterable, Identifiable {
 
 /// Wie oft ein Posten bezahlt wird.
 enum Rhythmus: String, Codable, CaseIterable, Identifiable {
-    case monatlich, vierteljaehrlich, halbjaehrlich, jaehrlich, einmalig
+    case monatlich, vierteljaehrlich, halbjaehrlich, jaehrlich, zweijaehrlich, einmalig
 
     var id: String { rawValue }
 
@@ -44,6 +44,7 @@ enum Rhythmus: String, Codable, CaseIterable, Identifiable {
         case .vierteljaehrlich: return 3
         case .halbjaehrlich: return 6
         case .jaehrlich: return 12
+        case .zweijaehrlich: return 24
         case .einmalig: return 1
         }
     }
@@ -54,6 +55,7 @@ enum Rhythmus: String, Codable, CaseIterable, Identifiable {
         case .vierteljaehrlich: return "vierteljährlich"
         case .halbjaehrlich: return "halbjährlich"
         case .jaehrlich: return "jährlich"
+        case .zweijaehrlich: return "alle 2 Jahre"
         case .einmalig: return "einmalig"
         }
     }
@@ -64,6 +66,7 @@ enum Rhythmus: String, Codable, CaseIterable, Identifiable {
         case .vierteljaehrlich: return "pro Quartal"
         case .halbjaehrlich: return "pro Halbjahr"
         case .jaehrlich: return "pro Jahr"
+        case .zweijaehrlich: return "alle 2 Jahre"
         case .einmalig: return "einmalig"
         }
     }
