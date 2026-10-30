@@ -371,6 +371,9 @@ final class Store {
     /// Alle geplanten Buchungen gelten dann als erledigt; der Kontostand bleibt leer.
     /// `nachTagen == 0` schaltet das ab.
     @discardableResult
+    /// Nach so vielen Tagen im neuen Monat schließt die App den Vormonat selbst ab.
+    static let autoAbschlussTage = 5
+
     func automatischAbschliessen(nachTagen: Int) -> [String] {
         guard nachTagen > 0, !istLeer else { return [] }
         let heute = Monate.heute()

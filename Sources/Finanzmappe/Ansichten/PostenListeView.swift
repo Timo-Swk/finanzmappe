@@ -1,8 +1,10 @@
 import SwiftUI
+import Charts
 
+/// Alle Posten in einem Bereich – Einnahmen, Ausgaben und Sparen als Reiter.
 struct PostenListeView: View {
     @Environment(Store.self) private var store
-    let art: PostenArt
+    @AppStorage("postenReiter") private var art: PostenArt = .ausgabe
     @State private var blatt: ListenBlatt?
 
     private enum ListenBlatt: Identifiable {
@@ -46,6 +48,15 @@ struct PostenListeView: View {
             }
             .buttonStyle(.akzent)
         } inhalt: {
+            Picker("Art", selection: $art) {
+                ForEach(PostenArt.allCases) { a in
+                    Text("\(a.titel) · \(store.posten(art: a).count)").tag(a)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 460)
+
             HStack(spacing: 18) {
                 switch art {
                 case .ausgabe:
@@ -60,6 +71,10 @@ struct PostenListeView: View {
                     KennzahlKachel(titel: "Sparquote", wert: k.sparquote.prozent, symbol: "percent", farbe: Theme.sparen)
                     KennzahlKachel(titel: "Pro Jahr", wert: (k.sparen * 12).euroGerundet, symbol: "sum", farbe: Theme.neutral)
                 }
+            }
+
+            if art == .ausgabe {
+                KategorienKarte()
             }
 
             if gruppen.isEmpty {
@@ -155,3 +170,57 @@ struct PostenListeView: View {
         }
     }
 }
+
+// MARK: - Kategorien
+
+struct KategorienKarte: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        let summen = store.daten.posten.summenNachKategorie(art: .ausgabe)
+        let gesamt = summen.reduce(0.0) { $0 + $1.betrag }
+        Karte(titel: "Ausgaben nach Kategorie") {
+            if summen.isEmpty {
+                LeerHinweis(text: "Noch keine Ausgaben erfasst.")
+            } else {
+                HStack(alignment: .center, spacing: 20) {
+                    ZStack {
+                        Chart(summen) { e in
+                            SectorMark(angle: .value("Betrag", e.betrag),
+                                       innerRadius: .ratio(0.66),
+                                       angularInset: 1.5)
+                                .cornerRadius(3)
+                                .foregroundStyle(e.kategorie.farbe)
+                        }
+                        VStack(spacing: 0) {
+                            Text(gesamt.euroGerundet)
+                                .font(.zahl(17))
+                                .monospacedDigit()
+                            Text("pro Monat")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.gedaempft)
+                        }
+                    }
+                    .frame(width: 128, height: 128)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(summen.prefix(6)) { e in
+                            HStack(spacing: 8) {
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(e.kategorie.farbe)
+                                    .frame(width: 8, height: 8)
+                                Text(e.kategorie.kurzTitel)
+                                    .lineLimit(1)
+                                Spacer(minLength: 6)
+                                Text(e.betrag.euroGerundet)
+                                    .monospacedDigit()
+                                    .foregroundStyle(Theme.gedaempft)
+                            }
+                            .font(.system(size: 13))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

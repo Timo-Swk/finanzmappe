@@ -4,7 +4,6 @@ import Charts
 struct UebersichtView: View {
     @Environment(Store.self) private var store
     @Binding var auswahl: Bereich
-    @Binding var monatsabschlussVersatz: Int
 
     var body: some View {
         let heute = Monate.heute()
@@ -15,26 +14,11 @@ struct UebersichtView: View {
             .buttonStyle(.akzent)
             .keyboardShortcut("n", modifiers: .command)
         } inhalt: {
-            GeradeWichtigKarte(auswahl: $auswahl) {
-                monatsabschlussVersatz = -1
-                auswahl = .monat
-            }
-            HStack(alignment: .top, spacing: 18) {
-                HeroKarte()
-                    .frame(maxWidth: .infinity)
-                MonatsfortschrittKarte()
-                    .frame(width: 300)
-            }
-            HStack(spacing: 18) {
-                let k = store.kennzahlen
-                KennzahlKachel(titel: "Einkünfte", wert: k.einnahmen.euro, symbol: "arrow.down", farbe: Theme.einnahmen)
-                KennzahlKachel(titel: "Ausgaben", wert: k.ausgaben.euro, symbol: "arrow.up", farbe: Theme.fixkosten)
-                KennzahlKachel(titel: "Sparquote", wert: "\(k.sparquote.prozent) · \(k.sparen.euroGerundet)", symbol: "chart.line.uptrend.xyaxis", farbe: Theme.sparen)
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
+            GeradeWichtigKarte(auswahl: $auswahl)
+            HeroKarte()
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
                 NaechsteKarte(auswahl: $auswahl)
-                KategorienKarte()
-                HinweisSpalte(auswahl: $auswahl)
+                HinweisSpalte()
             }
         }
     }
@@ -61,8 +45,7 @@ private struct Hinweis: Identifiable {
 private struct GeradeWichtigKarte: View {
     @Environment(Store.self) private var store
     @Binding var auswahl: Bereich
-    let zumAbschluss: () -> Void
-    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    private let autoAbschlussTage = Store.autoAbschlussTage
     @AppStorage("ausgeblendeterAbschlussHinweis") private var abschlussAusgeblendet = ""
     @AppStorage("umbuchungErledigt") private var umbuchungErledigt = ""
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
@@ -152,14 +135,14 @@ private struct GeradeWichtigKarte: View {
                 liste.append(Hinweis(
                     id: "abschluss", symbol: "calendar.badge.exclamationmark", farbe: Theme.ruecklagen,
                     titel: "\(Monate.name(e.monat)) abschließen", text: offenText(rest),
-                    knopf: "Abschließen", aktion: zumAbschluss))
+                    knopf: "Abschließen", aktion: { abschliessen(e.id) }))
             case .automatisch(let e):
                 if abschlussAusgeblendet != e.id {
                     var h = Hinweis(
                         id: "abschluss", symbol: "checkmark.seal", farbe: Theme.ruecklagen,
                         titel: "\(Monate.name(e.monat)) wurde automatisch abgeschlossen",
                         text: "Trag noch deine Kontostände vom Monatsende nach, damit Verlauf und Checks stimmen.",
-                        knopf: "Nachtragen", aktion: zumAbschluss)
+                        knopf: "Nachtragen", aktion: { abschliessen(e.id) })
                     h.nebenKnopf = "Ausblenden"
                     h.nebenAktion = { abschlussAusgeblendet = e.id }
                     liste.append(h)
@@ -215,12 +198,21 @@ private struct GeradeWichtigKarte: View {
         return basis + " Sonst schließt die App ihn in \(rest) Tagen automatisch ab."
     }
 
+    private func abschliessen(_ schluessel: String?) {
+        NotificationCenter.default.post(name: .monatAbschliessen, object: schluessel)
+    }
+
     private func ausfuehren(_ aktion: EinrichtungsPunkt.Aktion) {
         switch aktion {
         case .posten(let id):
             NotificationCenter.default.post(name: .bearbeitePosten, object: id)
         case .bereich(let b):
             auswahl = b
+        case .postenListe(let art):
+            UserDefaults.standard.set(art.rawValue, forKey: "postenReiter")
+            auswahl = .posten
+        case .abschluss:
+            abschliessen(nil)
         }
     }
 }
@@ -375,50 +367,6 @@ struct MonatsStand {
     }
 }
 
-private struct MonatsfortschrittKarte: View {
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        let stand = MonatsStand(store: store)
-        let rest = Monate.resttage()
-        Karte(polsterung: 24) {
-            HStack {
-                Text("Monatsfortschritt")
-                    .font(.system(size: 15, weight: .semibold))
-                Spacer()
-                Text(rest == 0 ? "letzter Tag" : (rest == 1 ? "noch 1 Tag" : "noch \(rest) Tage"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.gedaempft)
-            }
-            ZStack {
-                Fortschrittsring(anteil: stand.anteil, farbe: Theme.fixkosten, linie: 13)
-                VStack(spacing: 0) {
-                    Text(stand.anteil.prozentGerundet)
-                        .font(.zahl(30))
-                        .monospacedDigit()
-                    Text("abgebucht")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.gedaempft)
-                }
-            }
-            .frame(width: 140, height: 140)
-            .frame(maxWidth: .infinity)
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Abgebucht").font(.system(size: 12)).foregroundStyle(Theme.gedaempft)
-                    Text(stand.abgebucht.euro).font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Noch offen").font(.system(size: 12)).foregroundStyle(Theme.gedaempft)
-                    Text(stand.offen.euro).font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(Theme.ruecklagen)
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Als Nächstes
 
 private struct NaechsteKarte: View {
@@ -438,6 +386,22 @@ private struct NaechsteKarte: View {
                     .buttonStyle(.plain)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.akzentText)
+            }
+            let stand = MonatsStand(store: store)
+            if stand.geplant > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Diesen Monat noch \(stand.offen.euro) offen")
+                            .font(.system(size: 12, weight: .medium))
+                            .monospacedDigit()
+                        Spacer()
+                        Text("\(stand.abgebucht.euro) abgebucht")
+                            .font(.system(size: 12))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.gedaempft)
+                    }
+                    Fortschrittsbalken(anteil: stand.anteil, farbe: Theme.fixkosten)
+                }
             }
             if gezeigt.isEmpty {
                 LeerHinweis(text: "Keine anstehenden Abbuchungen mit festem Tag.")
@@ -499,69 +463,15 @@ private struct NaechsteKarte: View {
     }
 }
 
-// MARK: - Kategorien
-
-private struct KategorienKarte: View {
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        let summen = store.daten.posten.summenNachKategorie(art: .ausgabe)
-        let gesamt = summen.reduce(0.0) { $0 + $1.betrag }
-        Karte(titel: "Ausgaben nach Kategorie") {
-            if summen.isEmpty {
-                LeerHinweis(text: "Noch keine Ausgaben erfasst.")
-            } else {
-                HStack(alignment: .center, spacing: 20) {
-                    ZStack {
-                        Chart(summen) { e in
-                            SectorMark(angle: .value("Betrag", e.betrag),
-                                       innerRadius: .ratio(0.66),
-                                       angularInset: 1.5)
-                                .cornerRadius(3)
-                                .foregroundStyle(e.kategorie.farbe)
-                        }
-                        VStack(spacing: 0) {
-                            Text(gesamt.euroGerundet)
-                                .font(.zahl(17))
-                                .monospacedDigit()
-                            Text("pro Monat")
-                                .font(.system(size: 10))
-                                .foregroundStyle(Theme.gedaempft)
-                        }
-                    }
-                    .frame(width: 128, height: 128)
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(summen.prefix(6)) { e in
-                            HStack(spacing: 8) {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(e.kategorie.farbe)
-                                    .frame(width: 8, height: 8)
-                                Text(e.kategorie.kurzTitel)
-                                    .lineLimit(1)
-                                Spacer(minLength: 6)
-                                Text(e.betrag.euroGerundet)
-                                    .monospacedDigit()
-                                    .foregroundStyle(Theme.gedaempft)
-                            }
-                            .font(.system(size: 13))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Hinweise
 
 private struct HinweisSpalte: View {
     @Environment(Store.self) private var store
-    @Binding var auswahl: Bereich
 
     var body: some View {
         let grosse = store.daten.posten.anstehendeJahreszahlungen().max { $0.betrag < $1.betrag }
         VStack(spacing: 12) {
-            RuecklagenKarte { auswahl = .monat }
+            RuecklagenKarte { NotificationCenter.default.post(name: .monatAbschliessen, object: nil) }
             if let ende = store.daten.posten.naechstesLaufzeitende() {
                 Karte(polsterung: 18) {
                     VStack(alignment: .leading, spacing: 4) {

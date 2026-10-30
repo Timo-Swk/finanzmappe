@@ -12,6 +12,7 @@ struct PostenEditor: View {
     @State private var kategorieManuell = false
     @State private var zeigeBetragsaenderung = false
     @State private var laufzeit: LaufzeitArt
+    @State private var weitereOptionen: Bool
 
     enum LaufzeitArt: Hashable {
         case unbefristet, endet, bindung
@@ -33,6 +34,9 @@ struct PostenEditor: View {
         let gespeichert = posten.endeIndex ?? posten.bindungBis.flatMap { Monate.index(schluessel: $0) }
         let ende: (jahr: Int, monat: Int) = gespeichert.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
         _laufzeit = State(initialValue: posten.endetAm != nil ? .endet : (posten.bindungBis != nil ? .bindung : .unbefristet))
+        // Aufgeklappt, wenn schon etwas eingetragen ist oder die Laufzeit hier typischerweise zählt.
+        _weitereOptionen = State(initialValue: posten.endetAm != nil || posten.bindungBis != nil || !posten.notiz.isEmpty
+            || !posten.aktiv || posten.deutetAufLaufzeit || (posten.istTypischWechselbar && posten.rhythmus == .monatlich))
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
         _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
@@ -167,7 +171,7 @@ struct PostenEditor: View {
                     }
                 }
 
-                if !posten.istEinmalig {
+                if weitereOptionen && !posten.istEinmalig {
                     Section {
                         Picker("Laufzeit", selection: $laufzeit) {
                             Text("Unbefristet").tag(LaufzeitArt.unbefristet)
@@ -240,17 +244,26 @@ struct PostenEditor: View {
                     }
                 }
 
-                Section {
-                    Toggle("In Berechnung einbeziehen", isOn: $posten.aktiv)
-                    if posten.art == .ausgabe && !posten.istEinmalig {
-                        Toggle("Wechsel-Wecker: an Anbietervergleich erinnern", isOn: Binding(
-                            get: { posten.wechselWeckerAktiv },
-                            set: { posten.wechselWecker = $0 }))
+                if weitereOptionen {
+                    Section {
+                        Toggle("In Berechnung einbeziehen", isOn: $posten.aktiv)
+                        TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
+                            .lineLimit(1...4)
+                    } footer: {
+                        Text("Ausgeschaltete Posten (z. B. pausierte Abos) bleiben gespeichert, zählen aber nicht mit.")
                     }
-                    TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
-                        .lineLimit(1...4)
-                } footer: {
-                    Text("Ausgeschaltete Posten (z. B. pausierte Abos) bleiben gespeichert, zählen aber nicht mit.")
+                } else {
+                    Section {
+                        Button {
+                            withAnimation { weitereOptionen = true }
+                        } label: {
+                            Label(posten.istEinmalig ? "Weitere Optionen: Notiz, pausieren"
+                                                     : "Weitere Optionen: Laufzeit, Notiz, pausieren",
+                                  systemImage: "chevron.down")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                    }
                 }
 
                 if !istNeu {

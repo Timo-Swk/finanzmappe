@@ -6,6 +6,8 @@ extension Notification.Name {
     static let zeigeBereich = Notification.Name("finanzmappe.zeigeBereich")
     /// Öffnet den Editor für einen Posten (object: UUID), egal von wo.
     static let bearbeitePosten = Notification.Name("finanzmappe.bearbeitePosten")
+    /// Öffnet den Monatsabschluss (object: Monatsschlüssel „JJJJ-MM“ oder nil = Vormonat).
+    static let monatAbschliessen = Notification.Name("finanzmappe.monatAbschliessen")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

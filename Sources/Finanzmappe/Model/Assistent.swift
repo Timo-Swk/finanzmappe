@@ -138,6 +138,8 @@ struct EinrichtungsPunkt: Identifiable {
     enum Aktion {
         case posten(UUID)
         case bereich(Bereich)
+        case postenListe(PostenArt)
+        case abschluss
     }
     let id: String
     let titel: String
@@ -149,7 +151,7 @@ struct EinrichtungsPunkt: Identifiable {
 }
 
 extension Store {
-    private static let laufzeitHinweise = ["finanz", "kredit", "leasing", "darlehen", "raten", "ratenkauf"]
+    static let laufzeitHinweise = ["finanz", "kredit", "leasing", "darlehen", "raten", "ratenkauf"]
 
     func einrichtungsPunkte(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>) -> [EinrichtungsPunkt] {
         var punkte: [EinrichtungsPunkt] = []
@@ -200,7 +202,7 @@ extension Store {
                     titel: "Welche Sparposten fließen aufs \(kontoName)?",
                     text: "Öffne den Posten und schalte „Fließt aufs \(kontoName)“ ein.",
                     knopf: "Sparen öffnen",
-                    aktion: .bereich(.sparen),
+                    aktion: .postenListe(.sparen),
                     ueberspringbar: true))
             }
             if letzterTagesgeldStand() == nil, !uebersprungen.contains("tagesgeld") {
@@ -209,7 +211,7 @@ extension Store {
                     titel: "Ersten \(kontoName)-Stand eintragen",
                     text: "Einmal beim Monatsabschluss – danach rechnet die App selbst weiter.",
                     knopf: "Zum Abschluss",
-                    aktion: .bereich(.monat),
+                    aktion: .abschluss,
                     ueberspringbar: true))
             }
         }
@@ -374,5 +376,14 @@ extension Store {
             stand = verlauf.last ?? stand
         }
         return nil
+    }
+}
+
+extension Posten {
+    /// Name klingt nach Finanzierung, Kredit oder Ratenkauf – dann ist die Laufzeit wichtig.
+    var deutetAufLaufzeit: Bool {
+        guard art == .ausgabe else { return false }
+        let n = name.lowercased()
+        return Store.laufzeitHinweise.contains { n.contains($0) }
     }
 }

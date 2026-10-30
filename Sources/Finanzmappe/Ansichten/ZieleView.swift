@@ -2,187 +2,41 @@ import SwiftUI
 
 struct ZieleView: View {
     @Environment(Store.self) private var store
-    @State private var szenario = Szenario()
     @State private var bearbeiten: Sparziel?
 
     var body: some View {
-        let echt = store.kennzahlen
-        let k = szenario.kennzahlen(posten: store.daten.posten)
-        let delta = Zahl.cent(k.frei - echt.frei)
-
-        Seite(kopf: "Ziele & Szenarien", titel: "Was wäre, wenn …?") {
-            if !szenario.istLeer {
-                Button("Szenario zurücksetzen") { szenario = Szenario() }
-                    .buttonStyle(.leise)
-            }
+        let k = store.kennzahlen
+        Seite(kopf: "Ziele", titel: "Deine Sparziele") {
+            EmptyView()
         } inhalt: {
-            HStack(alignment: .top, spacing: 18) {
-                VStack(spacing: 18) {
-                    ergebnisKarte(k: k, delta: delta)
-                    reglerKarte
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
+                ForEach(store.daten.ziele) { ziel in
+                    ZielKarte(ziel: ziel, k: k, zusaetzlich: 0) {
+                        bearbeiten = ziel
+                    }
                 }
-                .frame(maxWidth: .infinity)
-
-                VStack(spacing: 18) {
-                    ForEach(store.daten.ziele) { ziel in
-                        ZielKarte(ziel: ziel, k: k, zusaetzlich: szenario.mehrSparen) {
-                            bearbeiten = ziel
-                        }
-                    }
-                    if !store.daten.ziele.contains(where: { $0.zielbetrag == nil }) {
-                        Button {
-                            bearbeiten = Sparziel.notgroschen()
-                        } label: {
-                            VorschlagInhalt(symbol: "shield.lefthalf.filled",
-                                            titel: "Notgroschen anlegen",
-                                            text: "Empfohlen: drei Monatsausgaben, aktuell \(Zahl.cent(echt.ausgaben * 3).euro)")
-                        }
-                        .buttonStyle(.plain)
-                    }
+                if !store.daten.ziele.contains(where: { $0.zielbetrag == nil }) {
                     Button {
-                        bearbeiten = Sparziel(name: "", symbol: "target", zielbetrag: 1000)
+                        bearbeiten = Sparziel.notgroschen()
                     } label: {
-                        VorschlagInhalt(symbol: "plus", titel: "Eigenes Sparziel anlegen",
-                                        text: "z. B. Urlaub, neues Auto, Umzug")
+                        VorschlagInhalt(symbol: "shield.lefthalf.filled",
+                                        titel: "Notgroschen anlegen",
+                                        text: "Empfohlen: drei Monatsausgaben, aktuell \(Zahl.cent(k.ausgaben * 3).euro)")
                     }
                     .buttonStyle(.plain)
                 }
-                .frame(width: 340)
+                Button {
+                    bearbeiten = Sparziel(name: "", symbol: "target", zielbetrag: 1000)
+                } label: {
+                    VorschlagInhalt(symbol: "plus", titel: "Eigenes Sparziel anlegen",
+                                    text: "z. B. Urlaub, neues Auto, Umzug")
+                }
+                .buttonStyle(.plain)
             }
         }
         .sheet(item: $bearbeiten) { ziel in
             ZielEditor(ziel: ziel, istNeu: !store.daten.ziele.contains { $0.id == ziel.id })
         }
-    }
-
-    // MARK: Ergebnis
-
-    private func ergebnisKarte(k: Kennzahlen, delta: Double) -> some View {
-        let erstesZiel = store.daten.ziele.first
-        return HStack(alignment: .top, spacing: 18) {
-            Karte(polsterung: 24, hintergrund: AnyShapeStyle(
-                RadialGradient(colors: [Theme.heroVerlauf, Theme.flaeche], center: .topTrailing, startRadius: 0, endRadius: 420)
-            )) {
-                Text("Frei verfügbar im Szenario")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.gedaempft)
-                Text(k.frei.euro)
-                    .font(.zahl(46))
-                    .monospacedDigit()
-                    .foregroundStyle(k.frei >= 0 ? Theme.akzentText : Theme.fehler)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text("\(delta.euroMitVorzeichen) ggü. heute")
-                    .font(.system(size: 12, weight: .semibold))
-                    .monospacedDigit()
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .foregroundStyle(delta > 0 ? Theme.akzentText : (delta < 0 ? Theme.ruecklagen : Theme.gedaempft))
-                    .background(delta > 0 ? Theme.akzent.opacity(0.18) : (delta < 0 ? Theme.ruecklagen.opacity(0.15) : Theme.flaeche2), in: Capsule())
-            }
-            .frame(maxWidth: .infinity)
-            VStack(spacing: 12) {
-                Karte(polsterung: 16) {
-                    Text("Sparquote")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.gedaempft)
-                    Text(k.sparquote.prozent)
-                        .font(.zahl(24))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.sparen)
-                }
-                Karte(polsterung: 16) {
-                    Text(erstesZiel.map { "\($0.name) erreicht in" } ?? "Ziel erreicht in")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.gedaempft)
-                        .lineLimit(1)
-                    Text(dauerText(erstesZiel?.monateBisZiel(bei: k, zusaetzlich: szenario.mehrSparen), hatZiel: erstesZiel != nil))
-                        .font(.zahl(20))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-            }
-            .frame(width: 210)
-        }
-    }
-
-    // MARK: Regler
-
-    private var reglerKarte: some View {
-        let kandidaten = store.daten.posten
-            .filter { $0.aktiv && $0.art != .einnahme }
-            .sorted { $0.monatsbetrag > $1.monatsbetrag }
-        return Karte(titel: "Durchspielen", polsterung: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Mehr sparen pro Monat")
-                    Spacer()
-                    Text("+" + szenario.mehrSparen.euro)
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                }
-                .font(.system(size: 14))
-                Slider(value: $szenario.mehrSparen, in: 0...500, step: 10)
-                    .tint(Theme.akzentText)
-            }
-            .padding(14)
-            .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Mehr Einkommen (netto)")
-                    Spacer()
-                    Text("+" + szenario.mehrEinkommen.euro)
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                }
-                .font(.system(size: 14))
-                Slider(value: $szenario.mehrEinkommen, in: 0...1000, step: 25)
-                    .tint(Theme.akzentText)
-            }
-            .padding(14)
-            .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-            Text("Posten weglassen – z. B. Vertrag gekündigt oder Kredit abbezahlt")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.gedaempft)
-                .padding(.top, 4)
-            FlowZeilen {
-                ForEach(kandidaten) { p in
-                    let weg = szenario.weggelassen.contains(p.id)
-                    Button {
-                        if weg {
-                            szenario.weggelassen.remove(p.id)
-                        } else {
-                            szenario.weggelassen.insert(p.id)
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: weg ? "minus.circle.fill" : "circle")
-                                .font(.system(size: 11, weight: .bold))
-                            Text("\(p.name) · \(p.monatsbetrag.euroGerundet)")
-                                .strikethrough(weg)
-                        }
-                        .font(.system(size: 12, weight: weg ? .semibold : .regular))
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 7)
-                        .foregroundStyle(weg ? Theme.aufAkzent : Theme.text)
-                        .background(weg ? Theme.akzent : Theme.flaeche2, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
-    private func dauerText(_ monate: Int?, hatZiel: Bool) -> String {
-        guard hatZiel else { return "Noch kein Ziel" }
-        guard let m = monate else { return "Sparrate fehlt" }
-        if m == 0 { return "Erreicht ✓" }
-        if m < 12 { return m == 1 ? "1 Monat" : "\(m) Monaten" }
-        let j = m / 12, r = m % 12
-        return r == 0 ? "\(j) J." : "\(j) J. \(r) M."
     }
 }
 

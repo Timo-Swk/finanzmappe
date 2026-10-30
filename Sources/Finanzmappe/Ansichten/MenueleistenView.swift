@@ -5,7 +5,7 @@ import AppKit
 struct MenueleistenView: View {
     @Environment(Store.self) private var store
     @Environment(\.openWindow) private var openWindow
-    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    private let autoAbschlussTage = Store.autoAbschlussTage
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @State private var giroText = ""

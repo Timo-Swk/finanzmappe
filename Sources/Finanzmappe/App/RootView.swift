@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Bereich: String, CaseIterable, Identifiable, Hashable {
-    case uebersicht, kalender, monat, ziele, verlauf, einnahmen, ausgaben, sparen, daten
+    case uebersicht, kalender, posten, ziele, verlauf, daten
 
     var id: String { rawValue }
 
@@ -10,13 +10,10 @@ enum Bereich: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .uebersicht: return "Übersicht"
         case .kalender: return "Fälligkeiten"
-        case .monat: return "Monatsabschluss"
-        case .ziele: return "Ziele & Szenarien"
+        case .posten: return "Posten"
+        case .ziele: return "Ziele"
         case .verlauf: return "Verlauf"
-        case .einnahmen: return "Einnahmen"
-        case .ausgaben: return "Ausgaben"
-        case .sparen: return "Sparen"
-        case .daten: return "Daten & Einstellungen"
+        case .daten: return "Einstellungen"
         }
     }
 
@@ -24,23 +21,10 @@ enum Bereich: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .uebersicht: return "square.grid.2x2.fill"
         case .kalender: return "calendar"
-        case .monat: return "checklist"
+        case .posten: return "list.bullet.rectangle"
         case .ziele: return "target"
         case .verlauf: return "chart.line.uptrend.xyaxis"
-        case .einnahmen: return "arrow.down.circle"
-        case .ausgaben: return "arrow.up.circle"
-        case .sparen: return "banknote"
         case .daten: return "gearshape"
-        }
-    }
-
-    /// Posten-Art, falls der Bereich eine Postenliste ist.
-    var art: PostenArt? {
-        switch self {
-        case .einnahmen: return .einnahme
-        case .ausgaben: return .ausgabe
-        case .sparen: return .sparen
-        default: return nil
         }
     }
 }
@@ -59,12 +43,12 @@ struct RootView: View {
     @State private var editor: EditorAuftrag?
     @AppStorage("willkommenErledigt") private var willkommenErledigt = false
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
-    @AppStorage("erinnerungenAb") private var erinnerungenAb = 0.0
+    /// Früher eigener Schalter – wird einmalig in „Mitteilungen“ übernommen.
     @AppStorage("abschlussErinnerung") private var abschlussErinnerung = false
-    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    @AppStorage("postenReiter") private var postenReiter: PostenArt = .ausgabe
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var ruecklagenkontoName = "Tagesgeld"
-    @State private var monatsabschlussVersatz = 0
+    @State private var abschluss: AbschlussAuftrag?
 
     var body: some View {
         Group {
@@ -101,12 +85,20 @@ struct RootView: View {
             PostenEditor(posten: auftrag.posten, istNeu: auftrag.istNeu)
         }
         .onReceive(NotificationCenter.default.publisher(for: .neuerPosten)) { _ in
-            editor = EditorAuftrag(posten: Posten.neu(art: auswahl.art ?? .ausgabe), istNeu: true)
+            editor = EditorAuftrag(posten: Posten.neu(art: auswahl == .posten ? postenReiter : .ausgabe), istNeu: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .bearbeitePosten)) { n in
             if let id = n.object as? UUID, let p = store.daten.posten.first(where: { $0.id == id }) {
                 editor = EditorAuftrag(posten: p, istNeu: false)
             }
+        }
+        .background(Color.clear.sheet(item: $abschluss) { a in
+            MonatsabschlussBlatt(jahr: a.jahr, monat: a.monat)
+        })
+        .onReceive(NotificationCenter.default.publisher(for: .monatAbschliessen)) { n in
+            let index = (n.object as? String).flatMap { Monate.index(schluessel: $0) } ?? (Monate.aktuellerIndex() - 1)
+            let t = Monate.ausIndex(index)
+            abschluss = AbschlussAuftrag(jahr: t.jahr, monat: t.monat)
         }
         .onReceive(NotificationCenter.default.publisher(for: .zeigeBereich)) { n in
             if let name = n.object as? String, let b = Bereich(rawValue: name) {
@@ -128,27 +120,29 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(300))
             }
         }
-        .onChange(of: autoAbschlussTage) { _, _ in monatePruefen() }
-        .onChange(of: auswahl) { _, neu in
-            if neu != .monat { monatsabschlussVersatz = 0 }
+        .onAppear {
+            if abschlussErinnerung {
+                erinnerungenAn = true
+                abschlussErinnerung = false
+            }
         }
         .task(id: erinnerungsSchluessel) {
             await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn,
-                                             abBetrag: erinnerungenAb, monatsabschluss: abschlussErinnerung,
+                                             abBetrag: 0, monatsabschluss: erinnerungenAn,
                                              ruecklagenkonto: ruecklagenkontoAn ? ruecklagenkontoName : nil)
         }
     }
 
     private func monatePruefen() {
         store.pruefen()
-        let geschlossen = store.automatischAbschliessen(nachTagen: autoAbschlussTage)
+        let geschlossen = store.automatischAbschliessen(nachTagen: Store.autoAbschlussTage)
         if !geschlossen.isEmpty {
             NSLog("Finanzmappe: automatisch abgeschlossen: \(geschlossen.joined(separator: ", "))")
         }
     }
 
     private var erinnerungsSchluessel: String {
-        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(erinnerungenAb)-\(abschlussErinnerung)-\(ruecklagenkontoAn)-\(ruecklagenkontoName)"
+        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(ruecklagenkontoAn)-\(ruecklagenkontoName)"
     }
 
     private var meldungSichtbar: Binding<Bool> {
@@ -161,14 +155,11 @@ struct RootView: View {
     @ViewBuilder
     private var inhalt: some View {
         switch auswahl {
-        case .uebersicht: UebersichtView(auswahl: $auswahl, monatsabschlussVersatz: $monatsabschlussVersatz)
+        case .uebersicht: UebersichtView(auswahl: $auswahl)
         case .kalender: KalenderView()
-        case .monat: MonatsabschlussView(startVersatz: monatsabschlussVersatz)
+        case .posten: PostenListeView()
         case .ziele: ZieleView()
         case .verlauf: VerlaufView()
-        case .einnahmen: PostenListeView(art: .einnahme)
-        case .ausgaben: PostenListeView(art: .ausgabe)
-        case .sparen: PostenListeView(art: .sparen)
         case .daten: DatenView()
         }
     }
@@ -228,19 +219,7 @@ struct Seitenleiste: View {
             .padding(.horizontal, 8)
             .padding(.bottom, 18)
 
-            ForEach([Bereich.uebersicht, .kalender, .monat, .ziele, .verlauf]) { b in
-                eintrag(b)
-            }
-
-            Text("POSTEN")
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.leise)
-                .padding(.horizontal, 12)
-                .padding(.top, 20)
-                .padding(.bottom, 6)
-
-            ForEach([Bereich.einnahmen, .ausgaben, .sparen]) { b in
+            ForEach([Bereich.uebersicht, .kalender, .posten, .ziele, .verlauf]) { b in
                 eintrag(b)
             }
 
@@ -266,27 +245,14 @@ struct Seitenleiste: View {
             auswahl = b
         } label: {
             HStack(spacing: 10) {
-                if let art = b.art {
-                    Circle()
-                        .fill(art.farbe)
-                        .frame(width: 8, height: 8)
-                        .frame(width: 18)
-                } else {
-                    Image(systemName: b.symbol)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(aktiv ? Theme.akzentText : Theme.gedaempft)
-                        .frame(width: 18)
-                }
+                Image(systemName: b.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(aktiv ? Theme.akzentText : Theme.gedaempft)
+                    .frame(width: 18)
                 Text(b.titel)
                     .font(.system(size: 13, weight: aktiv ? .semibold : .regular))
                     .foregroundStyle(aktiv ? Theme.text : Theme.gedaempft)
                 Spacer(minLength: 4)
-                if let art = b.art {
-                    Text(String(store.posten(art: art).count))
-                        .font(.system(size: 12))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.leise)
-                }
             }
             .padding(.horizontal, 12)
             .frame(height: 34)

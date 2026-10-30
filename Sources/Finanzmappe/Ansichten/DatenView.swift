@@ -29,9 +29,6 @@ struct DatenView: View {
 
     @AppStorage("menueleisteAn") private var menueleisteAn = true
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
-    @AppStorage("erinnerungenAb") private var erinnerungenAb = 0.0
-    @AppStorage("abschlussErinnerung") private var abschlussErinnerung = false
-    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
 
@@ -56,29 +53,12 @@ struct DatenView: View {
                 Text("Die Rücklagen für Jahres-, Quartals- und einmalige Zahlungen sowie markierte Sparposten fließen auf dieses Konto. Mit dem Stand vom Monatsabschluss prüft die App, ob das Geld für alle anstehenden Zahlungen reicht.")
             }
             Section {
-                Picker("Offene Monate automatisch abschließen", selection: $autoAbschlussTage) {
-                    Text("nach 3 Tagen").tag(3)
-                    Text("nach 5 Tagen").tag(5)
-                    Text("nach 10 Tagen").tag(10)
-                    Text("nie").tag(0)
-                }
-                Toggle("Am Monatsersten an den Abschluss erinnern (10 Uhr)", isOn: $abschlussErinnerung)
-            } header: {
-                Text("Monatsabschluss")
-            } footer: {
-                Text("Hast du einen Monat bis dahin nicht selbst abgeschlossen, schließt die App ihn ab. Die Kontostände kannst du danach jederzeit nachtragen.")
-            }
-            Section("Menüleiste & Erinnerungen") {
                 Toggle("Finanzmappe in der Menüleiste zeigen", isOn: $menueleisteAn)
-                Toggle("Am Vorabend an Abbuchungen erinnern (18 Uhr)", isOn: $erinnerungenAn)
-                if erinnerungenAn {
-                    Picker("Erinnern ab", selection: $erinnerungenAb) {
-                        Text("jedem Betrag").tag(0.0)
-                        Text("50 €").tag(50.0)
-                        Text("100 €").tag(100.0)
-                        Text("250 €").tag(250.0)
-                    }
-                }
+                Toggle("Mitteilungen", isOn: $erinnerungenAn)
+            } header: {
+                Text("Menüleiste & Mitteilungen")
+            } footer: {
+                Text("Mitteilungen: am Vorabend vor Abbuchungen (18 Uhr) und am Monatsersten zum Abschluss und Umbuchen (10 Uhr). Offene Monate schließt die App nach \(Store.autoAbschlussTage) Tagen selbst ab.")
             }
             Section {
                 LabeledContent("Ordner") {
