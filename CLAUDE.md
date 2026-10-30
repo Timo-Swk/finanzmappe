@@ -83,6 +83,8 @@ Girokonto-Engpass → Monatsabschluss → Umbuchung → Wechsel-Check → Einric
 keine neuen Karten. Umbuchung (`umbuchung(jahr:monat:)`, 1.–10. des Monats + in der Mitteilung am 1.),
 Girokonto-Vorschau (`girokontoVerlauf`, `Store.girokontoEngpass`: ab letztem Kontostand, freies Geld gleichmäßig
 ausgegeben, meldet nur Minus).
+Sparziele schreiben sich fort (`Sparziel.postenID`/`standAm`, `aktualisiert(posten:jetzt:)`, `Store.aktuell`),
+Posten-Liste: Beendetes eingeklappt unter „Beendet“, Rhythmus `zweijaehrlich` (nutzt `jahr` als Fälligkeitsjahr).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
@@ -101,7 +103,8 @@ ausgegeben, meldet nur Minus).
     Suche ⌘F / Schnelleingabe aus Menüleiste, Touch-ID-Sperre + verschlüsselte Datei.
   - Abgeraten: CSV-Kontoauszug-Import (Datenflut), Schreibtisch-Widgets (bräuchte bezahlten Developer-Account).
 
-- **Weitere Ideen vom 30.10.2026** (noch offen): Rhythmus „alle 2 Jahre“ (TÜV, Brille), saisonale Vorschläge
+- **Weitere Ideen vom 30.10.2026** (noch offen): ~~Rhythmus „alle 2 Jahre“~~ (erledigt), Schnelleingabe in einer
+  Zeile („Netflix 13,99 monatlich am 15.“, auch aus der Menüleiste), saisonale Vorschläge
   („Weihnachtsgeschenke einplanen?“ → einmalige Ausgabe mit einem Klick). Timo wollte Screenshots schicken,
   damit Claude echte Stolperstellen in der Oberfläche findet.
 - **Ideen vom 30.10.2026 „App nimmt Arbeit ab“** (Timo fand die Richtung gut, noch nicht beauftragt):
