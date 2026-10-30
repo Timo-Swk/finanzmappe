@@ -62,6 +62,11 @@ Einrichtungs-Checkliste (Übersicht, `Store.einrichtungsPunkte`), Direkt-Bearbei
 `seit`, Verknüpfung `ersetztDurch`), Monatsabschluss im Menüleisten-Fenster, Wechsel-Wecker (`wechselGrund`,
 Felder `geprueftAm`/`wechselWecker`), Kategorie-Erkennung beim Tippen (`KategorieErkennung`, kurze Begriffe nur als
 ganzes Wort). Logik dazu in `Model/Assistent.swift`.
+Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
+Posten mit `gehoertZu`, wird per `synchronisiereSchlussrate` mitgeführt und mit gelöscht).
+Laufzeit-Arten im Editor: „Unbefristet“ / „Zahlung endet“ (`endetAm`, Finanzierung) / „Mindestlaufzeit, läuft danach
+weiter“ (`bindungBis`, Handy/Internet/Strom – Kosten laufen weiter, Wechsel-Wecker meldet sich 2 Monate vor Ende,
+Checkliste fragt bei typischen Monatsverträgen danach). `endetAm` und `bindungBis` schließen sich aus (`bereinigt`).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
