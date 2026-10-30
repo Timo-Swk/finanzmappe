@@ -167,6 +167,48 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(liste[0].betrag, 25)
     }
 
+    // MARK: Schlussrate
+
+    func testSchlussrateWirdAlsEinmaligeAusgabeAngespart() {
+        var kredit = posten("Autofinanzierung", .ausgabe, 300, endetAm: "2027-03")
+        kredit.schlussrate = 6000
+        XCTAssertEqual(kredit.schlussrateIndex, Monate.index(jahr: 2027, monat: 4))
+        // Ab Oktober 2026 bis April 2027: 6 Monate (Okt–März) → 1.000 €/Monat.
+        XCTAssertEqual(kredit.schlussrateProMonat(ab: Monate.index(jahr: 2026, monat: 10)) ?? 0, 1000, accuracy: 0.001)
+
+        let sr = kredit.schlussratenPosten(seit: "2026-10")
+        XCTAssertNotNil(sr)
+        XCTAssertEqual(sr?.gehoertZu, kredit.id)
+        XCTAssertEqual(sr?.rhythmus, .einmalig)
+        XCTAssertEqual(sr?.monat, 4)
+        XCTAssertEqual(sr?.jahr, 2027)
+        let liste = [kredit, sr!]
+        // Bis März: Rate + Ansparen; April: Rate weg, Schlussrate wird bezahlt.
+        let maerz = Kennzahlen(posten: liste, jahr: 2027, monat: 3)
+        XCTAssertEqual(maerz.fixkosten, 300)
+        XCTAssertEqual(maerz.ruecklagen, 1000, accuracy: 0.001)
+        XCTAssertEqual(liste.ruecklagenAbfluss(jahr: 2027, monat: 4), 6000)
+        XCTAssertEqual(Kennzahlen(posten: liste, jahr: 2027, monat: 5).ausgaben, 0)
+    }
+
+    func testOhneEnddatumKeineSchlussrate() {
+        var p = posten("Kredit", .ausgabe, 100)
+        p.schlussrate = 1000
+        XCTAssertNil(p.bereinigt.schlussrate)
+        XCTAssertNil(p.schlussratenPosten(seit: "2026-10"))
+    }
+
+    func testBetragsaenderungNimmtSchlussrateMit() {
+        var kredit = posten("Kredit", .ausgabe, 300, endetAm: "2028-12")
+        kredit.schlussrate = 5000
+        let sr = kredit.schlussratenPosten(seit: "2026-10")!
+        let liste = [kredit, sr].mitBetragsaenderung(kredit.id, neuerBetrag: 320, abIndex: Monate.index(jahr: 2027, monat: 1))
+        let nachfolger = liste.first { $0.seit == "2027-01" }!
+        XCTAssertEqual(nachfolger.schlussrate, 5000)
+        XCTAssertNil(liste.first { $0.id == kredit.id }?.schlussrate)
+        XCTAssertEqual(liste.first { $0.rhythmus == .einmalig }?.gehoertZu, nachfolger.id)
+    }
+
     // MARK: Assistent
 
     func testKategorieErkennung() {

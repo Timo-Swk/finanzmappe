@@ -595,6 +595,29 @@ private struct HinweisSpalte: View {
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.akzentText)
                         }
+                        if let sr = ende.posten.schlussrate {
+                            Divider().padding(.vertical, 4)
+                            if store.spartSchlussrateAn(ende.posten) {
+                                Text("Schlussrate \(sr.euroGerundet) im \(Monate.titel(index: ende.abIndex)) – wird angespart.")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.gedaempft)
+                            } else {
+                                Text("Achtung: Schlussrate \(sr.euroGerundet) im \(Monate.titel(index: ende.abIndex)) ist noch nicht eingeplant.")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Theme.ruecklagen)
+                                HStack {
+                                    if let pm = ende.posten.schlussrateProMonat(ab: Monate.aktuellerIndex()) {
+                                        Text("Ansparen: \(pm.euro)/Monat")
+                                            .font(.system(size: 12))
+                                            .monospacedDigit()
+                                            .foregroundStyle(Theme.gedaempft)
+                                    }
+                                    Spacer()
+                                    Button("Ansparen") { store.schlussrateAnsparen(ende.posten) }
+                                        .buttonStyle(.akzent)
+                                }
+                            }
+                        }
                     }
                 }
             }

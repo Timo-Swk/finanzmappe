@@ -14,6 +14,9 @@ struct PostenEditor: View {
     @State private var hatEnde: Bool
     @State private var endeMonat: Int
     @State private var endeJahr: Int
+    @State private var hatSchlussrate: Bool
+    @State private var schlussrateText: String
+    @State private var schlussrateAnsparen = false
     let istNeu: Bool
 
     init(posten: Posten, istNeu: Bool) {
@@ -24,6 +27,8 @@ struct PostenEditor: View {
         _hatEnde = State(initialValue: posten.endetAm != nil)
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
+        _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
+        _schlussrateText = State(initialValue: posten.schlussrate.map { Zahl.text($0) } ?? "")
         self.istNeu = istNeu
     }
 
@@ -48,6 +53,14 @@ struct PostenEditor: View {
 
     private var kannSichern: Bool {
         !posten.name.trimmingCharacters(in: .whitespaces).isEmpty && betrag != nil
+            && (!hatEnde || !hatSchlussrate || Zahl.wert(schlussrateText) != nil)
+    }
+
+    /// Was das Ansparen der Schlussrate pro Monat kosten würde.
+    private var schlussrateProMonat: Double? {
+        guard let s = Zahl.wert(schlussrateText) else { return nil }
+        let faellig = Monate.index(jahr: endeJahr, monat: endeMonat) + 1
+        return Zahl.cent(s / Double(max(faellig - Monate.aktuellerIndex(), 1)))
     }
 
     var body: some View {
@@ -159,11 +172,26 @@ struct PostenEditor: View {
                                     Text(String(j)).tag(j)
                                 }
                             }
+                            Toggle("Am Ende bleibt eine Schlussrate", isOn: $hatSchlussrate)
+                            if hatSchlussrate {
+                                TextField("Schlussrate in €", text: $schlussrateText, prompt: Text("z. B. 9.800"))
+                                    .multilineTextAlignment(.trailing)
+                                Toggle(isOn: $schlussrateAnsparen) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Schlussrate ansparen")
+                                        if let pm = schlussrateProMonat {
+                                            Text("\(pm.euro) im Monat bis \(Monate.titel(index: Monate.index(jahr: endeJahr, monat: endeMonat) + 1)) – läuft über deine Rücklagen")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     } header: {
                         Text("Laufzeit")
                     } footer: {
-                        Text("Zum Beispiel bei Finanzierungen oder befristeten Verträgen. Danach zählt der Posten automatisch nicht mehr mit, und die Übersicht zeigt dir, ab wann du mehr Geld frei hast.")
+                        Text("Zum Beispiel bei Finanzierungen oder befristeten Verträgen. Danach zählt der Posten automatisch nicht mehr mit. Bleibt am Ende eine Schlussrate (typisch bei Autofinanzierungen), trag sie hier ein – sonst verspricht die App mehr freies Geld, als du wirklich hast.")
                     }
                 }
 
@@ -214,6 +242,9 @@ struct PostenEditor: View {
                 guard istNeu, !kategorieManuell, let vorschlag = KategorieErkennung.vorschlag(fuer: name) else { return }
                 posten.kategorie = vorschlag
             }
+            .onAppear {
+                schlussrateAnsparen = store.spartSchlussrateAn(posten)
+            }
             .sheet(isPresented: $zeigeBetragsaenderung) {
                 BetragsaenderungView(posten: posten) { dismiss() }
             }
@@ -244,7 +275,9 @@ struct PostenEditor: View {
         var p = posten
         p.betrag = betrag
         p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
-        store.speichere(p.bereinigt)
+        p.schlussrate = hatEnde && hatSchlussrate && !p.istEinmalig ? Zahl.wert(schlussrateText) : nil
+        let ansparen: Bool? = p.gehoertZu != nil ? nil : (p.schlussrate != nil && schlussrateAnsparen)
+        store.speichere(p.bereinigt, schlussrateAnsparen: ansparen)
         dismiss()
     }
 }

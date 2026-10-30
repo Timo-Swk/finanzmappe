@@ -30,6 +30,10 @@ struct Posten: Identifiable, Codable, Hashable {
     var geprueftAm: String?
     /// Wechsel-Wecker: `nil` = automatisch je nach Art des Vertrags, sonst ein/aus.
     var wechselWecker: Bool?
+    /// Bei Finanzierungen: Restbetrag, der nach der letzten Rate fällig wird.
+    var schlussrate: Double?
+    /// Automatisch verwalteter Posten (z. B. angesparte Schlussrate) gehört zu diesem Posten.
+    var gehoertZu: UUID?
 
     init(id: UUID = UUID(),
          name: String,
@@ -47,7 +51,9 @@ struct Posten: Identifiable, Codable, Hashable {
          aufRuecklagenkonto: Bool = false,
          ersetztDurch: UUID? = nil,
          geprueftAm: String? = nil,
-         wechselWecker: Bool? = nil) {
+         wechselWecker: Bool? = nil,
+         schlussrate: Double? = nil,
+         gehoertZu: UUID? = nil) {
         self.id = id
         self.name = name
         self.art = art
@@ -65,11 +71,13 @@ struct Posten: Identifiable, Codable, Hashable {
         self.ersetztDurch = ersetztDurch
         self.geprueftAm = geprueftAm
         self.wechselWecker = wechselWecker
+        self.schlussrate = schlussrate
+        self.gehoertZu = gehoertZu
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm, aufRuecklagenkonto
-        case ersetztDurch, geprueftAm, wechselWecker
+        case ersetztDurch, geprueftAm, wechselWecker, schlussrate, gehoertZu
     }
 
     init(from decoder: Decoder) throws {
@@ -91,6 +99,8 @@ struct Posten: Identifiable, Codable, Hashable {
         ersetztDurch = try c.decodeIfPresent(UUID.self, forKey: .ersetztDurch)
         geprueftAm = try c.decodeIfPresent(String.self, forKey: .geprueftAm)
         wechselWecker = try c.decodeIfPresent(Bool.self, forKey: .wechselWecker)
+        schlussrate = try c.decodeIfPresent(Double.self, forKey: .schlussrate)
+        gehoertZu = try c.decodeIfPresent(UUID.self, forKey: .gehoertZu)
     }
 
     static func neu(art: PostenArt) -> Posten {
@@ -228,6 +238,7 @@ struct Posten: Identifiable, Codable, Hashable {
         p.notiz = p.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
         if p.rhythmus == .monatlich { p.monat = nil }
         if p.art != .sparen { p.aufRuecklagenkonto = false }
+        if p.endetAm == nil || p.istEinmalig { p.schlussrate = nil }
         if p.istEinmalig {
             p.endetAm = nil
             if p.seit == nil {

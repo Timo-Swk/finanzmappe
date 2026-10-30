@@ -174,19 +174,54 @@ final class Store {
 
     // MARK: Posten ändern
 
-    func speichere(_ posten: Posten) {
+    /// Speichert einen Posten. `schlussrateAnsparen`: `true`/`false` legt die angesparte Schlussrate
+    /// an bzw. entfernt sie, `nil` behält den bisherigen Zustand (Betrag/Datum werden aktualisiert).
+    func speichere(_ posten: Posten, schlussrateAnsparen: Bool? = nil) {
         merken()
         if let i = daten.posten.firstIndex(where: { $0.id == posten.id }) {
             daten.posten[i] = posten
         } else {
             daten.posten.append(posten)
         }
+        synchronisiereSchlussrate(fuer: posten, ansparen: schlussrateAnsparen)
         geaendert()
+    }
+
+    /// Schlussrate per Klick ansparen (z. B. aus der Übersicht).
+    func schlussrateAnsparen(_ posten: Posten) {
+        merken("Schlussrate für „\(posten.name)“ wird angespart")
+        synchronisiereSchlussrate(fuer: posten, ansparen: true)
+        geaendert()
+    }
+
+    func spartSchlussrateAn(_ posten: Posten) -> Bool {
+        daten.posten.contains { $0.gehoertZu == posten.id }
+    }
+
+    private func synchronisiereSchlussrate(fuer p: Posten, ansparen: Bool?) {
+        let verknuepft = daten.posten.firstIndex { $0.gehoertZu == p.id }
+        let soll = ansparen ?? (verknuepft != nil)
+        let h = Monate.heute()
+        if soll, let neu = p.schlussratenPosten(seit: Monate.schluessel(jahr: h.jahr, monat: h.monat)) {
+            if let i = verknuepft {
+                // Ansparbeginn und ID bleiben, alles andere folgt der Finanzierung.
+                daten.posten[i].name = neu.name
+                daten.posten[i].betrag = neu.betrag
+                daten.posten[i].monat = neu.monat
+                daten.posten[i].jahr = neu.jahr
+                daten.posten[i].kategorie = neu.kategorie
+                daten.posten[i].aktiv = neu.aktiv
+            } else {
+                daten.posten.append(neu)
+            }
+        } else if let i = verknuepft {
+            daten.posten.remove(at: i)
+        }
     }
 
     func loesche(_ posten: Posten) {
         merken("„\(posten.name)“ gelöscht")
-        daten.posten.removeAll { $0.id == posten.id }
+        daten.posten.removeAll { $0.id == posten.id || $0.gehoertZu == posten.id }
         geaendert()
     }
 

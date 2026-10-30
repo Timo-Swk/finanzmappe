@@ -105,8 +105,13 @@ extension Array where Element == Posten {
         let v = Monate.ausIndex(abIndex - 1)
         alt.endetAm = Monate.schluessel(jahr: v.jahr, monat: v.monat)
         alt.ersetztDurch = neu.id
+        alt.schlussrate = nil
         liste[i] = alt
         liste.insert(neu, at: i + 1)
+        // Eine angesparte Schlussrate gehört jetzt zum Nachfolger.
+        for j in liste.indices where liste[j].gehoertZu == alt.id {
+            liste[j].gehoertZu = neu.id
+        }
         return liste
     }
 }
@@ -158,8 +163,8 @@ extension Store {
             guard !uebersprungen.contains(id) else { continue }
             punkte.append(EinrichtungsPunkt(
                 id: id,
-                titel: "„\(p.name)“: Wann ist die letzte Rate?",
-                text: "Mit Enddatum zeigt dir die App, ab wann du mehr Geld frei hast.",
+                titel: "„\(p.name)“: Wann ist die letzte Rate – und bleibt eine Schlussrate?",
+                text: "Mit Enddatum und Schlussrate zeigt dir die App, was am Ende wirklich frei wird.",
                 knopf: "Eintragen",
                 aktion: .posten(p.id),
                 ueberspringbar: true))
@@ -195,5 +200,31 @@ extension Store {
         return daten.posten.compactMap { p in
             p.wechselGrund(jetzt: jetzt).map { WechselKandidat(posten: p, grund: $0) }
         }
+    }
+}
+
+// MARK: - Schlussrate bei Finanzierungen
+
+extension Posten {
+    /// Monat, in dem die Schlussrate fällig wird: der Monat nach der letzten Rate.
+    var schlussrateIndex: Int? {
+        guard schlussrate != nil, let e = endeIndex else { return nil }
+        return e + 1
+    }
+
+    /// Wie viel man ab `jetzt` monatlich zurücklegen müsste, um die Schlussrate pünktlich zu haben.
+    func schlussrateProMonat(ab jetzt: Int) -> Double? {
+        guard let betrag = schlussrate, let f = schlussrateIndex else { return nil }
+        return Zahl.cent(betrag / Double(max(f - jetzt, 1)))
+    }
+
+    /// Die Schlussrate als einmalige Ausgabe, die bis zur Fälligkeit angespart wird.
+    func schlussratenPosten(seit: String) -> Posten? {
+        guard let betrag = schlussrate, betrag > 0, let f = schlussrateIndex else { return nil }
+        let t = Monate.ausIndex(f)
+        return Posten(name: "Schlussrate \(name)", art: .ausgabe, kategorie: kategorie, betrag: betrag,
+                      rhythmus: .einmalig, tag: tag, monat: t.monat,
+                      notiz: "Wird automatisch aus „\(name)“ verwaltet.",
+                      aktiv: aktiv, jahr: t.jahr, seit: seit, gehoertZu: id)
     }
 }
