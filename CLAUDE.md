@@ -57,6 +57,11 @@ Timo überweist monatlich die Rücklagen für Jahres-/Quartals-/Einmalzahlungen 
 Einmalige Ausgaben (Rhythmus `einmalig`, Ansparen bis Fälligkeit), Laufzeiten (`endetAm`, Hinweis „Bald mehr frei“),
 Rückgängig ⌘Z mit Hinweisleiste, Unit-Tests im CI (`swift test` vor jedem Release), Monatsabschluss ohne Abhaken,
 Rücklagen-Check fürs Tagesgeld, Monatsabschluss-Hinweis + automatischer Abschluss.
+Einrichtungs-Checkliste (Übersicht, `Store.einrichtungsPunkte`), Direkt-Bearbeiten per Klick (Notification
+`.bearbeitePosten` → `RootView`), „Neuer Betrag ab …“ (`mitBetragsaenderung`: alter Posten endet, Nachfolger mit
+`seit`, Verknüpfung `ersetztDurch`), Monatsabschluss im Menüleisten-Fenster, Wechsel-Wecker (`wechselGrund`,
+Felder `geprueftAm`/`wechselWecker`), Kategorie-Erkennung beim Tippen (`KategorieErkennung`, kurze Begriffe nur als
+ganzes Wort). Logik dazu in `Model/Assistent.swift`.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
@@ -75,6 +80,9 @@ Rücklagen-Check fürs Tagesgeld, Monatsabschluss-Hinweis + automatischer Abschl
     Suche ⌘F / Schnelleingabe aus Menüleiste, Touch-ID-Sperre + verschlüsselte Datei.
   - Abgeraten: CSV-Kontoauszug-Import (Datenflut), Schreibtisch-Widgets (bräuchte bezahlten Developer-Account).
 
+- **Weitere Ideen vom 30.10.2026** (noch offen): Rhythmus „alle 2 Jahre“ (TÜV, Brille), saisonale Vorschläge
+  („Weihnachtsgeschenke einplanen?“ → einmalige Ausgabe mit einem Klick). Timo wollte Screenshots schicken,
+  damit Claude echte Stolperstellen in der Oberfläche findet.
 - **Ideen vom 30.10.2026 „App nimmt Arbeit ab“** (Timo fand die Richtung gut, noch nicht beauftragt):
   1. Kontoauszug-PDF reinziehen → lokal auslesen, Abweichungen + unbekannte wiederkehrende Abbuchungen melden,
      Endstand übernehmen (größter Brocken; braucht anonymisiertes Beispiel-PDF seiner Bank).
