@@ -4,6 +4,8 @@ import AppKit
 extension Notification.Name {
     static let neuerPosten = Notification.Name("finanzmappe.neuerPosten")
     static let zeigeBereich = Notification.Name("finanzmappe.zeigeBereich")
+    /// Öffnet den Editor für einen Posten (object: UUID), egal von wo.
+    static let bearbeitePosten = Notification.Name("finanzmappe.bearbeitePosten")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

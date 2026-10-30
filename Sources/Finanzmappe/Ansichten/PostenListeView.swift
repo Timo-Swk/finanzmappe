@@ -3,7 +3,18 @@ import SwiftUI
 struct PostenListeView: View {
     @Environment(Store.self) private var store
     let art: PostenArt
-    @State private var bearbeiten: Posten?
+    @State private var blatt: ListenBlatt?
+
+    private enum ListenBlatt: Identifiable {
+        case bearbeiten(Posten)
+        case betrag(Posten)
+        var id: String {
+            switch self {
+            case .bearbeiten(let p): return "b-\(p.id)"
+            case .betrag(let p): return "a-\(p.id)"
+            }
+        }
+    }
 
     private struct Gruppe: Identifiable {
         var id: Kategorie { kategorie }
@@ -31,7 +42,7 @@ struct PostenListeView: View {
         let k = store.kennzahlen
         Seite(kopf: "Posten", titel: art.titel) {
             Button("+ Posten") {
-                bearbeiten = Posten.neu(art: art)
+                blatt = .bearbeiten(Posten.neu(art: art))
             }
             .buttonStyle(.akzent)
         } inhalt: {
@@ -84,14 +95,19 @@ struct PostenListeView: View {
                     .foregroundStyle(Theme.leise)
             }
         }
-        .sheet(item: $bearbeiten) { p in
-            PostenEditor(posten: p, istNeu: !store.enthaelt(p.id))
+        .sheet(item: $blatt) { b in
+            switch b {
+            case .bearbeiten(let p):
+                PostenEditor(posten: p, istNeu: !store.enthaelt(p.id))
+            case .betrag(let p):
+                BetragsaenderungView(posten: p)
+            }
         }
     }
 
     private func zeile(_ p: Posten) -> some View {
         Button {
-            bearbeiten = p
+            blatt = .bearbeiten(p)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -129,7 +145,10 @@ struct PostenListeView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("Bearbeiten") { bearbeiten = p }
+            Button("Bearbeiten") { blatt = .bearbeiten(p) }
+            if !p.istEinmalig && !p.istAbgelaufenHeute {
+                Button("Neuer Betrag ab …") { blatt = .betrag(p) }
+            }
             Button("Duplizieren") { store.dupliziere(p) }
             Divider()
             Button("Löschen", role: .destructive) { store.loesche(p) }

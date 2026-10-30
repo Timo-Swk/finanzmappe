@@ -190,6 +190,29 @@ final class Store {
         geaendert()
     }
 
+    /// „Neuer Betrag ab …“: alter Betrag bis zum Vormonat, neuer ab `abIndex`.
+    func aendereBetrag(_ posten: Posten, auf neuerBetrag: Double, abIndex: Int) {
+        merken("Betrag von „\(posten.name)“ geändert")
+        daten.posten = daten.posten.mitBetragsaenderung(posten.id, neuerBetrag: neuerBetrag, abIndex: abIndex)
+        geaendert()
+    }
+
+    /// Wechsel-Wecker: Vergleich erledigt, nächste Erinnerung in einem Jahr bzw. vor der nächsten Verlängerung.
+    func alsVerglichenMarkieren(_ posten: Posten) {
+        guard let i = daten.posten.firstIndex(where: { $0.id == posten.id }) else { return }
+        merken()
+        let h = Monate.heute()
+        daten.posten[i].geprueftAm = Monate.schluessel(jahr: h.jahr, monat: h.monat)
+        geaendert()
+    }
+
+    func wechselWeckerAus(_ posten: Posten) {
+        guard let i = daten.posten.firstIndex(where: { $0.id == posten.id }) else { return }
+        merken("Keine Vergleichs-Erinnerung mehr für „\(posten.name)“")
+        daten.posten[i].wechselWecker = false
+        geaendert()
+    }
+
     func dupliziere(_ posten: Posten) {
         var kopie = posten
         kopie.id = UUID()

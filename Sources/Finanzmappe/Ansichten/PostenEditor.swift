@@ -9,6 +9,8 @@ struct PostenEditor: View {
     @State private var loeschenBestaetigen = false
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+    @State private var kategorieManuell = false
+    @State private var zeigeBetragsaenderung = false
     @State private var hatEnde: Bool
     @State private var endeMonat: Int
     @State private var endeJahr: Int
@@ -58,7 +60,9 @@ struct PostenEditor: View {
                             Text(a.einzahl).tag(a)
                         }
                     }
-                    Picker("Kategorie", selection: $posten.kategorie) {
+                    Picker("Kategorie", selection: Binding(
+                        get: { posten.kategorie },
+                        set: { posten.kategorie = $0; kategorieManuell = true })) {
                         ForEach(Kategorie.allCases) { k in
                             Label(k.titel, systemImage: k.symbol).tag(k)
                         }
@@ -68,6 +72,11 @@ struct PostenEditor: View {
                 Section {
                     TextField("Betrag in €", text: $betragText, prompt: Text("0,00"))
                         .multilineTextAlignment(.trailing)
+                    if !istNeu && !posten.istEinmalig {
+                        Button("Betrag ändert sich ab einem Monat …") {
+                            zeigeBetragsaenderung = true
+                        }
+                    }
                     Picker("Rhythmus", selection: $posten.rhythmus) {
                         ForEach(Rhythmus.allCases) { r in
                             Text(r.titel.capitalized).tag(r)
@@ -168,6 +177,11 @@ struct PostenEditor: View {
 
                 Section {
                     Toggle("In Berechnung einbeziehen", isOn: $posten.aktiv)
+                    if posten.art == .ausgabe && !posten.istEinmalig {
+                        Toggle("Wechsel-Wecker: an Anbietervergleich erinnern", isOn: Binding(
+                            get: { posten.wechselWeckerAktiv },
+                            set: { posten.wechselWecker = $0 }))
+                    }
                     TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
                         .lineLimit(1...4)
                 } footer: {
@@ -194,6 +208,14 @@ struct PostenEditor: View {
                         .keyboardShortcut(.defaultAction)
                         .disabled(!kannSichern)
                 }
+            }
+            .onChange(of: posten.name) { _, name in
+                // Kategorie beim Tippen erkennen – nur bei neuen Posten und solange nicht selbst gewählt.
+                guard istNeu, !kategorieManuell, let vorschlag = KategorieErkennung.vorschlag(fuer: name) else { return }
+                posten.kategorie = vorschlag
+            }
+            .sheet(isPresented: $zeigeBetragsaenderung) {
+                BetragsaenderungView(posten: posten) { dismiss() }
             }
             .onChange(of: posten.rhythmus) { _, neu in
                 let h = Monate.heute()
@@ -224,5 +246,79 @@ struct PostenEditor: View {
         p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
         store.speichere(p.bereinigt)
         dismiss()
+    }
+}
+
+// MARK: - Betrag ändert sich ab …
+
+/// Neuer Betrag ab einem bestimmten Monat (z. B. Mieterhöhung, teureres Abo).
+/// Bis zum Vormonat gilt der alte Betrag, der Verlauf bleibt korrekt.
+struct BetragsaenderungView: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    let posten: Posten
+    /// Wird nach dem Übernehmen aufgerufen (z. B. um auch den Editor zu schließen).
+    var danach: (() -> Void)? = nil
+
+    @State private var betragText = ""
+    @State private var monat: Int
+    @State private var jahr: Int
+
+    init(posten: Posten, danach: (() -> Void)? = nil) {
+        self.posten = posten
+        self.danach = danach
+        let naechster = Monate.ausIndex(Monate.aktuellerIndex() + 1)
+        _monat = State(initialValue: naechster.monat)
+        _jahr = State(initialValue: naechster.jahr)
+    }
+
+    private var abIndex: Int { Monate.index(jahr: jahr, monat: monat) }
+
+    var body: some View {
+        let neu = Zahl.wert(betragText)
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Bisher", value: "\(posten.betrag.euro) \(posten.rhythmus.kurz)")
+                    TextField("Neuer Betrag in €", text: $betragText, prompt: Text("0,00"))
+                        .multilineTextAlignment(.trailing)
+                    Picker("Gilt ab", selection: $monat) {
+                        ForEach(1...12, id: \.self) { m in
+                            Text(Monate.name(m)).tag(m)
+                        }
+                    }
+                    Picker("Jahr", selection: $jahr) {
+                        let h = Monate.heute().jahr
+                        ForEach((h - 1)...(h + 5), id: \.self) { j in
+                            Text(String(j)).tag(j)
+                        }
+                    }
+                } footer: {
+                    if let neu {
+                        Text("Bis \(Monate.titel(index: abIndex - 1)) rechnet die App mit \(posten.betrag.euro), ab \(Monate.titel(index: abIndex)) mit \(neu.euro). Trag Erhöhungen am besten gleich ein, wenn der Brief kommt.")
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("„\(posten.name)“: neuer Betrag")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Übernehmen") {
+                        guard let neu else { return }
+                        store.aendereBetrag(posten, auf: neu, abIndex: abIndex)
+                        dismiss()
+                        danach?()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(neu == nil)
+                }
+            }
+        }
+        .frame(minWidth: 440, idealWidth: 480, minHeight: 320, idealHeight: 360)
     }
 }

@@ -1,0 +1,194 @@
+import Foundation
+
+// MARK: - Kategorie automatisch erkennen
+
+/// Schlägt anhand des Namens eine Kategorie vor („Netflix“ → Abos, „Stadtwerke“ → Wohnen …).
+enum KategorieErkennung {
+    /// Reihenfolge ist wichtig: spezifischere Begriffe zuerst (z. B. „KFZ-Versicherung“ → Mobilität).
+    private static let regeln: [(Kategorie, [String])] = [
+        (.gehalt, ["gehalt", "lohn", "bonus", "weihnachtsgeld", "urlaubsgeld", "rente", "kindergeld"]),
+        (.sparen, ["sparplan", "etf", "depot", "bauspar", "lbs", "tagesgeld", "rücklage", "ruecklage",
+                   "notgroschen", "smartvermögen", "vermögenswirksam", "vwl", "altersvorsorge"]),
+        (.mobilitaet, ["kfz", "auto", "tanken", "sprit", "adac", "leasing", "stellplatz", "garage", "parken",
+                       "deutschlandticket", "bahn", "öpnv", "bvg", "mvg", "hvv", "tüv", "werkstatt", "reifen"]),
+        (.gebuehren, ["gez", "rundfunk", "grundsteuer", "hundesteuer", "kontoführung", "kontofuehrung", "gebühr"]),
+        (.versicherungen, ["versicherung", "haftpflicht", "hausrat", "allianz", "huk", "ergo", "axa", "generali",
+                           "debeka", "signal iduna", "rechtsschutz", "berufsunfähigkeit", "zahnzusatz"]),
+        (.kommunikation, ["handy", "mobilfunk", "telekom", "vodafone", "o2", "1&1", "congstar", "internet",
+                          "dsl", "festnetz", "glasfaser", "telefon"]),
+        (.abos, ["netflix", "spotify", "disney", "prime", "apple one", "apple music", "icloud", "youtube",
+                 "dazn", "sky", "audible", "cookidoo", "chatgpt", "adobe", "microsoft", "xbox", "playstation",
+                 "nintendo", "zeitung", "zeitschrift", "abo", "mitgliedschaft"]),
+        (.freizeit, ["fitx", "mcfit", "fitness", "gym", "verein", "urban sports", "sport", "kino", "hobby"]),
+        (.wohnen, ["miete", "strom", "gas", "stadtwerke", "nebenkosten", "wasser", "heizung", "hausgeld", "wohnung"]),
+        (.lebenshaltung, ["lebensmittel", "einkauf", "rewe", "edeka", "aldi", "lidl", "drogerie", "friseur"]),
+    ]
+
+    static func vorschlag(fuer name: String) -> Kategorie? {
+        let n = name.lowercased()
+        guard n.count >= 2 else { return nil }
+        for (kategorie, woerter) in regeln where woerter.contains(where: { n.contains($0) }) {
+            return kategorie
+        }
+        return nil
+    }
+}
+
+// MARK: - Wechsel-Wecker
+
+extension Posten {
+    /// Typische Verträge, bei denen sich ein Anbietervergleich lohnt.
+    var istTypischWechselbar: Bool {
+        guard art == .ausgabe, !istEinmalig else { return false }
+        if kategorie == .kommunikation || kategorie == .versicherungen { return true }
+        let n = name.lowercased()
+        return ["strom", "gas", "energie", "internet", "dsl", "handy", "mobilfunk", "versicherung", "kfz-vers"]
+            .contains { n.contains($0) }
+    }
+
+    var wechselWeckerAktiv: Bool { wechselWecker ?? istTypischWechselbar }
+
+    /// Nächster Monat (Index), in dem ein nicht-monatlicher Posten fällig wird.
+    func naechsteFaelligkeit(ab jetzt: Int) -> Int? {
+        guard !faelligeMonate.isEmpty else { return nil }
+        let jahr = Monate.ausIndex(jetzt).jahr
+        return [jahr, jahr + 1]
+            .flatMap { j in faelligeMonate.map { Monate.index(jahr: j, monat: $0) } }
+            .filter { $0 >= jetzt }
+            .min()
+    }
+
+    /// Grund für einen Vergleich jetzt – oder `nil`, wenn gerade nichts zu tun ist.
+    /// Jahresverträge: in den zwei Monaten vor der Verlängerung (dann gilt oft noch die Kündigungsfrist).
+    /// Monatliche Verträge: wenn seit über 12 Monaten nicht verglichen.
+    func wechselGrund(jetzt: Int) -> String? {
+        guard wechselWeckerAktiv, aktiv, ersetztDurch == nil, !istAbgelaufen(jahr: Monate.ausIndex(jetzt).jahr,
+                                                                                monat: Monate.ausIndex(jetzt).monat) else { return nil }
+        let geprueft = geprueftAm.flatMap { Monate.index(schluessel: $0) }
+        if rhythmus != .monatlich {
+            guard let naechste = naechsteFaelligkeit(ab: jetzt) else { return nil }
+            guard naechste - jetzt <= 2 else { return nil }
+            if let g = geprueft, g > naechste - 6 { return nil }
+            return "Verlängert sich im \(Monate.name(Monate.ausIndex(naechste).monat)) – jetzt vergleichen, solange du noch kündigen kannst."
+        }
+        let basis = geprueft ?? seitIndex
+        guard let b = basis else { return "Noch nie verglichen – Bestandskunden zahlen oft mehr als Neukunden." }
+        guard jetzt - b >= 12 else { return nil }
+        return "Seit über einem Jahr nicht verglichen."
+    }
+}
+
+// MARK: - Betrag ändert sich ab …
+
+extension Array where Element == Posten {
+    /// Lässt den Posten bis zum Vormonat von `abIndex` laufen und legt ab dann einen Nachfolger
+    /// mit dem neuen Betrag an. Beginnt der Posten erst zu diesem Zeitpunkt, wird nur der Betrag geändert.
+    func mitBetragsaenderung(_ id: UUID, neuerBetrag: Double, abIndex: Int) -> [Posten] {
+        guard let i = firstIndex(where: { $0.id == id }) else { return self }
+        var liste = self
+        var alt = liste[i]
+        if let s = alt.seitIndex, s >= abIndex {
+            liste[i].betrag = neuerBetrag
+            return liste
+        }
+        var neu = alt
+        neu.id = UUID()
+        neu.betrag = neuerBetrag
+        let t = Monate.ausIndex(abIndex)
+        neu.seit = Monate.schluessel(jahr: t.jahr, monat: t.monat)
+        neu.ersetztDurch = nil
+        let v = Monate.ausIndex(abIndex - 1)
+        alt.endetAm = Monate.schluessel(jahr: v.jahr, monat: v.monat)
+        alt.ersetztDurch = neu.id
+        liste[i] = alt
+        liste.insert(neu, at: i + 1)
+        return liste
+    }
+}
+
+struct WechselKandidat: Identifiable {
+    var id: UUID { posten.id }
+    let posten: Posten
+    let grund: String
+}
+
+// MARK: - Einrichtungs-Checkliste
+
+/// Ein offener Punkt, damit alle Berechnungen stimmen.
+struct EinrichtungsPunkt: Identifiable {
+    enum Aktion {
+        case posten(UUID)
+        case bereich(Bereich)
+    }
+    let id: String
+    let titel: String
+    let text: String
+    let knopf: String
+    let aktion: Aktion
+    /// Darf übersprungen werden (z. B. „hat kein Enddatum“).
+    let ueberspringbar: Bool
+}
+
+extension Store {
+    private static let laufzeitHinweise = ["finanz", "kredit", "leasing", "darlehen", "raten", "ratenkauf"]
+
+    func einrichtungsPunkte(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>) -> [EinrichtungsPunkt] {
+        var punkte: [EinrichtungsPunkt] = []
+
+        let ohneMonat = daten.posten.ohneFaelligkeitsmonat
+        if let erster = ohneMonat.first {
+            punkte.append(EinrichtungsPunkt(
+                id: "faelligkeit",
+                titel: ohneMonat.count == 1 ? "1 Zahlung ohne Fälligkeitsmonat" : "\(ohneMonat.count) Zahlungen ohne Fälligkeitsmonat",
+                text: "Als Nächstes: \(erster.name). Ohne Monat fehlen sie im Kalender und im Rücklagen-Check.",
+                knopf: "Ergänzen",
+                aktion: .posten(erster.id),
+                ueberspringbar: false))
+        }
+
+        for p in daten.posten where p.aktiv && p.art == .ausgabe && p.endetAm == nil && !p.istEinmalig {
+            let n = p.name.lowercased()
+            guard Store.laufzeitHinweise.contains(where: { n.contains($0) }) else { continue }
+            let id = "laufzeit-\(p.id.uuidString)"
+            guard !uebersprungen.contains(id) else { continue }
+            punkte.append(EinrichtungsPunkt(
+                id: id,
+                titel: "„\(p.name)“: Wann ist die letzte Rate?",
+                text: "Mit Enddatum zeigt dir die App, ab wann du mehr Geld frei hast.",
+                knopf: "Eintragen",
+                aktion: .posten(p.id),
+                ueberspringbar: true))
+        }
+
+        if ruecklagenkontoAn {
+            let sparposten = daten.posten.filter { $0.aktiv && $0.art == .sparen }
+            if !sparposten.isEmpty, !sparposten.contains(where: { $0.aufRuecklagenkonto }), !uebersprungen.contains("ruecklagen") {
+                punkte.append(EinrichtungsPunkt(
+                    id: "ruecklagen",
+                    titel: "Welche Sparposten fließen aufs \(kontoName)?",
+                    text: "Öffne den Posten und schalte „Fließt aufs \(kontoName)“ ein.",
+                    knopf: "Sparen öffnen",
+                    aktion: .bereich(.sparen),
+                    ueberspringbar: true))
+            }
+            if letzterTagesgeldStand() == nil, !uebersprungen.contains("tagesgeld") {
+                punkte.append(EinrichtungsPunkt(
+                    id: "tagesgeld",
+                    titel: "Ersten \(kontoName)-Stand eintragen",
+                    text: "Einmal beim Monatsabschluss – danach rechnet die App selbst weiter.",
+                    knopf: "Zum Abschluss",
+                    aktion: .bereich(.monat),
+                    ueberspringbar: true))
+            }
+        }
+        return punkte
+    }
+
+    /// Verträge, bei denen jetzt ein Vergleich ansteht.
+    func wechselKandidaten() -> [WechselKandidat] {
+        let jetzt = Monate.aktuellerIndex()
+        return daten.posten.compactMap { p in
+            p.wechselGrund(jetzt: jetzt).map { WechselKandidat(posten: p, grund: $0) }
+        }
+    }
+}

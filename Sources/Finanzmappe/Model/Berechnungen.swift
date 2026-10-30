@@ -164,7 +164,7 @@ extension Array where Element == Posten {
     func naechstesLaufzeitende() -> (posten: Posten, abIndex: Int)? {
         let jetzt = Monate.aktuellerIndex()
         return self
-            .filter { $0.aktiv && !$0.istEinmalig && $0.art != .einnahme }
+            .filter { $0.aktiv && !$0.istEinmalig && $0.art != .einnahme && $0.ersetztDurch == nil }
             .compactMap { p -> (posten: Posten, abIndex: Int)? in
                 guard let e = p.endeIndex, e >= jetzt else { return nil }
                 return (p, e + 1)

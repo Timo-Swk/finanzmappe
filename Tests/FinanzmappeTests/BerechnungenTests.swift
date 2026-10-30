@@ -144,6 +144,65 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual([miete].ruecklagenAbfluss(jahr: 2026, monat: 11), 0)
     }
 
+    // MARK: Betragsänderung
+
+    func testBetragsaenderungAbMonatTeiltPostenAuf() {
+        let miete = posten("Miete", .ausgabe, 800)
+        let ab = Monate.index(jahr: 2027, monat: 1)
+        let liste = [miete].mitBetragsaenderung(miete.id, neuerBetrag: 850, abIndex: ab)
+        XCTAssertEqual(liste.count, 2)
+        XCTAssertEqual(Kennzahlen(posten: liste, jahr: 2026, monat: 12).fixkosten, 800)
+        XCTAssertEqual(Kennzahlen(posten: liste, jahr: 2027, monat: 1).fixkosten, 850)
+        XCTAssertEqual(liste[0].endetAm, "2026-12")
+        XCTAssertEqual(liste[0].ersetztDurch, liste[1].id)
+        XCTAssertEqual(liste[1].seit, "2027-01")
+        // Eine Preisänderung ist kein „Laufzeitende“ – kein Hinweis „Bald mehr frei“.
+        XCTAssertNil(liste.filter { $0.ersetztDurch == nil && $0.endeIndex != nil }.first)
+    }
+
+    func testBetragsaenderungVorStartAendertNurBetrag() {
+        let neu = posten("Neu", .ausgabe, 20, seit: "2027-05")
+        let liste = [neu].mitBetragsaenderung(neu.id, neuerBetrag: 25, abIndex: Monate.index(jahr: 2027, monat: 3))
+        XCTAssertEqual(liste.count, 1)
+        XCTAssertEqual(liste[0].betrag, 25)
+    }
+
+    // MARK: Assistent
+
+    func testKategorieErkennung() {
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "Netflix Premium"), .abos)
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "Stadtwerke Strom"), .wohnen)
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "KFZ-Versicherung"), .mobilitaet)
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "Hausratversicherung"), .versicherungen)
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "Telekom DSL"), .kommunikation)
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "ETF-Sparplan"), .sparen)
+        XCTAssertNil(KategorieErkennung.vorschlag(fuer: "Xyz"))
+    }
+
+    func testWechselWeckerMonatlicherVertrag() {
+        var strom = posten("Strom", .ausgabe, 80)
+        let jetzt = Monate.index(jahr: 2027, monat: 6)
+        XCTAssertTrue(strom.wechselWeckerAktiv)
+        XCTAssertNotNil(strom.wechselGrund(jetzt: jetzt))          // noch nie verglichen
+        strom.geprueftAm = "2027-01"
+        XCTAssertNil(strom.wechselGrund(jetzt: jetzt))             // vor 5 Monaten verglichen
+        XCTAssertNotNil(strom.wechselGrund(jetzt: Monate.index(jahr: 2028, monat: 1)))
+        strom.wechselWecker = false
+        XCTAssertNil(strom.wechselGrund(jetzt: jetzt))
+        XCTAssertFalse(posten("Miete", .ausgabe, 800).wechselWeckerAktiv)
+    }
+
+    func testWechselWeckerJahresvertragKurzVorVerlaengerung() {
+        var vers = posten("Haftpflichtversicherung", .ausgabe, 60, rhythmus: .jaehrlich, monat: 9)
+        vers.kategorie = .versicherungen
+        XCTAssertNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 5)))      // 4 Monate vorher
+        XCTAssertNotNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 7)))   // 2 Monate vorher
+        vers.geprueftAm = "2027-07"
+        XCTAssertNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 8)))
+        // Im nächsten Jahr wieder
+        XCTAssertNotNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2028, monat: 8)))
+    }
+
     // MARK: Ziele & Szenario
 
     func testSparzielMonateBisZiel() {

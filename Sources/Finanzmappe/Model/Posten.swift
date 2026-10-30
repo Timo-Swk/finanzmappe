@@ -24,6 +24,12 @@ struct Posten: Identifiable, Codable, Hashable {
     var endetAm: String?
     /// Nur bei Sparposten: Das Geld fließt aufs Rücklagenkonto (z. B. Tagesgeld).
     var aufRuecklagenkonto: Bool
+    /// Wurde durch eine Betragsänderung abgelöst (Nachfolger-Posten mit neuem Betrag).
+    var ersetztDurch: UUID?
+    /// Wann zuletzt ein Anbietervergleich gemacht wurde ("2026-10").
+    var geprueftAm: String?
+    /// Wechsel-Wecker: `nil` = automatisch je nach Art des Vertrags, sonst ein/aus.
+    var wechselWecker: Bool?
 
     init(id: UUID = UUID(),
          name: String,
@@ -38,7 +44,10 @@ struct Posten: Identifiable, Codable, Hashable {
          jahr: Int? = nil,
          seit: String? = nil,
          endetAm: String? = nil,
-         aufRuecklagenkonto: Bool = false) {
+         aufRuecklagenkonto: Bool = false,
+         ersetztDurch: UUID? = nil,
+         geprueftAm: String? = nil,
+         wechselWecker: Bool? = nil) {
         self.id = id
         self.name = name
         self.art = art
@@ -53,10 +62,14 @@ struct Posten: Identifiable, Codable, Hashable {
         self.seit = seit
         self.endetAm = endetAm
         self.aufRuecklagenkonto = aufRuecklagenkonto
+        self.ersetztDurch = ersetztDurch
+        self.geprueftAm = geprueftAm
+        self.wechselWecker = wechselWecker
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm, aufRuecklagenkonto
+        case ersetztDurch, geprueftAm, wechselWecker
     }
 
     init(from decoder: Decoder) throws {
@@ -75,6 +88,9 @@ struct Posten: Identifiable, Codable, Hashable {
         seit = try c.decodeIfPresent(String.self, forKey: .seit)
         endetAm = try c.decodeIfPresent(String.self, forKey: .endetAm)
         aufRuecklagenkonto = try c.decodeIfPresent(Bool.self, forKey: .aufRuecklagenkonto) ?? false
+        ersetztDurch = try c.decodeIfPresent(UUID.self, forKey: .ersetztDurch)
+        geprueftAm = try c.decodeIfPresent(String.self, forKey: .geprueftAm)
+        wechselWecker = try c.decodeIfPresent(Bool.self, forKey: .wechselWecker)
     }
 
     static func neu(art: PostenArt) -> Posten {
@@ -192,8 +208,15 @@ struct Posten: Identifiable, Codable, Hashable {
             guard monat != nil else { return "\(rhythmus.titel) · Fälligkeitsmonat fehlt" }
             text = "\(rhythmus.titel) · " + faelligeMonate.map { Monate.kurz($0) }.joined(separator: ", ")
         }
+        if let s = seitIndex, s > Monate.aktuellerIndex() {
+            text += " · ab \(Monate.titel(index: s))"
+        }
         if let e = endeIndex {
-            text += istAbgelaufenHeute ? " · beendet" : " · bis \(Monate.titel(index: e))"
+            if istAbgelaufenHeute {
+                text += ersetztDurch != nil ? " · ersetzt durch neuen Betrag" : " · beendet"
+            } else {
+                text += " · bis \(Monate.titel(index: e))"
+            }
         }
         return text
     }

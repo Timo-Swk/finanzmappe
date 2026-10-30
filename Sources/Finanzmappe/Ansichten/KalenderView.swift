@@ -218,6 +218,7 @@ private struct TagesDetail: View {
                         .monospacedDigit()
                         .foregroundStyle(b.istEinnahme ? Theme.einnahmen : Theme.text)
                 }
+                .oeffnetEditor(fuer: b.posten.id)
             }
             if !ohneTag.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {

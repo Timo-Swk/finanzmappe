@@ -19,6 +19,8 @@ struct UebersichtView: View {
                 monatsabschlussVersatz = -1
                 auswahl = .monat
             }
+            EinrichtungsKarte(auswahl: $auswahl)
+            WechselKarte()
             HStack(alignment: .top, spacing: 18) {
                 HeroKarte()
                     .frame(maxWidth: .infinity)
@@ -112,6 +114,128 @@ private struct AbschlussHinweisKarte: View {
         .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
             .strokeBorder(Theme.ruecklagen.opacity(0.3), lineWidth: 1))
+    }
+}
+
+// MARK: - Einrichtungs-Checkliste
+
+/// Offene Punkte, damit alle Berechnungen stimmen. Verschwindet, sobald alles erledigt ist.
+private struct EinrichtungsKarte: View {
+    @Environment(Store.self) private var store
+    @Binding var auswahl: Bereich
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
+    @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+    @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
+
+    private var uebersprungen: Set<String> {
+        Set(uebersprungenText.split(separator: ",").map(String.init))
+    }
+
+    var body: some View {
+        let punkte = store.einrichtungsPunkte(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
+                                              uebersprungen: uebersprungen)
+        if !punkte.isEmpty {
+            Karte(polsterung: 20) {
+                HStack {
+                    Image(systemName: "checklist")
+                        .foregroundStyle(Theme.akzentText)
+                    Text(punkte.count == 1 ? "Noch 1 Punkt, damit alles stimmt" : "Noch \(punkte.count) Punkte, damit alles stimmt")
+                        .font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                }
+                VStack(spacing: 8) {
+                    ForEach(punkte) { punkt in
+                        HStack(spacing: 14) {
+                            Circle()
+                                .strokeBorder(Theme.leise, lineWidth: 1.5)
+                                .frame(width: 18, height: 18)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(punkt.titel)
+                                    .font(.system(size: 14, weight: .medium))
+                                Text(punkt.text)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.gedaempft)
+                            }
+                            Spacer(minLength: 12)
+                            if punkt.ueberspringbar {
+                                Button("Überspringen") {
+                                    uebersprungenText = (Array(uebersprungen) + [punkt.id]).joined(separator: ",")
+                                }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.gedaempft)
+                            }
+                            Button(punkt.knopf) { ausfuehren(punkt.aktion) }
+                                .buttonStyle(.akzent)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    }
+                }
+            }
+        }
+    }
+
+    private func ausfuehren(_ aktion: EinrichtungsPunkt.Aktion) {
+        switch aktion {
+        case .posten(let id):
+            NotificationCenter.default.post(name: .bearbeitePosten, object: id)
+        case .bereich(let b):
+            auswahl = b
+        }
+    }
+}
+
+// MARK: - Wechsel-Wecker
+
+/// Erinnert an einen Anbietervergleich bei Strom, Internet, Handy und Versicherungen.
+private struct WechselKarte: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        let kandidaten = store.wechselKandidaten()
+        if !kandidaten.isEmpty {
+            Karte(polsterung: 20) {
+                HStack(spacing: 10) {
+                    IconBadge(symbol: "arrow.left.arrow.right", farbe: Theme.einnahmen, groesse: 32)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Wechsel-Check: Vergleichen lohnt sich")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text("Bei Strom, Internet, Handy und Versicherungen zahlen Bestandskunden oft deutlich mehr als Neukunden.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.gedaempft)
+                    }
+                    Spacer()
+                }
+                VStack(spacing: 8) {
+                    ForEach(kandidaten) { k in
+                        HStack(spacing: 14) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(k.posten.name) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)")
+                                    .font(.system(size: 14, weight: .medium))
+                                Text(k.grund)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.gedaempft)
+                            }
+                            Spacer(minLength: 12)
+                            Button("Nicht erinnern") { store.wechselWeckerAus(k.posten) }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.gedaempft)
+                            Button("Verglichen ✓") { store.alsVerglichenMarkieren(k.posten) }
+                                .buttonStyle(.akzent)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    }
+                }
+                Text("„Verglichen“ heißt: geprüft, ob es günstiger geht – egal ob du gewechselt hast. Die App erinnert dich dann in einem Jahr bzw. vor der nächsten Verlängerung wieder. Hast du gewechselt, pass den Betrag im Posten an.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.leise)
+            }
+        }
     }
 }
 
@@ -348,6 +472,7 @@ private struct NaechsteKarte: View {
                         .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
                 }
+                .oeffnetEditor(fuer: b.posten.id)
             }
             if !rest.isEmpty {
                 let summe = rest.reduce(0.0) { $0 + $1.betrag }
@@ -448,33 +573,8 @@ private struct HinweisSpalte: View {
     @Binding var auswahl: Bereich
 
     var body: some View {
-        let fehlend = store.daten.posten.ohneFaelligkeitsmonat
         let grosse = store.daten.posten.anstehendeJahreszahlungen().max { $0.betrag < $1.betrag }
-        let k = store.kennzahlen
-        let groessteKategorie = store.daten.posten.summenNachKategorie(art: .ausgabe).first
         VStack(spacing: 12) {
-            if !fehlend.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("TO-DO")
-                            .font(.system(size: 12, weight: .bold))
-                            .tracking(0.5)
-                        Spacer()
-                        Text(String(fehlend.count))
-                            .font(.zahl(26))
-                    }
-                    Text(fehlend.count == 1 ? "Jahreszahlung ohne Fälligkeitsmonat" : "Jahreszahlungen ohne Fälligkeitsmonat")
-                        .font(.system(size: 14, weight: .semibold))
-                    Button("Jetzt ergänzen →") { auswahl = .kalender }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 13, weight: .bold))
-                        .padding(.top, 4)
-                }
-                .foregroundStyle(Theme.aufAkzent)
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.akzent, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            }
             RuecklagenKarte { auswahl = .monat }
             if let ende = store.daten.posten.naechstesLaufzeitende() {
                 Karte(polsterung: 18) {
@@ -515,24 +615,6 @@ private struct HinweisSpalte: View {
                                 .font(.zahl(20))
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.ruecklagen)
-                        }
-                    }
-                }
-            }
-            if let kat = groessteKategorie, k.einnahmen > 0 {
-                Karte(polsterung: 18) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Größter Kostenblock")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.gedaempft)
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(kat.kategorie.titel) · \(k.anteil(kat.betrag).prozentGerundet) deines Einkommens")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Theme.text)
-                            Spacer()
-                            Text("\(kat.betrag.euroGerundet)/Mon.")
-                                .font(.zahl(18))
-                                .monospacedDigit()
                         }
                     }
                 }

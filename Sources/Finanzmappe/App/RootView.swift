@@ -45,11 +45,18 @@ enum Bereich: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+/// Was der Posten-Editor öffnen soll.
+struct EditorAuftrag: Identifiable {
+    let posten: Posten
+    let istNeu: Bool
+    var id: UUID { posten.id }
+}
+
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(Updater.self) private var updater
     @State private var auswahl: Bereich = .uebersicht
-    @State private var neuerPosten: Posten?
+    @State private var editor: EditorAuftrag?
     @AppStorage("willkommenErledigt") private var willkommenErledigt = false
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
     @AppStorage("erinnerungenAb") private var erinnerungenAb = 0.0
@@ -88,11 +95,16 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.3), value: store.letzteAenderung)
-        .sheet(item: $neuerPosten) { p in
-            PostenEditor(posten: p, istNeu: true)
+        .sheet(item: $editor) { auftrag in
+            PostenEditor(posten: auftrag.posten, istNeu: auftrag.istNeu)
         }
         .onReceive(NotificationCenter.default.publisher(for: .neuerPosten)) { _ in
-            neuerPosten = Posten.neu(art: auswahl.art ?? .ausgabe)
+            editor = EditorAuftrag(posten: Posten.neu(art: auswahl.art ?? .ausgabe), istNeu: true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .bearbeitePosten)) { n in
+            if let id = n.object as? UUID, let p = store.daten.posten.first(where: { $0.id == id }) {
+                editor = EditorAuftrag(posten: p, istNeu: false)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .zeigeBereich)) { n in
             if let name = n.object as? String, let b = Bereich(rawValue: name) {

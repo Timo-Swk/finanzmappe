@@ -5,6 +5,30 @@ import AppKit
 struct MenueleistenView: View {
     @Environment(Store.self) private var store
     @Environment(\.openWindow) private var openWindow
+    @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
+    @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+    @State private var giroText = ""
+    @State private var tagesgeldText = ""
+
+    /// Monat, der gerade abgeschlossen werden sollte: offener/unvollständiger Vormonat
+    /// oder – am letzten Tag – der laufende Monat.
+    private var abschlussZiel: MonatsEintrag? {
+        if let h = store.abschlussHinweis(nachTagen: autoAbschlussTage) {
+            switch h {
+            case .offen(let e, _): return e
+            case .automatisch(let e): return e
+            }
+        }
+        let heute = Monate.heute()
+        if Monate.resttage() == 0 {
+            let e = store.eintrag(jahr: heute.jahr, monat: heute.monat)
+            if e?.abgeschlossen != true {
+                return e ?? MonatsEintrag(id: Monate.schluessel(jahr: heute.jahr, monat: heute.monat))
+            }
+        }
+        return nil
+    }
 
     var body: some View {
         let k = store.kennzahlen
@@ -47,6 +71,10 @@ struct MenueleistenView: View {
                 .frame(width: 64, height: 64)
             }
 
+            if let ziel = abschlussZiel {
+                abschlussBereich(ziel)
+            }
+
             Divider()
 
             VStack(alignment: .leading, spacing: 9) {
@@ -70,6 +98,11 @@ struct MenueleistenView: View {
                         Text(b.betrag.euro)
                             .font(.system(size: 13, weight: .semibold))
                             .monospacedDigit()
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        oeffnen()
+                        NotificationCenter.default.post(name: .bearbeitePosten, object: b.posten.id)
                     }
                 }
             }
@@ -102,6 +135,60 @@ struct MenueleistenView: View {
         }
         .padding(18)
         .frame(width: 340)
+    }
+
+    // MARK: Monatsabschluss in 20 Sekunden
+
+    private func abschlussBereich(_ e: MonatsEintrag) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(Monate.name(e.monat)) abschließen")
+                .font(.system(size: 13, weight: .semibold))
+            feld("Girokonto", text: $giroText)
+            if ruecklagenkontoAn {
+                feld(kontoName, text: $tagesgeldText)
+            }
+            Button {
+                abschliessen(e)
+            } label: {
+                Text("Abschließen").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.akzent)
+            .disabled(Zahl.wert(giroText) == nil && Zahl.wert(tagesgeldText) == nil)
+        }
+        .padding(12)
+        .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .task(id: e.id) {
+            giroText = e.kontostand.map { Zahl.text($0) } ?? ""
+            if let t = e.tagesgeld {
+                tagesgeldText = Zahl.text(t)
+            } else if let erwartet = store.erwartetesTagesgeld(jahr: e.jahr, monat: e.monat) {
+                tagesgeldText = Zahl.text(erwartet)
+            }
+        }
+    }
+
+    private func feld(_ titel: String, text: Binding<String>) -> some View {
+        HStack {
+            Text(titel)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.gedaempft)
+                .frame(width: 80, alignment: .leading)
+            TextField("Stand am Monatsende", text: text)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 13))
+                .onSubmit {
+                    if let ziel = abschlussZiel { abschliessen(ziel) }
+                }
+        }
+    }
+
+    private func abschliessen(_ e: MonatsEintrag) {
+        store.schliesseMonat(jahr: e.jahr, monat: e.monat,
+                             kontostand: Zahl.wert(giroText) ?? e.kontostand,
+                             tagesgeld: ruecklagenkontoAn ? (Zahl.wert(tagesgeldText) ?? e.tagesgeld) : e.tagesgeld,
+                             notiz: e.notiz)
+        giroText = ""
+        tagesgeldText = ""
     }
 
     private func oeffnen() {

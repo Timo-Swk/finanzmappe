@@ -289,3 +289,17 @@ struct LeerHinweis: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+// MARK: - Direkt bearbeiten
+
+extension View {
+    /// Macht eine Zeile anklickbar: öffnet den Posten-Editor.
+    func oeffnetEditor(fuer id: UUID) -> some View {
+        self
+            .contentShape(Rectangle())
+            .onTapGesture {
+                NotificationCenter.default.post(name: .bearbeitePosten, object: id)
+            }
+            .help("Zum Bearbeiten klicken")
+    }
+}
