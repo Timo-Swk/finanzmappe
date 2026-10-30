@@ -51,7 +51,9 @@ private struct GeradeWichtigKarte: View {
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
+    @AppStorage("aboCheckAm") private var aboCheckAm = ""
     @State private var alleZeigen = false
+    @State private var zeigeAboCheck = false
 
     private var uebersprungen: Set<String> {
         Set(uebersprungenText.split(separator: ",").map(String.init))
@@ -81,6 +83,9 @@ private struct GeradeWichtigKarte: View {
                         zeile(h)
                     }
                 }
+            }
+            .sheet(isPresented: $zeigeAboCheck) {
+                AboCheckBlatt()
             }
         }
     }
@@ -161,11 +166,24 @@ private struct GeradeWichtigKarte: View {
                 hilfe: "Blendet den Hinweis für diesen Monat aus. Nach dem 10. verschwindet er von selbst."))
         }
 
-        // 4. Wechsel-Check
+        // 4. Wechsel-Check und Kündigungstermine
         for k in store.wechselKandidaten(uebersprungen: uebersprungen) {
+            let betrag = "\(k.posten.name) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)"
+            if k.kuendigung {
+                var h = Hinweis(
+                    id: "wechsel-\(k.id.uuidString)", symbol: "calendar.badge.clock", farbe: Theme.ruecklagen,
+                    titel: "Behalten oder kündigen? \(betrag)",
+                    text: k.grund,
+                    knopf: "Behalten ✓", aktion: { store.alsVerglichenMarkieren(k.posten) },
+                    hilfe: "Der Vertrag läuft weiter. Die App erinnert dich vor dem nächsten Kündigungstermin wieder.")
+                h.nebenKnopf = "Gekündigt"
+                h.nebenAktion = { store.kuendige([k.posten]) }
+                liste.append(h)
+                continue
+            }
             var h = Hinweis(
                 id: "wechsel-\(k.id.uuidString)", symbol: "arrow.triangle.2.circlepath", farbe: Theme.einnahmen,
-                titel: "Vergleichen: \(k.posten.name) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)",
+                titel: "Vergleichen: \(betrag)",
                 text: k.grund,
                 knopf: "Verglichen ✓", aktion: { store.alsVerglichenMarkieren(k.posten) },
                 hilfe: "Heißt: geprüft, ob es günstiger geht – egal ob du gewechselt hast. Die App erinnert dich in einem Jahr bzw. vor der nächsten Verlängerung wieder.")
@@ -174,7 +192,23 @@ private struct GeradeWichtigKarte: View {
             liste.append(h)
         }
 
-        // 5. Einrichtung
+        // 5. Abo-Check, einmal im Jahr
+        let jetzt = Monate.aktuellerIndex()
+        let abos = store.daten.posten.laufendeAbos(jetzt: jetzt)
+        if AboCheck.faellig(letzterCheck: aboCheckAm.isEmpty ? nil : aboCheckAm, jetzt: jetzt, anzahlAbos: abos.count) {
+            let summe = abos.reduce(0.0) { $0 + $1.jahresbetrag }
+            var h = Hinweis(
+                id: "abocheck", symbol: "play.rectangle", farbe: Theme.abos,
+                titel: "Abo-Check: \(abos.count) Abos kosten dich \(summe.euroGerundet) im Jahr",
+                text: "Einmal im Jahr kurz durchgehen: Nutzt du alles noch?",
+                knopf: "Durchgehen", aktion: { zeigeAboCheck = true },
+                hilfe: "Abos und Mitgliedschaften. Was du kündigst, endet zum nächsten möglichen Termin.")
+            h.nebenKnopf = "Alle behalten"
+            h.nebenAktion = { aboCheckAm = monatsSchluessel }
+            liste.append(h)
+        }
+
+        // 6. Einrichtung
         for p in store.einrichtungsPunkte(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
                                           uebersprungen: uebersprungen) {
             var h = Hinweis(id: p.id, symbol: "checklist", farbe: Theme.akzentText,

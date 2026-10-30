@@ -341,6 +341,94 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertNotNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2028, monat: 8)))
     }
 
+    func testKuendigungsfristBeiJahresvertrag() {
+        var vers = posten("Haftpflichtversicherung", .ausgabe, 60, rhythmus: .jaehrlich, monat: 1)
+        vers.kategorie = .versicherungen
+        vers.kuendigungsfrist = 3
+        // Verlängerung im Januar 2028 → Kündigung bis Ende September 2027, letzte Zahlung Januar 2027.
+        let k = vers.kuendigungsTermin(ab: Monate.index(jahr: 2027, monat: 7))
+        XCTAssertEqual(k?.stichtag, Monate.index(jahr: 2027, monat: 9))
+        XCTAssertEqual(k?.letzterMonat, Monate.index(jahr: 2027, monat: 12))
+        XCTAssertNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 6)))       // 3 Monate vorher
+        XCTAssertNotNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 7)))    // 2 Monate vorher
+        XCTAssertTrue(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 9))?.contains("30. September 2027") ?? false)
+        // Frist verpasst: keine Erinnerung mehr, nächster Termin erst im Jahr darauf.
+        XCTAssertNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 10)))
+        XCTAssertEqual(vers.kuendigungsTermin(ab: Monate.index(jahr: 2027, monat: 10))?.stichtag,
+                       Monate.index(jahr: 2028, monat: 9))
+        // „Behalten“ hält bis zum nächsten Jahr.
+        vers.geprueftAm = "2027-07"
+        XCTAssertNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 8)))
+        XCTAssertNotNil(vers.wechselGrund(jetzt: Monate.index(jahr: 2028, monat: 8)))
+        // Auch Verträge, die nicht typisch gewechselt werden, erinnern mit Frist.
+        var verein = posten("Verein", .ausgabe, 90, rhythmus: .jaehrlich, monat: 1)
+        XCTAssertFalse(verein.wechselWeckerAktiv)
+        verein.kuendigungsfrist = 3
+        XCTAssertTrue(verein.wechselWeckerAktiv)
+    }
+
+    func testKuendigungsfristBeiVertragsbindung() {
+        var handy = posten("Handyvertrag", .ausgabe, 30)
+        handy.kategorie = .kommunikation
+        handy.bindungBis = "2027-08"
+        handy.kuendigungsfrist = 1
+        let k = handy.kuendigungsTermin(ab: Monate.index(jahr: 2027, monat: 2))
+        XCTAssertEqual(k?.stichtag, Monate.index(jahr: 2027, monat: 7))
+        XCTAssertEqual(k?.letzterMonat, Monate.index(jahr: 2027, monat: 8))
+        XCTAssertNil(handy.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 4)))
+        XCTAssertNotNil(handy.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 5)))
+        // Im letzten Bindungsmonat ist die Frist schon vorbei.
+        XCTAssertNil(handy.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 8)))
+        // Gekündigt: endet mit der Bindung, Frist und Bindung fallen weg.
+        handy.endetAm = Monate.schluessel(jahr: 2027, monat: 8)
+        let b = handy.bereinigt
+        XCTAssertNil(b.bindungBis)
+        XCTAssertNil(b.kuendigungsfrist)
+        XCTAssertEqual(Kennzahlen(posten: [b], jahr: 2027, monat: 9).fixkosten, 0)
+    }
+
+    func testLetzterMonatNachKuendigung() {
+        let jetzt = Monate.index(jahr: 2027, monat: 3)
+        XCTAssertEqual(posten("Streaming", .ausgabe, 10).letzterMonatNachKuendigung(ab: jetzt), jetzt)
+        let jahresAbo = posten("Jahresabo", .ausgabe, 90, rhythmus: .jaehrlich, monat: 6)
+        XCTAssertEqual(jahresAbo.letzterMonatNachKuendigung(ab: jetzt), Monate.index(jahr: 2027, monat: 5))
+        var gebunden = posten("Fitness", .ausgabe, 30)
+        gebunden.bindungBis = "2027-12"
+        XCTAssertEqual(gebunden.letzterMonatNachKuendigung(ab: jetzt), Monate.index(jahr: 2027, monat: 12))
+    }
+
+    func testAboCheck() {
+        var a = posten("Streaming", .ausgabe, 10)
+        a.kategorie = .abos
+        var b = posten("Musik", .ausgabe, 150, rhythmus: .jaehrlich, monat: 4)
+        b.kategorie = .abos
+        var c = posten("Fitness", .ausgabe, 30)
+        c.kategorie = .freizeit
+        var pausiert = a
+        pausiert.id = UUID()
+        pausiert.aktiv = false
+        var gekuendigt = a
+        gekuendigt.id = UUID()
+        gekuendigt.endetAm = "2027-12"
+        let jetzt = Monate.index(jahr: 2027, monat: 6)
+        let abos = [a, b, c, pausiert, gekuendigt, posten("Miete", .ausgabe, 800)].laufendeAbos(jetzt: jetzt)
+        XCTAssertEqual(abos.map(\.name), ["Fitness", "Musik", "Streaming"])   // teuerste zuerst
+        XCTAssertEqual(abos.reduce(0.0) { $0 + $1.jahresbetrag }, 630, accuracy: 0.001)
+        XCTAssertTrue(AboCheck.faellig(letzterCheck: nil, jetzt: jetzt, anzahlAbos: 3))
+        XCTAssertFalse(AboCheck.faellig(letzterCheck: nil, jetzt: jetzt, anzahlAbos: 1))
+        XCTAssertFalse(AboCheck.faellig(letzterCheck: "2026-08", jetzt: jetzt, anzahlAbos: 3))
+        XCTAssertTrue(AboCheck.faellig(letzterCheck: "2026-06", jetzt: jetzt, anzahlAbos: 3))
+    }
+
+    func testKuendigungsfristWirdGelesenUndGeschrieben() throws {
+        var p = posten("Vertrag", .ausgabe, 20, rhythmus: .jaehrlich, monat: 3)
+        p.kuendigungsfrist = 3
+        let daten = try JSONEncoder().encode(p)
+        XCTAssertEqual(try JSONDecoder().decode(Posten.self, from: daten).kuendigungsfrist, 3)
+        let alt = #"{"name":"Alt","art":"ausgabe","kategorie":"abos","betrag":5}"#.data(using: .utf8)!
+        XCTAssertNil(try JSONDecoder().decode(Posten.self, from: alt).kuendigungsfrist)
+    }
+
     // MARK: Ziele & Szenario
 
     func testSparzielMonateBisZiel() {

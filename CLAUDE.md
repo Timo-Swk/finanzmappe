@@ -82,12 +82,17 @@ Laufzeit-Arten im Editor: „Unbefristet“ / „Zahlung endet“ (`endetAm`, Fi
 weiter“ (`bindungBis`, Handy/Internet/Strom – Kosten laufen weiter, Wechsel-Wecker meldet sich 2 Monate vor Ende,
 Checkliste fragt bei typischen Monatsverträgen danach). `endetAm` und `bindungBis` schließen sich aus (`bereinigt`).
 Übersicht: **eine** Karte „Gerade wichtig“ (`GeradeWichtigKarte`, max. 3 sichtbar, nach Dringlichkeit:
-Girokonto-Engpass → Monatsabschluss → Umbuchung → Wechsel-Check → Einrichtung). Neue Hinweise dort einreihen,
+Girokonto-Engpass → Monatsabschluss → Umbuchung → Wechsel-Check/Kündigung → Abo-Check → Einrichtung). Neue Hinweise dort einreihen,
 keine neuen Karten. Umbuchung (`umbuchung(jahr:monat:)`, 1.–10. des Monats + in der Mitteilung am 1.),
 Girokonto-Vorschau (`girokontoVerlauf`, `Store.girokontoEngpass`: ab letztem Kontostand, freies Geld gleichmäßig
 ausgegeben, meldet nur Minus).
 Sparziele schreiben sich fort (`Sparziel.postenID`/`standAm`, `aktualisiert(posten:jetzt:)`, `Store.aktuell`),
 Posten-Liste: Beendetes eingeklappt unter „Beendet“, Rhythmus `zweijaehrlich` (nutzt `jahr` als Fälligkeitsjahr).
+Kündigungsfrist (`kuendigungsfrist` in Monaten, Editor unter „Laufzeit & Kündigung“, nur bei Bindung oder
+nicht-monatlichem Rhythmus): `kuendigungsTermin(ab:)` → Stichtag (Monatsende) + letzter bezahlter Monat; Wechsel-Wecker
+erinnert dann 2 Monate vor dem Stichtag („Behalten oder kündigen?“, Knopf „Gekündigt“ → `Store.kuendige` setzt `endetAm`),
+Mitteilung am Monatsersten im letzten Kündigungsmonat. Jährlicher Abo-Check (`laufendeAbos`, Kategorien Abos + Freizeit,
+`AboCheck.faellig`, `@AppStorage("aboCheckAm")`, Blatt `AboCheckBlatt`): Hinweis in „Gerade wichtig“ nach dem Wechsel-Check.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
@@ -99,10 +104,10 @@ Posten-Liste: Beendetes eingeklappt unter „Beendet“, Rhythmus `zweijaehrlich
   die den neuen PAP einbaut und gegen BMF-Prüfwerte testet. Offen: Umfang (nur eigener Fall vs. alles inkl.
   Dienstwagen, Midijob, PKV, Freibeträge).
 - **Vorschläge vom 29.10.2026 (Timo: „für später aufheben“)**, Claudes Empfehlung zuerst 1+2, dabei 3:
-  1. ~~Laufzeiten~~ (erledigt) – offen: Preisänderungen „gültig ab“ (Feld `seit` existiert), Kündigungsfrist-Erinnerungen.
+  1. ~~Laufzeiten~~, ~~Preisänderungen „gültig ab“~~ (= „Neuer Betrag ab …“), ~~Kündigungsfrist-Erinnerungen~~ (erledigt).
   2. ~~Rücklagen-Prüfung~~ (erledigt) – offen: weitere Konten (Depot, Bausparer) → Vermögenskurve.
   3. ~~Rückgängig + Tests~~ (erledigt).
-  - Weitere: Ist-Beträge beim Monatsabschluss (Abweichungen), Jahresrückblick (+ PDF), jährlicher Abo-Check,
+  - Weitere: Ist-Beträge beim Monatsabschluss (Abweichungen), Jahresrückblick (+ PDF), ~~jährlicher Abo-Check~~ (erledigt),
     Suche ⌘F / Schnelleingabe aus Menüleiste, Touch-ID-Sperre + verschlüsselte Datei.
   - Abgeraten: CSV-Kontoauszug-Import (Datenflut), Schreibtisch-Widgets (bräuchte bezahlten Developer-Account).
 

@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// Mitteilungen am Vorabend von Abbuchungen und am Monatsersten zum Abschluss.
+/// Mitteilungen am Vorabend von Abbuchungen und am Monatsersten zum Abschluss (mit Umbuchung und Kündigungsterminen).
 enum Erinnerungen {
     private static let praefix = "finanzmappe.erinnerung."
 
@@ -40,6 +40,12 @@ enum Erinnerungen {
                 if let konto = ruecklagenkonto,
                    let u = posten.umbuchung(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start)) {
                     inhalt.body += " Umbuchen: " + u.text(kontoName: konto) + "."
+                }
+                // Letzter Monat, in dem sich ein Vertrag noch kündigen lässt.
+                let i = Monate.index(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start))
+                let letzteChance = posten.filter { $0.kuendigungsTermin(ab: i)?.stichtag == i && $0.wechselGrund(jetzt: i) != nil }
+                if !letzteChance.isEmpty {
+                    inhalt.body += " Nur noch diesen Monat kündbar: " + letzteChance.map(\.name).joined(separator: ", ") + "."
                 }
                 inhalt.sound = .default
                 let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)

@@ -54,6 +54,12 @@ enum Monate {
         "\(name(monat)) \(String(jahr))"
     }
 
+    /// Letzter Tag eines Monats als Text, z. B. "30. September 2027".
+    static func monatsende(index i: Int) -> String {
+        let t = ausIndex(i)
+        return "\(anzahlTage(jahr: t.jahr, monat: t.monat)). \(titel(jahr: t.jahr, monat: t.monat))"
+    }
+
     static func datum(jahr: Int, monat: Int, tag: Int = 1) -> Date {
         var c = DateComponents()
         c.year = jahr

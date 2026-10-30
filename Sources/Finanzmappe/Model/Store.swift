@@ -283,6 +283,20 @@ final class Store {
         geaendert()
     }
 
+    /// Gekündigt (Wechsel-Check oder Abo-Check): Der Posten endet zum nächsten möglichen Termin.
+    func kuendige(_ liste: [Posten]) {
+        guard !liste.isEmpty else { return }
+        let jetzt = Monate.aktuellerIndex()
+        merken(liste.count == 1 ? "„\(liste[0].name)“ gekündigt" : "\(liste.count) Abos gekündigt")
+        for p in liste {
+            guard let i = daten.posten.firstIndex(where: { $0.id == p.id }) else { continue }
+            let t = Monate.ausIndex(daten.posten[i].letzterMonatNachKuendigung(ab: jetzt))
+            daten.posten[i].endetAm = Monate.schluessel(jahr: t.jahr, monat: t.monat)
+            daten.posten[i] = daten.posten[i].bereinigt
+        }
+        geaendert()
+    }
+
     func dupliziere(_ posten: Posten) {
         var kopie = posten
         kopie.id = UUID()

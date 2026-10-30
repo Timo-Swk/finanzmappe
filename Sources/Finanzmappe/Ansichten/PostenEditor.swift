@@ -36,7 +36,7 @@ struct PostenEditor: View {
         _laufzeit = State(initialValue: posten.endetAm != nil ? .endet : (posten.bindungBis != nil ? .bindung : .unbefristet))
         // Aufgeklappt, wenn schon etwas eingetragen ist oder die Laufzeit hier typischerweise zählt.
         _weitereOptionen = State(initialValue: posten.endetAm != nil || posten.bindungBis != nil || !posten.notiz.isEmpty
-            || !posten.aktiv || posten.deutetAufLaufzeit || (posten.istTypischWechselbar && posten.rhythmus == .monatlich))
+            || !posten.aktiv || posten.deutetAufLaufzeit || posten.kuendigungsfrist != nil || posten.istTypischWechselbar)
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
         _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
@@ -67,6 +67,19 @@ struct PostenEditor: View {
         !posten.name.trimmingCharacters(in: .whitespaces).isEmpty && betrag != nil
             && (!hatEnde || !hatSchlussrate || Zahl.wert(schlussrateText) != nil)
             && (schlussrateZahlung != .anschluss || anschlussRateText.isEmpty || Zahl.wert(anschlussRateText) != nil)
+    }
+
+    /// Kündigungsfrist ist nur sinnvoll, wenn sich der Vertrag verlängert (Bindung oder Jahres-/Quartalszahlung).
+    private var zeigtKuendigungsfrist: Bool {
+        posten.art == .ausgabe && laufzeit != .endet && (laufzeit == .bindung || posten.rhythmus != .monatlich)
+    }
+
+    /// Nächster Kündigungstermin mit den Angaben im Editor.
+    private var kuendigungsTermin: (stichtag: Int, letzterMonat: Int)? {
+        var p = posten
+        p.endetAm = nil
+        p.bindungBis = laufzeit == .bindung ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
+        return p.kuendigungsTermin(ab: Monate.aktuellerIndex())
     }
 
     /// Was das Ansparen der Schlussrate pro Monat kosten würde.
@@ -190,6 +203,20 @@ struct PostenEditor: View {
                                 }
                             }
                         }
+                        if zeigtKuendigungsfrist {
+                            Picker("Kündigungsfrist", selection: $posten.kuendigungsfrist) {
+                                Text("unbekannt").tag(Int?.none)
+                                Text("1 Monat").tag(Int?.some(1))
+                                ForEach([2, 3, 6], id: \.self) { m in
+                                    Text("\(m) Monate").tag(Int?.some(m))
+                                }
+                            }
+                            if let k = kuendigungsTermin {
+                                Text("Kündigen bis spätestens \(Monate.monatsende(index: k.stichtag)) – die App erinnert dich zwei Monate vorher.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                         if laufzeit == .endet {
                             Toggle("Am Ende bleibt eine Schlussrate", isOn: $hatSchlussrate)
                             if hatSchlussrate {
@@ -223,15 +250,19 @@ struct PostenEditor: View {
                             }
                         }
                     } header: {
-                        Text("Laufzeit")
+                        Text("Laufzeit & Kündigung")
                     } footer: {
                         switch laufzeit {
                         case .endet:
                             Text("Nach der letzten Zahlung zählt der Posten nicht mehr mit. Bleibt eine Schlussrate (typisch bei Autofinanzierungen), trag sie ein – sonst verspricht die App mehr freies Geld, als du wirklich hast.")
                         case .bindung:
-                            Text("Der Vertrag läuft nach der Bindung weiter und kostet weiter Geld. Der Wechsel-Wecker erinnert dich zwei Monate vor Ende der Bindung, damit du vergleichen oder neu verhandeln kannst.")
+                            Text("Der Vertrag läuft nach der Bindung weiter und kostet weiter Geld. Der Wechsel-Wecker erinnert dich zwei Monate vor Ende der Bindung – mit Kündigungsfrist zwei Monate vor dem letzten Kündigungstag –, damit du vergleichen, neu verhandeln oder kündigen kannst.")
                         case .unbefristet:
-                            Text("Hat der Vertrag eine Mindestlaufzeit (Handy, Internet, Strom) oder endet die Zahlung (Finanzierung, Ratenkauf)? Dann hier auswählen.")
+                            if posten.rhythmus != .monatlich && posten.art == .ausgabe {
+                                Text("Verlängert sich der Vertrag jedes Jahr (Versicherung, Mitgliedschaft)? Mit Kündigungsfrist erinnert dich die App rechtzeitig, solange du noch kündigen kannst.")
+                            } else {
+                                Text("Hat der Vertrag eine Mindestlaufzeit (Handy, Internet, Strom) oder endet die Zahlung (Finanzierung, Ratenkauf)? Dann hier auswählen.")
+                            }
                         }
                     }
                 }
@@ -258,7 +289,7 @@ struct PostenEditor: View {
                             withAnimation { weitereOptionen = true }
                         } label: {
                             Label(posten.istEinmalig ? "Weitere Optionen: Notiz, pausieren"
-                                                     : "Weitere Optionen: Laufzeit, Notiz, pausieren",
+                                                     : "Weitere Optionen: Laufzeit, Kündigung, Notiz, pausieren",
                                   systemImage: "chevron.down")
                         }
                         .buttonStyle(.plain)
@@ -330,6 +361,7 @@ struct PostenEditor: View {
         p.betrag = betrag
         p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
         p.bindungBis = laufzeit == .bindung && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
+        if !zeigtKuendigungsfrist { p.kuendigungsfrist = nil }
         p.schlussrate = hatEnde && hatSchlussrate && !p.istEinmalig ? Zahl.wert(schlussrateText) : nil
         // Automatisch verwaltete Posten (Schlussrate, Anschluss) haben selbst keine eigene Schlussrate-Steuerung.
         let zahlung: SchlussrateZahlung? = p.gehoertZu != nil ? nil : (p.schlussrate != nil ? schlussrateZahlung : .offen)

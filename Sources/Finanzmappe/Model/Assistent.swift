@@ -53,7 +53,9 @@ extension Posten {
 
     var bindungIndex: Int? { bindungBis.flatMap { Monate.index(schluessel: $0) } }
 
-    var wechselWeckerAktiv: Bool { wechselWecker ?? (istTypischWechselbar || bindungBis != nil) }
+    var wechselWeckerAktiv: Bool {
+        wechselWecker ?? (istTypischWechselbar || bindungBis != nil || kuendigungsfrist != nil)
+    }
 
     /// Nächster Monat (Index), in dem ein nicht-monatlicher Posten fällig wird.
     func naechsteFaelligkeit(ab jetzt: Int) -> Int? {
@@ -71,6 +73,17 @@ extension Posten {
         guard wechselWeckerAktiv, aktiv, ersetztDurch == nil, !istAbgelaufen(jahr: Monate.ausIndex(jetzt).jahr,
                                                                                 monat: Monate.ausIndex(jetzt).monat) else { return nil }
         let geprueft = geprueftAm.flatMap { Monate.index(schluessel: $0) }
+        // Kündigungsfrist bekannt: in den zwei Monaten vor dem letzten Kündigungstag erinnern.
+        if kuendigungsfrist != nil, rhythmus != .monatlich || (bindungIndex ?? Int.min) >= jetzt {
+            guard let k = kuendigungsTermin(ab: jetzt), k.stichtag - jetzt <= 2 else { return nil }
+            if let g = geprueft, g > k.stichtag - 6 { return nil }
+            let bis = k.stichtag == jetzt ? "Nur noch diesen Monat: kündigen bis \(Monate.monatsende(index: k.stichtag))"
+                                          : "Kündigen bis \(Monate.monatsende(index: k.stichtag))"
+            if let b = bindungIndex, b >= jetzt {
+                return "Mindestlaufzeit endet im \(Monate.titel(index: b)). \(bis) – oder vorher vergleichen und neu verhandeln."
+            }
+            return "Verlängert sich im \(Monate.titel(index: k.letzterMonat + 1)). \(bis), sonst läuft der Vertrag weiter."
+        }
         // Vertragsbindung: kurz vor dem Ende erinnern – vorher bringt ein Vergleich nichts.
         if let b = bindungIndex, b >= jetzt {
             guard b - jetzt <= 2 else { return nil }
@@ -87,6 +100,62 @@ extension Posten {
         guard let b = basis else { return "Noch nie verglichen – Bestandskunden zahlen oft mehr als Neukunden." }
         guard jetzt - b >= 12 else { return nil }
         return "Seit über einem Jahr nicht verglichen."
+    }
+}
+
+// MARK: - Kündigungsfrist
+
+extension Posten {
+    /// Nächster Kündigungstermin ab `jetzt`: `stichtag` = Monat, an dessen Ende die Kündigung beim Anbieter
+    /// sein muss; `letzterMonat` = letzter bezahlter Monat, wenn dann gekündigt wird.
+    /// Nur mit Kündigungsfrist und bei Verträgen, die sich verlängern (Bindung oder nicht-monatlicher Rhythmus).
+    func kuendigungsTermin(ab jetzt: Int) -> (stichtag: Int, letzterMonat: Int)? {
+        guard let frist = kuendigungsfrist, frist > 0, art == .ausgabe, endetAm == nil, !istEinmalig else { return nil }
+        if let b = bindungIndex, b >= jetzt {
+            return b - frist >= jetzt ? (b - frist, b) : nil
+        }
+        // Verlängerung = nächste Zahlung, deren Frist noch nicht verstrichen ist.
+        guard rhythmus != .monatlich, let naechste = naechsteFaelligkeit(ab: jetzt + frist + 1) else { return nil }
+        return (naechste - 1 - frist, naechste - 1)
+    }
+
+    /// Letzter bezahlter Monat, wenn jetzt gekündigt wird: zum nächsten möglichen Termin,
+    /// bei Bindung zu deren Ende, bei Jahreszahlungen vor der nächsten Zahlung, sonst ab sofort.
+    func letzterMonatNachKuendigung(ab jetzt: Int) -> Int {
+        if let k = kuendigungsTermin(ab: jetzt) { return k.letzterMonat }
+        // Frist schon verpasst: läuft nach der Bindung noch so lange weiter, wie die Frist dauert.
+        if let b = bindungIndex, b >= jetzt { return max(b, jetzt + (kuendigungsfrist ?? 0)) }
+        if rhythmus != .monatlich, let naechste = naechsteFaelligkeit(ab: jetzt + 1) { return naechste - 1 }
+        return jetzt
+    }
+}
+
+// MARK: - Abo-Check
+
+extension Posten {
+    /// Abos und Mitgliedschaften, die man einmal im Jahr hinterfragen sollte.
+    var istAbo: Bool {
+        art == .ausgabe && !istEinmalig && gehoertZu == nil && (kategorie == .abos || kategorie == .freizeit)
+    }
+
+    var jahresbetrag: Double { Zahl.cent(monatsbetrag * 12) }
+}
+
+extension Array where Element == Posten {
+    /// Abos, die gerade laufen und noch nicht gekündigt sind – teuerste zuerst.
+    func laufendeAbos(jetzt: Int) -> [Posten] {
+        let t = Monate.ausIndex(jetzt)
+        return filter { $0.istAbo && $0.endetAm == nil && $0.zaehlt(jahr: t.jahr, monat: t.monat) }
+            .sorted { $0.jahresbetrag > $1.jahresbetrag }
+    }
+}
+
+enum AboCheck {
+    /// Einmal im Jahr, sobald es mindestens zwei Abos gibt.
+    static func faellig(letzterCheck: String?, jetzt: Int, anzahlAbos: Int) -> Bool {
+        guard anzahlAbos >= 2 else { return false }
+        guard let l = letzterCheck.flatMap({ Monate.index(schluessel: $0) }) else { return true }
+        return jetzt - l >= 12
     }
 }
 
@@ -128,6 +197,8 @@ struct WechselKandidat: Identifiable {
     var id: UUID { posten.id }
     let posten: Posten
     let grund: String
+    /// Erinnerung wegen eines Kündigungstermins (statt nur „mal vergleichen“).
+    var kuendigung: Bool { posten.kuendigungsTermin(ab: Monate.aktuellerIndex()) != nil }
 }
 
 // MARK: - Einrichtungs-Checkliste
