@@ -62,8 +62,8 @@ private struct AbschlussHinweisKarte: View {
                 if ausgeblendet != e.id {
                     karte(symbol: "checkmark.seal",
                           titel: "\(Monate.name(e.monat)) wurde automatisch abgeschlossen",
-                          text: "Alle geplanten Buchungen wurden übernommen. Trag noch deinen Kontostand vom Monatsende nach, damit dein Verlauf vollständig ist.",
-                          knopf: "Kontostand nachtragen",
+                          text: "Trag noch deine Kontostände vom Monatsende nach, damit Verlauf und Rücklagen-Check stimmen.",
+                          knopf: "Stände nachtragen",
                           id: e.id)
                 }
             }
@@ -71,7 +71,7 @@ private struct AbschlussHinweisKarte: View {
     }
 
     private func offenText(_ rest: Int?) -> String {
-        let basis = "Hake die Buchungen ab und trag deinen Kontostand vom Monatsende ein."
+        let basis = "Trag deine Kontostände vom Monatsende ein."
         guard let rest else { return basis }
         if rest <= 0 { return basis + " Sonst schließt die App den Monat heute automatisch ab." }
         if rest == 1 { return basis + " Sonst schließt die App ihn morgen automatisch ab." }
@@ -112,6 +112,76 @@ private struct AbschlussHinweisKarte: View {
         .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
             .strokeBorder(Theme.ruecklagen.opacity(0.3), lineWidth: 1))
+    }
+}
+
+// MARK: - Rücklagen-Check
+
+/// Prüft anhand des letzten Tagesgeld-Stands, ob die Rücklagen für alle Jahreszahlungen reichen.
+private struct RuecklagenKarte: View {
+    @Environment(Store.self) private var store
+    @AppStorage("ruecklagenkontoAn") private var an = true
+    @AppStorage("ruecklagenkontoName") private var name = "Tagesgeld"
+    let zumAbschluss: () -> Void
+
+    var body: some View {
+        if an {
+            if let p = store.ruecklagenPrognose() {
+                let jetzt = Monate.aktuellerIndex()
+                Karte(polsterung: 18) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("Rücklagen-Check · \(name)")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.gedaempft)
+                            Spacer()
+                            Image(systemName: p.ersterEngpass == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(p.ersterEngpass == nil ? Theme.akzentText : Theme.ruecklagen)
+                        }
+                        if let e = p.ersterEngpass {
+                            Text("Im \(Monate.titel(index: e.index)) fehlen voraussichtlich \((-e.stand).euroGerundet)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Theme.ruecklagen)
+                            if let mehr = p.mehrProMonat(abIndex: jetzt) {
+                                Text("Leg ab jetzt \(mehr.euro) im Monat mehr zurück, dann reicht es.")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.gedaempft)
+                            }
+                        } else {
+                            Text("Reicht für alle Jahreszahlungen")
+                                .font(.system(size: 14, weight: .semibold))
+                            if let t = p.tiefster {
+                                Text("Tiefster Stand: \(t.stand.euroGerundet) im \(Monate.titel(index: t.index))")
+                                    .font(.system(size: 12))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Theme.gedaempft)
+                            }
+                        }
+                        if let stand = p.stand(amEndeVon: jetzt) {
+                            Text("Ende \(Monate.name(Monate.heute().monat)) voraussichtlich \(stand.euroGerundet)")
+                                .font(.system(size: 12))
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.leise)
+                        }
+                    }
+                }
+            } else {
+                Karte(polsterung: 18) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Rücklagen-Check · \(name)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.gedaempft)
+                        Text("Trag beim Monatsabschluss einmal deinen \(name)-Stand ein. Dann prüft die App, ob deine Rücklagen für alle Jahreszahlungen reichen.")
+                            .font(.system(size: 13))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Zum Monatsabschluss →", action: zumAbschluss)
+                            .buttonStyle(.plain)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.akzentText)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -405,6 +475,7 @@ private struct HinweisSpalte: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.akzent, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
+            RuecklagenKarte { auswahl = .monat }
             if let ende = store.daten.posten.naechstesLaufzeitende() {
                 Karte(polsterung: 18) {
                     VStack(alignment: .leading, spacing: 4) {

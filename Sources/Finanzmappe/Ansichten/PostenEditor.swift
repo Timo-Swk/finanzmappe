@@ -7,6 +7,8 @@ struct PostenEditor: View {
     @State private var posten: Posten
     @State private var betragText: String
     @State private var loeschenBestaetigen = false
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
+    @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @State private var hatEnde: Bool
     @State private var endeMonat: Int
     @State private var endeJahr: Int
@@ -153,6 +155,14 @@ struct PostenEditor: View {
                         Text("Laufzeit")
                     } footer: {
                         Text("Zum Beispiel bei Finanzierungen oder befristeten Verträgen. Danach zählt der Posten automatisch nicht mehr mit, und die Übersicht zeigt dir, ab wann du mehr Geld frei hast.")
+                    }
+                }
+
+                if posten.art == .sparen && ruecklagenkontoAn {
+                    Section {
+                        Toggle("Fließt aufs \(kontoName)", isOn: $posten.aufRuecklagenkonto)
+                    } footer: {
+                        Text("Dann zählt dieser Betrag beim Rücklagen-Check mit – zusammen mit den Rücklagen für deine Jahreszahlungen.")
                     }
                 }
 

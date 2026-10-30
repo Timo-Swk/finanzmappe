@@ -22,6 +22,8 @@ struct Posten: Identifiable, Codable, Hashable {
     var seit: String?
     /// Letzter Monat ("2028-03"), in dem gezahlt wird. `nil` = unbefristet.
     var endetAm: String?
+    /// Nur bei Sparposten: Das Geld fließt aufs Rücklagenkonto (z. B. Tagesgeld).
+    var aufRuecklagenkonto: Bool
 
     init(id: UUID = UUID(),
          name: String,
@@ -35,7 +37,8 @@ struct Posten: Identifiable, Codable, Hashable {
          aktiv: Bool = true,
          jahr: Int? = nil,
          seit: String? = nil,
-         endetAm: String? = nil) {
+         endetAm: String? = nil,
+         aufRuecklagenkonto: Bool = false) {
         self.id = id
         self.name = name
         self.art = art
@@ -49,10 +52,11 @@ struct Posten: Identifiable, Codable, Hashable {
         self.jahr = jahr
         self.seit = seit
         self.endetAm = endetAm
+        self.aufRuecklagenkonto = aufRuecklagenkonto
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm
+        case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm, aufRuecklagenkonto
     }
 
     init(from decoder: Decoder) throws {
@@ -70,6 +74,7 @@ struct Posten: Identifiable, Codable, Hashable {
         jahr = try c.decodeIfPresent(Int.self, forKey: .jahr)
         seit = try c.decodeIfPresent(String.self, forKey: .seit)
         endetAm = try c.decodeIfPresent(String.self, forKey: .endetAm)
+        aufRuecklagenkonto = try c.decodeIfPresent(Bool.self, forKey: .aufRuecklagenkonto) ?? false
     }
 
     static func neu(art: PostenArt) -> Posten {
@@ -199,6 +204,7 @@ struct Posten: Identifiable, Codable, Hashable {
         p.name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
         p.notiz = p.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
         if p.rhythmus == .monatlich { p.monat = nil }
+        if p.art != .sparen { p.aufRuecklagenkonto = false }
         if p.istEinmalig {
             p.endetAm = nil
             if p.seit == nil {

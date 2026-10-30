@@ -8,8 +8,10 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     var fixkosten = 0.0
     var ruecklagen = 0.0
     var sparen = 0.0
-    /// Tatsächlicher Kontostand am Monatsende (optional, manuell).
+    /// Tatsächlicher Kontostand (Girokonto) am Monatsende (optional, manuell).
     var kontostand: Double? = nil
+    /// Stand des Rücklagenkontos (z. B. Tagesgeld) am Monatsende.
+    var tagesgeld: Double? = nil
     var notiz = ""
     /// Posten, deren Buchung in diesem Monat bestätigt (abgehakt) wurde.
     var bestaetigt: [UUID] = []
@@ -22,7 +24,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, notiz, bestaetigt, abgeschlossen, automatisch
+        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, tagesgeld, notiz, bestaetigt, abgeschlossen, automatisch
     }
 
     init(from decoder: Decoder) throws {
@@ -33,6 +35,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
         ruecklagen = try c.decodeIfPresent(Double.self, forKey: .ruecklagen) ?? 0
         sparen = try c.decodeIfPresent(Double.self, forKey: .sparen) ?? 0
         kontostand = try c.decodeIfPresent(Double.self, forKey: .kontostand)
+        tagesgeld = try c.decodeIfPresent(Double.self, forKey: .tagesgeld)
         notiz = try c.decodeIfPresent(String.self, forKey: .notiz) ?? ""
         bestaetigt = try c.decodeIfPresent([UUID].self, forKey: .bestaetigt) ?? []
         abgeschlossen = try c.decodeIfPresent(Bool.self, forKey: .abgeschlossen) ?? false
@@ -49,6 +52,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     var ausgaben: Double { fixkosten + ruecklagen }
     var frei: Double { Zahl.cent(einnahmen - fixkosten - ruecklagen - sparen) }
 
+    var index: Int { Monate.index(jahr: jahr, monat: monat) }
     var jahr: Int { teile.jahr }
     var monat: Int { teile.monat }
 

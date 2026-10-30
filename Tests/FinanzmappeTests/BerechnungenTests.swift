@@ -109,6 +109,41 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(Kennzahlen(posten: [neu], jahr: 2027, monat: 1).fixkosten, 30)
     }
 
+    // MARK: Rücklagenkonto
+
+    func testRuecklagenPrognoseErkenntEngpass() {
+        // Jahreszahlung 1.200 € im März 2027, Rücklage dafür 100 €/Monat, dazu ein Sparposten aufs Tagesgeld.
+        let versicherung = posten("Versicherung", .ausgabe, 1200, rhythmus: .jaehrlich, monat: 3)
+        var sparen = posten("Polster", .sparen, 50)
+        sparen.aufRuecklagenkonto = true
+        let andererSparplan = posten("Depot", .sparen, 75)   // läuft nicht übers Tagesgeld
+        let liste = [versicherung, sparen, andererSparplan]
+
+        XCTAssertEqual(liste.ruecklagenZufluss(jahr: 2026, monat: 11), 150, accuracy: 0.001)
+        XCTAssertEqual(liste.ruecklagenAbfluss(jahr: 2027, monat: 3), 1200)
+        XCTAssertEqual(liste.ruecklagenAbfluss(jahr: 2027, monat: 2), 0)
+
+        // Stand Ende Oktober 2026: 500 € → Nov–Feb +600 → 1.100, März +150 −1.200 → 50.
+        let start = Monate.index(jahr: 2026, monat: 10)
+        let p = liste.ruecklagenPrognose(startIndex: start, startStand: 500, bisIndex: start + 6)
+        XCTAssertEqual(p.stand(amEndeVon: start + 4) ?? -1, 1100, accuracy: 0.001)
+        XCTAssertEqual(p.stand(amEndeVon: start + 5) ?? -1, 50, accuracy: 0.001)
+        XCTAssertNil(p.ersterEngpass)
+
+        // Mit nur 0 € Start reicht es nicht: März endet bei −450.
+        let knapp = liste.ruecklagenPrognose(startIndex: start, startStand: 0, bisIndex: start + 6)
+        XCTAssertEqual(knapp.ersterEngpass?.index, start + 5)
+        XCTAssertEqual(knapp.luecke, 450, accuracy: 0.001)
+        // 450 € auf Nov–März (5 Monate) verteilt → 90 € mehr pro Monat.
+        XCTAssertEqual(knapp.mehrProMonat(abIndex: start + 1) ?? 0, 90, accuracy: 0.001)
+    }
+
+    func testMonatlicheAusgabenLaufenNichtUebersRuecklagenkonto() {
+        let miete = posten("Miete", .ausgabe, 800)
+        XCTAssertEqual([miete].ruecklagenZufluss(jahr: 2026, monat: 11), 0)
+        XCTAssertEqual([miete].ruecklagenAbfluss(jahr: 2026, monat: 11), 0)
+    }
+
     // MARK: Ziele & Szenario
 
     func testSparzielMonateBisZiel() {

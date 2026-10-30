@@ -233,13 +233,37 @@ final class Store {
         }
     }
 
-    func schliesseMonat(jahr: Int, monat: Int, kontostand: Double?, notiz: String) {
+    func schliesseMonat(jahr: Int, monat: Int, kontostand: Double?, tagesgeld: Double? = nil, notiz: String) {
         mitEintrag(jahr: jahr, monat: monat) { e in
             e.kontostand = kontostand
+            e.tagesgeld = tagesgeld
             e.notiz = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
             e.abgeschlossen = true
             e.automatisch = false
         }
+    }
+
+    /// Letzter eingetragener Stand des Rücklagenkontos (Monatsende).
+    func letzterTagesgeldStand(vor index: Int? = nil) -> (index: Int, stand: Double)? {
+        daten.verlauf
+            .filter { $0.tagesgeld != nil && (index == nil || $0.index < index!) }
+            .max { $0.index < $1.index }
+            .map { ($0.index, $0.tagesgeld ?? 0) }
+    }
+
+    /// Prognose des Rücklagenkontos ab dem letzten bekannten Stand bis 12 Monate in die Zukunft.
+    func ruecklagenPrognose() -> RuecklagenPrognose? {
+        guard let start = letzterTagesgeldStand() else { return nil }
+        return daten.posten.ruecklagenPrognose(startIndex: start.index, startStand: start.stand,
+                                               bisIndex: Monate.aktuellerIndex() + 12)
+    }
+
+    /// Erwarteter Stand des Rücklagenkontos am Ende eines Monats (für den Vorschlag beim Abschluss).
+    func erwartetesTagesgeld(jahr: Int, monat: Int) -> Double? {
+        let ziel = Monate.index(jahr: jahr, monat: monat)
+        guard let start = letzterTagesgeldStand(vor: ziel) else { return nil }
+        return daten.posten.ruecklagenPrognose(startIndex: start.index, startStand: start.stand, bisIndex: ziel)
+            .stand(amEndeVon: ziel)
     }
 
     func oeffneMonat(jahr: Int, monat: Int) {

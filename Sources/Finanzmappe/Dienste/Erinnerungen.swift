@@ -34,7 +34,7 @@ enum Erinnerungen {
                 let name = Monate.name(kal.component(.month, from: vormonat))
                 let inhalt = UNMutableNotificationContent()
                 inhalt.title = "\(name) abschließen"
-                inhalt.body = "Hake die Buchungen ab und trag deinen Kontostand vom Monatsende ein."
+                inhalt.body = "Trag deine Kontostände vom Monatsende ein – dauert eine Minute."
                 inhalt.sound = .default
                 let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
                 let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)

@@ -32,6 +32,8 @@ struct DatenView: View {
     @AppStorage("erinnerungenAb") private var erinnerungenAb = 0.0
     @AppStorage("abschlussErinnerung") private var abschlussErinnerung = false
     @AppStorage("autoAbschlussTage") private var autoAbschlussTage = 5
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
+    @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
 
     @State private var tokenText = ""
     @State private var zeigeImporter = false
@@ -44,6 +46,16 @@ struct DatenView: View {
         Form {
             updateSection
             Section {
+                Toggle("Rücklagen laufen über ein eigenes Konto", isOn: $ruecklagenkontoAn)
+                if ruecklagenkontoAn {
+                    TextField("Name des Kontos", text: $kontoName, prompt: Text("Tagesgeld"))
+                }
+            } header: {
+                Text("Rücklagenkonto")
+            } footer: {
+                Text("Die Rücklagen für Jahres-, Quartals- und einmalige Zahlungen sowie markierte Sparposten fließen auf dieses Konto. Mit dem Stand vom Monatsabschluss prüft die App, ob das Geld für alle anstehenden Zahlungen reicht.")
+            }
+            Section {
                 Picker("Offene Monate automatisch abschließen", selection: $autoAbschlussTage) {
                     Text("nach 3 Tagen").tag(3)
                     Text("nach 5 Tagen").tag(5)
@@ -54,7 +66,7 @@ struct DatenView: View {
             } header: {
                 Text("Monatsabschluss")
             } footer: {
-                Text("Hast du einen Monat bis dahin nicht selbst abgeschlossen, übernimmt die App alle geplanten Buchungen als erledigt. Den Kontostand kannst du danach jederzeit nachtragen.")
+                Text("Hast du einen Monat bis dahin nicht selbst abgeschlossen, schließt die App ihn ab. Die Kontostände kannst du danach jederzeit nachtragen.")
             }
             Section("Menüleiste & Erinnerungen") {
                 Toggle("Finanzmappe in der Menüleiste zeigen", isOn: $menueleisteAn)

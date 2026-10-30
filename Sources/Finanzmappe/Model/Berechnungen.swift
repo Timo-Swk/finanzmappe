@@ -198,3 +198,83 @@ struct Szenario: Equatable {
         return k
     }
 }
+
+// MARK: - Rücklagenkonto (z. B. Tagesgeld)
+
+/// Ein Monat in der Prognose des Rücklagenkontos.
+struct RuecklagenMonat: Identifiable {
+    var id: Int { index }
+    let index: Int
+    let zufluss: Double
+    let abfluss: Double
+    /// Stand am Monatsende.
+    let stand: Double
+    var datum: Date {
+        let t = Monate.ausIndex(index)
+        return Monate.datum(jahr: t.jahr, monat: t.monat)
+    }
+}
+
+/// Voraussichtlicher Verlauf des Rücklagenkontos: monatlich kommen die Rücklagen für
+/// Jahres-/Quartals-/Einmalzahlungen und die Sparposten fürs Rücklagenkonto dazu,
+/// die fälligen Zahlungen gehen ab (Geld wird dafür aufs Girokonto zurückgeholt).
+struct RuecklagenPrognose {
+    let startIndex: Int
+    let startStand: Double
+    let monate: [RuecklagenMonat]
+
+    var tiefster: RuecklagenMonat? { monate.min { $0.stand < $1.stand } }
+
+    /// Fehlbetrag am tiefsten Punkt (0 = reicht).
+    var luecke: Double { max(0, -(tiefster?.stand ?? 0)) }
+
+    /// Erster Monat, in dem das Konto ins Minus rutschen würde.
+    var ersterEngpass: RuecklagenMonat? { monate.first { $0.stand < 0 } }
+
+    /// Um wie viel die monatliche Rücklage ab jetzt steigen müsste, damit es bis zum Engpass reicht.
+    func mehrProMonat(abIndex jetzt: Int) -> Double? {
+        guard let e = ersterEngpass else { return nil }
+        let monateBisDahin = max(e.index - jetzt + 1, 1)
+        return Zahl.cent(-e.stand / Double(monateBisDahin))
+    }
+
+    func stand(amEndeVon index: Int) -> Double? {
+        if index == startIndex { return startStand }
+        return monate.first { $0.index == index }?.stand
+    }
+}
+
+extension Array where Element == Posten {
+    /// Was in diesem Monat aufs Rücklagenkonto fließt.
+    func ruecklagenZufluss(jahr: Int, monat: Int) -> Double {
+        var summe = 0.0
+        for p in self where p.zaehlt(jahr: jahr, monat: monat) {
+            if p.art == .ausgabe && p.rhythmus != .monatlich { summe += p.monatsbetrag }
+            if p.art == .sparen && p.aufRuecklagenkonto { summe += p.monatsbetrag }
+        }
+        return Zahl.cent(summe)
+    }
+
+    /// Was in diesem Monat aus den Rücklagen bezahlt wird.
+    func ruecklagenAbfluss(jahr: Int, monat: Int) -> Double {
+        Zahl.cent(self
+            .filter { $0.aktiv && $0.art == .ausgabe && $0.rhythmus != .monatlich && $0.istFaellig(jahr: jahr, monat: monat) }
+            .reduce(0.0) { $0 + $1.betrag })
+    }
+
+    /// Prognose ab dem Ende des Monats `startIndex` (bekannter Stand) bis einschließlich `bisIndex`.
+    func ruecklagenPrognose(startIndex: Int, startStand: Double, bisIndex: Int) -> RuecklagenPrognose {
+        var stand = startStand
+        var monate: [RuecklagenMonat] = []
+        if bisIndex > startIndex {
+            for i in (startIndex + 1)...bisIndex {
+                let t = Monate.ausIndex(i)
+                let zu = ruecklagenZufluss(jahr: t.jahr, monat: t.monat)
+                let ab = ruecklagenAbfluss(jahr: t.jahr, monat: t.monat)
+                stand = Zahl.cent(stand + zu - ab)
+                monate.append(RuecklagenMonat(index: i, zufluss: zu, abfluss: ab, stand: stand))
+            }
+        }
+        return RuecklagenPrognose(startIndex: startIndex, startStand: startStand, monate: monate)
+    }
+}

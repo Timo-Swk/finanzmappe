@@ -3,6 +3,7 @@ import Charts
 
 struct VerlaufView: View {
     @Environment(Store.self) private var store
+    @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @State private var bearbeiten: MonatsEintrag?
 
     private var eintraege: [MonatsEintrag] {
@@ -70,22 +71,32 @@ struct VerlaufView: View {
     }
 
     private func kontostandKarte(_ e: [MonatsEintrag]) -> some View {
-        let mitStand = e.filter { $0.kontostand != nil }
-        return Karte(titel: "Kontostand am Monatsende") {
-            if mitStand.count < 2 {
-                LeerHinweis(text: "Sobald du zwei Monate mit Kontostand abgeschlossen hast, erscheint hier die Kurve.")
+        let giro = e.filter { $0.kontostand != nil }
+        let tagesgeld = e.filter { $0.tagesgeld != nil }
+        return Karte(titel: "Kontostände am Monatsende") {
+            if giro.count < 2 && tagesgeld.count < 2 {
+                LeerHinweis(text: "Sobald du zwei Monate mit Kontoständen abgeschlossen hast, erscheint hier die Kurve.")
                     .frame(height: 240, alignment: .topLeading)
             } else {
-                Chart(mitStand) { m in
-                    AreaMark(x: .value("Monat", m.datum, unit: .month),
-                             y: .value("Kontostand", m.kontostand ?? 0))
-                        .foregroundStyle(LinearGradient(colors: [Theme.akzentText.opacity(0.3), Theme.akzentText.opacity(0.02)],
-                                                        startPoint: .top, endPoint: .bottom))
-                    LineMark(x: .value("Monat", m.datum, unit: .month),
-                             y: .value("Kontostand", m.kontostand ?? 0))
-                        .foregroundStyle(Theme.akzentText)
-                        .symbol(.circle)
+                Chart {
+                    ForEach(giro) { m in
+                        LineMark(x: .value("Monat", m.datum, unit: .month),
+                                 y: .value("Stand", m.kontostand ?? 0))
+                            .foregroundStyle(by: .value("Konto", "Girokonto"))
+                            .symbol(.circle)
+                    }
+                    ForEach(tagesgeld) { m in
+                        LineMark(x: .value("Monat", m.datum, unit: .month),
+                                 y: .value("Stand", m.tagesgeld ?? 0))
+                            .foregroundStyle(by: .value("Konto", kontoName))
+                            .symbol(.circle)
+                    }
                 }
+                .chartForegroundStyleScale([
+                    "Girokonto": Theme.akzentText,
+                    kontoName: Theme.ruecklagen,
+                ])
+                .chartLegend(position: .bottom)
                 .frame(height: 240)
             }
         }
@@ -127,14 +138,28 @@ private struct MonatsZeile: View {
                 }
             }
             Spacer()
-            if let k = eintrag.kontostand {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(k.euro)
-                        .font(.system(size: 14, weight: .semibold))
-                        .monospacedDigit()
-                    Text("Kontostand")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.leise)
+            if eintrag.kontostand != nil || eintrag.tagesgeld != nil {
+                HStack(spacing: 18) {
+                    if let t = eintrag.tagesgeld {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(t.euro)
+                                .font(.system(size: 14, weight: .semibold))
+                                .monospacedDigit()
+                            Text("Rücklagen")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.leise)
+                        }
+                    }
+                    if let k = eintrag.kontostand {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(k.euro)
+                                .font(.system(size: 14, weight: .semibold))
+                                .monospacedDigit()
+                            Text("Girokonto")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.leise)
+                        }
+                    }
                 }
             } else if !istAktuell {
                 Text("Kontostand eintragen")
@@ -155,15 +180,23 @@ struct MonatEditor: View {
 
     @State private var eintrag: MonatsEintrag
     @State private var kontostandText: String
+    @State private var tagesgeldText: String
     @State private var loeschenBestaetigen = false
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
+    @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
 
     init(eintrag: MonatsEintrag) {
         _eintrag = State(initialValue: eintrag)
         _kontostandText = State(initialValue: eintrag.kontostand.map { Zahl.text($0) } ?? "")
+        _tagesgeldText = State(initialValue: eintrag.tagesgeld.map { Zahl.text($0) } ?? "")
+    }
+
+    private func gueltig(_ t: String) -> Bool {
+        t.trimmingCharacters(in: .whitespaces).isEmpty || Zahl.wert(t) != nil
     }
 
     private var eingabeGueltig: Bool {
-        kontostandText.trimmingCharacters(in: .whitespaces).isEmpty || Zahl.wert(kontostandText) != nil
+        gueltig(kontostandText) && gueltig(tagesgeldText)
     }
 
     var body: some View {
@@ -183,8 +216,12 @@ struct MonatEditor: View {
                     Text("Diese Werte übernimmt die App automatisch aus deinen Posten.")
                 }
                 Section {
-                    TextField("Kontostand in €", text: $kontostandText, prompt: Text("optional"))
+                    TextField("Girokonto in €", text: $kontostandText, prompt: Text("optional"))
                         .multilineTextAlignment(.trailing)
+                    if ruecklagenkontoAn {
+                        TextField("\(kontoName) in €", text: $tagesgeldText, prompt: Text("optional"))
+                            .multilineTextAlignment(.trailing)
+                    }
                     TextField("Notiz", text: $eintrag.notiz, prompt: Text("z. B. Urlaub oder Reparatur"), axis: .vertical)
                         .lineLimit(1...4)
                     Toggle("Monat abgeschlossen", isOn: $eintrag.abgeschlossen)
@@ -208,6 +245,7 @@ struct MonatEditor: View {
                     Button("Sichern") {
                         var e = eintrag
                         e.kontostand = Zahl.wert(kontostandText)
+                        if ruecklagenkontoAn { e.tagesgeld = Zahl.wert(tagesgeldText) }
                         e.notiz = e.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
                         store.speichere(e)
                         dismiss()
