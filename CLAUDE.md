@@ -25,6 +25,9 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
 - `Design/` – `Theme`, wiederverwendbare Komponenten (`Seite`, `Karte`, `Chip`, Ring, Balken …)
 - `Ansichten/` – eine Datei pro Bereich
 - `Dienste/` – `Updater` (GitHub-Releases), `Erinnerungen` (Mitteilungen)
+- App-Icon: `Resources/AppIcon.icon` (Icon-Composer-Format, je Balken eine Glas-Ebene) → `build-app.sh` übersetzt es
+  mit `actool` aus Xcode 26 zu `Assets.car` + `AppIcon.icns` (Hinweis-Annotation „App-Icon“ im CI). Fallback:
+  `Resources/AppIcon.icns`. Info.plist hat `CFBundleIconName` = `AppIcon`.
 
 ## Release-Ablauf
 
