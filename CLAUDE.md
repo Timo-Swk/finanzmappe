@@ -40,6 +40,24 @@ gh api repos/Timo-Swk/finanzmappe/check-runs/<id>/annotations --jq '.[].message'
 Bei Fehlern schreibt der Workflow die Compiler-Meldungen als Annotationen (Schritt „Compilerfehler melden“).
 Erst dem Nutzer Bescheid geben, wenn ein Release mit grünem Build existiert.
 
+## Produktgrundsatz
+
+**Jede Funktion muss ohne zusätzliche Pflege funktionieren oder Arbeit abnehmen.** Keine neuen Seitenleisten-Bereiche,
+lieber bestehende Ansichten klüger machen. Kein manuelles Abhaken (wurde bewusst entfernt) – der Monatsabschluss
+fragt nur die Kontostände (Girokonto + Rücklagenkonto/„Tagesgeld“) ab und schließt sonst automatisch.
+
+## Rücklagenkonto
+
+Timo überweist monatlich die Rücklagen für Jahres-/Quartals-/Einmalzahlungen **und** markierte Sparposten
+(`aufRuecklagenkonto`) aufs Tagesgeld; fällige Jahreszahlungen holt er bei Bedarf aufs Girokonto zurück.
+`ruecklagenPrognose` rechnet ab dem letzten eingetragenen Tagesgeld-Stand (`MonatsEintrag.tagesgeld`) vorwärts.
+
+## Erledigt (Okt. 2026)
+
+Einmalige Ausgaben (Rhythmus `einmalig`, Ansparen bis Fälligkeit), Laufzeiten (`endetAm`, Hinweis „Bald mehr frei“),
+Rückgängig ⌘Z mit Hinweisleiste, Unit-Tests im CI (`swift test` vor jedem Release), Monatsabschluss ohne Abhaken,
+Rücklagen-Check fürs Tagesgeld, Monatsabschluss-Hinweis + automatischer Abschluss.
+
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
 - **Budget-Töpfe**: frei verfügbares Geld auf variable Ausgaben (Lebensmittel, Tanken, Freizeit) verteilen.
@@ -50,11 +68,18 @@ Erst dem Nutzer Bescheid geben, wenn ein Release mit grünem Build existiert.
   die den neuen PAP einbaut und gegen BMF-Prüfwerte testet. Offen: Umfang (nur eigener Fall vs. alles inkl.
   Dienstwagen, Midijob, PKV, Freibeträge).
 - **Vorschläge vom 29.10.2026 (Timo: „für später aufheben“)**, Claudes Empfehlung zuerst 1+2, dabei 3:
-  1. Laufzeiten & Preisänderungen pro Posten („gültig ab“/„endet am“): Prognose frei verfügbar (z. B. nach letzter Autorate),
-     Kündigungsfrist-Erinnerungen, Verlauf bleibt korrekt.
-  2. Konten (Giro, Rücklagen, Depot, Bausparer) mit Ständen beim Monatsabschluss → Vermögenskurve;
-     Rücklagentopf-Prüfung (reicht das Angesparte für große Jahreszahlungen?) wie in der früheren Numbers-Mappe.
-  3. Sicherheitsnetz: Rückgängig (⌘Z) für Löschen/Bearbeiten; Unit-Tests der Berechnungen im CI vor jedem Release.
+  1. ~~Laufzeiten~~ (erledigt) – offen: Preisänderungen „gültig ab“ (Feld `seit` existiert), Kündigungsfrist-Erinnerungen.
+  2. ~~Rücklagen-Prüfung~~ (erledigt) – offen: weitere Konten (Depot, Bausparer) → Vermögenskurve.
+  3. ~~Rückgängig + Tests~~ (erledigt).
   - Weitere: Ist-Beträge beim Monatsabschluss (Abweichungen), Jahresrückblick (+ PDF), jährlicher Abo-Check,
     Suche ⌘F / Schnelleingabe aus Menüleiste, Touch-ID-Sperre + verschlüsselte Datei.
   - Abgeraten: CSV-Kontoauszug-Import (Datenflut), Schreibtisch-Widgets (bräuchte bezahlten Developer-Account).
+
+- **Ideen vom 30.10.2026 „App nimmt Arbeit ab“** (Timo fand die Richtung gut, noch nicht beauftragt):
+  1. Kontoauszug-PDF reinziehen → lokal auslesen, Abweichungen + unbekannte wiederkehrende Abbuchungen melden,
+     Endstand übernehmen (größter Brocken; braucht anonymisiertes Beispiel-PDF seiner Bank).
+  2. Kontostand vorschlagen statt eintippen (für Tagesgeld schon umgesetzt: „Erwartet laut Plan … Übernehmen“).
+  3. Rechnung/Vertrag als PDF/Foto reinziehen → Posten-Vorschlag (Betrag, Datum, Anbieter).
+  4. Mitdenkende Vorschläge mit Ein-Klick-Annahme (frei werdendes Geld nach Laufzeitende verplanen,
+     Rücklage erhöhen, Sparrate umleiten wenn Ziel erreicht).
+  5. Fälligkeiten im Apple-Kalender (Achtung: Kalender-Erlaubnis evtl. nach jedem Update neu wegen Ad-hoc-Signatur).
