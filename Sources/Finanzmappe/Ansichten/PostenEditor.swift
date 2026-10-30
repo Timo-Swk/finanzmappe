@@ -11,7 +11,13 @@ struct PostenEditor: View {
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @State private var kategorieManuell = false
     @State private var zeigeBetragsaenderung = false
-    @State private var hatEnde: Bool
+    @State private var laufzeit: LaufzeitArt
+
+    enum LaufzeitArt: Hashable {
+        case unbefristet, endet, bindung
+    }
+
+    private var hatEnde: Bool { laufzeit == .endet }
     @State private var endeMonat: Int
     @State private var endeJahr: Int
     @State private var hatSchlussrate: Bool
@@ -23,8 +29,9 @@ struct PostenEditor: View {
         _posten = State(initialValue: posten)
         _betragText = State(initialValue: posten.betrag == 0 ? "" : Zahl.text(posten.betrag))
         let h = Monate.heute()
-        let ende: (jahr: Int, monat: Int) = posten.endeIndex.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
-        _hatEnde = State(initialValue: posten.endetAm != nil)
+        let gespeichert = posten.endeIndex ?? posten.bindungBis.flatMap { Monate.index(schluessel: $0) }
+        let ende: (jahr: Int, monat: Int) = gespeichert.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
+        _laufzeit = State(initialValue: posten.endetAm != nil ? .endet : (posten.bindungBis != nil ? .bindung : .unbefristet))
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
         _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
@@ -160,9 +167,13 @@ struct PostenEditor: View {
 
                 if !posten.istEinmalig {
                     Section {
-                        Toggle("Endet zu einem bestimmten Zeitpunkt", isOn: $hatEnde)
-                        if hatEnde {
-                            Picker("Letzte Zahlung im", selection: $endeMonat) {
+                        Picker("Laufzeit", selection: $laufzeit) {
+                            Text("Unbefristet").tag(LaufzeitArt.unbefristet)
+                            Text("Zahlung endet (z. B. Finanzierung)").tag(LaufzeitArt.endet)
+                            Text("Mindestlaufzeit, läuft danach weiter").tag(LaufzeitArt.bindung)
+                        }
+                        if laufzeit != .unbefristet {
+                            Picker(laufzeit == .endet ? "Letzte Zahlung im" : "Gebunden bis einschließlich", selection: $endeMonat) {
                                 ForEach(1...12, id: \.self) { m in
                                     Text(Monate.name(m)).tag(m)
                                 }
@@ -172,6 +183,8 @@ struct PostenEditor: View {
                                     Text(String(j)).tag(j)
                                 }
                             }
+                        }
+                        if laufzeit == .endet {
                             Toggle("Am Ende bleibt eine Schlussrate", isOn: $hatSchlussrate)
                             if hatSchlussrate {
                                 TextField("Schlussrate in €", text: $schlussrateText, prompt: Text("z. B. 9.800"))
@@ -191,7 +204,14 @@ struct PostenEditor: View {
                     } header: {
                         Text("Laufzeit")
                     } footer: {
-                        Text("Zum Beispiel bei Finanzierungen oder befristeten Verträgen. Danach zählt der Posten automatisch nicht mehr mit. Bleibt am Ende eine Schlussrate (typisch bei Autofinanzierungen), trag sie hier ein – sonst verspricht die App mehr freies Geld, als du wirklich hast.")
+                        switch laufzeit {
+                        case .endet:
+                            Text("Nach der letzten Zahlung zählt der Posten nicht mehr mit. Bleibt eine Schlussrate (typisch bei Autofinanzierungen), trag sie ein – sonst verspricht die App mehr freies Geld, als du wirklich hast.")
+                        case .bindung:
+                            Text("Der Vertrag läuft nach der Bindung weiter und kostet weiter Geld. Der Wechsel-Wecker erinnert dich zwei Monate vor Ende der Bindung, damit du vergleichen oder neu verhandeln kannst.")
+                        case .unbefristet:
+                            Text("Hat der Vertrag eine Mindestlaufzeit (Handy, Internet, Strom) oder endet die Zahlung (Finanzierung, Ratenkauf)? Dann hier auswählen.")
+                        }
                     }
                 }
 
@@ -275,6 +295,7 @@ struct PostenEditor: View {
         var p = posten
         p.betrag = betrag
         p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
+        p.bindungBis = laufzeit == .bindung && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
         p.schlussrate = hatEnde && hatSchlussrate && !p.istEinmalig ? Zahl.wert(schlussrateText) : nil
         let ansparen: Bool? = p.gehoertZu != nil ? nil : (p.schlussrate != nil && schlussrateAnsparen)
         store.speichere(p.bereinigt, schlussrateAnsparen: ansparen)

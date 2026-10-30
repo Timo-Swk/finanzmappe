@@ -51,7 +51,9 @@ extension Posten {
             .contains { n.contains($0) }
     }
 
-    var wechselWeckerAktiv: Bool { wechselWecker ?? istTypischWechselbar }
+    var bindungIndex: Int? { bindungBis.flatMap { Monate.index(schluessel: $0) } }
+
+    var wechselWeckerAktiv: Bool { wechselWecker ?? (istTypischWechselbar || bindungBis != nil) }
 
     /// Nächster Monat (Index), in dem ein nicht-monatlicher Posten fällig wird.
     func naechsteFaelligkeit(ab jetzt: Int) -> Int? {
@@ -70,13 +72,19 @@ extension Posten {
         guard wechselWeckerAktiv, aktiv, ersetztDurch == nil, !istAbgelaufen(jahr: Monate.ausIndex(jetzt).jahr,
                                                                                 monat: Monate.ausIndex(jetzt).monat) else { return nil }
         let geprueft = geprueftAm.flatMap { Monate.index(schluessel: $0) }
+        // Vertragsbindung: kurz vor dem Ende erinnern – vorher bringt ein Vergleich nichts.
+        if let b = bindungIndex, b >= jetzt {
+            guard b - jetzt <= 2 else { return nil }
+            if let g = geprueft, g > b - 6 { return nil }
+            return "Vertragsbindung endet im \(Monate.titel(index: b)) – jetzt vergleichen oder neu verhandeln. Danach ist der Vertrag meist monatlich kündbar."
+        }
         if rhythmus != .monatlich {
             guard let naechste = naechsteFaelligkeit(ab: jetzt) else { return nil }
             guard naechste - jetzt <= 2 else { return nil }
             if let g = geprueft, g > naechste - 6 { return nil }
             return "Verlängert sich im \(Monate.name(Monate.ausIndex(naechste).monat)) – jetzt vergleichen, solange du noch kündigen kannst."
         }
-        let basis = geprueft ?? seitIndex
+        let basis = geprueft ?? bindungIndex ?? seitIndex
         guard let b = basis else { return "Noch nie verglichen – Bestandskunden zahlen oft mehr als Neukunden." }
         guard jetzt - b >= 12 else { return nil }
         return "Seit über einem Jahr nicht verglichen."
@@ -170,6 +178,19 @@ extension Store {
                 ueberspringbar: true))
         }
 
+        for p in daten.posten where p.aktiv && p.istTypischWechselbar && p.rhythmus == .monatlich
+            && p.bindungBis == nil && p.endetAm == nil && p.geprueftAm == nil {
+            let id = "bindung-\(p.id.uuidString)"
+            guard !uebersprungen.contains(id) else { continue }
+            punkte.append(EinrichtungsPunkt(
+                id: id,
+                titel: "„\(p.name)“: Gibt es eine Mindestlaufzeit?",
+                text: "Dann erinnert dich der Wechsel-Wecker rechtzeitig vor dem Ende. Keine Bindung? Einfach überspringen.",
+                knopf: "Eintragen",
+                aktion: .posten(p.id),
+                ueberspringbar: true))
+        }
+
         if ruecklagenkontoAn {
             let sparposten = daten.posten.filter { $0.aktiv && $0.art == .sparen }
             if !sparposten.isEmpty, !sparposten.contains(where: { $0.aufRuecklagenkonto }), !uebersprungen.contains("ruecklagen") {
@@ -194,11 +215,15 @@ extension Store {
         return punkte
     }
 
-    /// Verträge, bei denen jetzt ein Vergleich ansteht.
-    func wechselKandidaten() -> [WechselKandidat] {
+    /// Verträge, bei denen jetzt ein Vergleich ansteht. Solange die Checkliste noch nach der
+    /// Mindestlaufzeit eines Vertrags fragt, wartet der Wechsel-Check (keine Doppel-Hinweise).
+    func wechselKandidaten(uebersprungen: Set<String> = []) -> [WechselKandidat] {
         let jetzt = Monate.aktuellerIndex()
         return daten.posten.compactMap { p in
-            p.wechselGrund(jetzt: jetzt).map { WechselKandidat(posten: p, grund: $0) }
+            let frageOffen = p.istTypischWechselbar && p.rhythmus == .monatlich && p.bindungBis == nil
+                && p.endetAm == nil && p.geprueftAm == nil && !uebersprungen.contains("bindung-\(p.id.uuidString)")
+            guard !frageOffen else { return nil }
+            return p.wechselGrund(jetzt: jetzt).map { WechselKandidat(posten: p, grund: $0) }
         }
     }
 }

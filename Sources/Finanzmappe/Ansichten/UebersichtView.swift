@@ -192,9 +192,10 @@ private struct EinrichtungsKarte: View {
 /// Erinnert an einen Anbietervergleich bei Strom, Internet, Handy und Versicherungen.
 private struct WechselKarte: View {
     @Environment(Store.self) private var store
+    @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
 
     var body: some View {
-        let kandidaten = store.wechselKandidaten()
+        let kandidaten = store.wechselKandidaten(uebersprungen: Set(uebersprungenText.split(separator: ",").map(String.init)))
         if !kandidaten.isEmpty {
             Karte(polsterung: 20) {
                 HStack(spacing: 10) {

@@ -236,6 +236,23 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertFalse(posten("Miete", .ausgabe, 800).wechselWeckerAktiv)
     }
 
+    func testWechselWeckerVertragsbindung() {
+        var handy = posten("Handyvertrag", .ausgabe, 30)
+        handy.kategorie = .kommunikation
+        handy.bindungBis = "2027-08"
+        // Kosten laufen nach der Bindung weiter.
+        XCTAssertEqual(Kennzahlen(posten: [handy], jahr: 2027, monat: 9).fixkosten, 30)
+        // Während der Bindung keine Erinnerung, erst 2 Monate vor Ende.
+        XCTAssertNil(handy.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 2)))
+        XCTAssertNotNil(handy.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 6)))
+        handy.geprueftAm = "2027-06"
+        XCTAssertNil(handy.wechselGrund(jetzt: Monate.index(jahr: 2027, monat: 7)))
+        // Bindung + Enddatum schließen sich aus.
+        var beides = handy
+        beides.endetAm = "2028-01"
+        XCTAssertNil(beides.bereinigt.bindungBis)
+    }
+
     func testWechselWeckerJahresvertragKurzVorVerlaengerung() {
         var vers = posten("Haftpflichtversicherung", .ausgabe, 60, rhythmus: .jaehrlich, monat: 9)
         vers.kategorie = .versicherungen

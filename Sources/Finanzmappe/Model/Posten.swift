@@ -32,6 +32,9 @@ struct Posten: Identifiable, Codable, Hashable {
     var wechselWecker: Bool?
     /// Bei Finanzierungen: Restbetrag, der nach der letzten Rate fällig wird.
     var schlussrate: Double?
+    /// Mindestlaufzeit/Vertragsbindung bis ("2027-03"). Der Vertrag läuft danach weiter –
+    /// es wird nur nicht mehr gebunden (z. B. Handy, Internet, Strom).
+    var bindungBis: String?
     /// Automatisch verwalteter Posten (z. B. angesparte Schlussrate) gehört zu diesem Posten.
     var gehoertZu: UUID?
 
@@ -53,7 +56,8 @@ struct Posten: Identifiable, Codable, Hashable {
          geprueftAm: String? = nil,
          wechselWecker: Bool? = nil,
          schlussrate: Double? = nil,
-         gehoertZu: UUID? = nil) {
+         gehoertZu: UUID? = nil,
+         bindungBis: String? = nil) {
         self.id = id
         self.name = name
         self.art = art
@@ -73,11 +77,12 @@ struct Posten: Identifiable, Codable, Hashable {
         self.wechselWecker = wechselWecker
         self.schlussrate = schlussrate
         self.gehoertZu = gehoertZu
+        self.bindungBis = bindungBis
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm, aufRuecklagenkonto
-        case ersetztDurch, geprueftAm, wechselWecker, schlussrate, gehoertZu
+        case ersetztDurch, geprueftAm, wechselWecker, schlussrate, gehoertZu, bindungBis
     }
 
     init(from decoder: Decoder) throws {
@@ -101,6 +106,7 @@ struct Posten: Identifiable, Codable, Hashable {
         wechselWecker = try c.decodeIfPresent(Bool.self, forKey: .wechselWecker)
         schlussrate = try c.decodeIfPresent(Double.self, forKey: .schlussrate)
         gehoertZu = try c.decodeIfPresent(UUID.self, forKey: .gehoertZu)
+        bindungBis = try c.decodeIfPresent(String.self, forKey: .bindungBis)
     }
 
     static func neu(art: PostenArt) -> Posten {
@@ -221,6 +227,9 @@ struct Posten: Identifiable, Codable, Hashable {
         if let s = seitIndex, s > Monate.aktuellerIndex() {
             text += " · ab \(Monate.titel(index: s))"
         }
+        if let b = bindungIndex, endeIndex == nil {
+            text += b >= Monate.aktuellerIndex() ? " · Bindung bis \(Monate.titel(index: b))" : " · monatlich kündbar"
+        }
         if let e = endeIndex {
             if istAbgelaufenHeute {
                 text += ersetztDurch != nil ? " · ersetzt durch neuen Betrag" : " · beendet"
@@ -239,6 +248,7 @@ struct Posten: Identifiable, Codable, Hashable {
         if p.rhythmus == .monatlich { p.monat = nil }
         if p.art != .sparen { p.aufRuecklagenkonto = false }
         if p.endetAm == nil || p.istEinmalig { p.schlussrate = nil }
+        if p.endetAm != nil || p.istEinmalig { p.bindungBis = nil }
         if p.istEinmalig {
             p.endetAm = nil
             if p.seit == nil {
