@@ -27,7 +27,12 @@ enum KategorieErkennung {
     static func vorschlag(fuer name: String) -> Kategorie? {
         let n = name.lowercased()
         guard n.count >= 2 else { return nil }
-        for (kategorie, woerter) in regeln where woerter.contains(where: { n.contains($0) }) {
+        // Kurze Begriffe (ETF, GEZ, O2 …) nur als ganzes Wort – sonst wäre „Netflix“ ein ETF.
+        let woerterImNamen = Set(n.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "&" }).map(String.init))
+        func passt(_ begriff: String) -> Bool {
+            begriff.count <= 3 ? woerterImNamen.contains(begriff) : n.contains(begriff)
+        }
+        for (kategorie, begriffe) in regeln where begriffe.contains(where: passt) {
             return kategorie
         }
         return nil

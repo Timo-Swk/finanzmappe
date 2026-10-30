@@ -176,6 +176,8 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "Hausratversicherung"), .versicherungen)
         XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "Telekom DSL"), .kommunikation)
         XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "ETF-Sparplan"), .sparen)
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "O2 Handyvertrag"), .kommunikation)
+        XCTAssertEqual(KategorieErkennung.vorschlag(fuer: "GEZ"), .gebuehren)
         XCTAssertNil(KategorieErkennung.vorschlag(fuer: "Xyz"))
     }
 
