@@ -18,15 +18,13 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     var abgeschlossen = false
     /// Von der App automatisch abgeschlossen (nicht von Hand).
     var automatisch = false
-    /// Nach dem Abschluss vom Girokonto in Ziele umgebucht (Rest über dem Puffer) – fehlt also ab dann dort.
-    var umgebucht = 0.0
 
     init(id: String) {
         self.id = id
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, tagesgeld, notiz, bestaetigt, abgeschlossen, automatisch, umgebucht
+        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, tagesgeld, notiz, bestaetigt, abgeschlossen, automatisch
     }
 
     init(from decoder: Decoder) throws {
@@ -42,7 +40,6 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
         bestaetigt = try c.decodeIfPresent([UUID].self, forKey: .bestaetigt) ?? []
         abgeschlossen = try c.decodeIfPresent(Bool.self, forKey: .abgeschlossen) ?? false
         automatisch = try c.decodeIfPresent(Bool.self, forKey: .automatisch) ?? false
-        umgebucht = try c.decodeIfPresent(Double.self, forKey: .umgebucht) ?? 0
     }
 
     mutating func uebernehme(_ k: Kennzahlen) {

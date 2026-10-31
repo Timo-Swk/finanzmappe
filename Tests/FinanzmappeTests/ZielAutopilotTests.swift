@@ -120,20 +120,19 @@ final class ZielAutopilotTests: XCTestCase {
 
     // MARK: Girokonto-Puffer
 
-    private func pufferDaten(start: Double) -> (AppDaten, Sparziel) {
+    private func pufferDaten(start: Double) -> AppDaten {
         let kasse = posten("Urlaubskasse", .sparen, 100)
         let ziel = Sparziel(name: "Urlaub", zielbetrag: 5000, postenID: kasse.id, standAm: "2026-11")
         var oktober = MonatsEintrag(id: "2026-10")
         oktober.kontostand = start
         oktober.abgeschlossen = true
         // Frei bleiben 900 € im Monat, die gleichmäßig ausgegeben werden; Gehalt kommt am 28.
-        let daten = AppDaten(posten: [posten("Gehalt", .einnahme, 2000, tag: 28), posten("Miete", .ausgabe, 1000), kasse],
-                             verlauf: [oktober], ziele: [ziel])
-        return (daten, ziel)
+        return AppDaten(posten: [posten("Gehalt", .einnahme, 2000, tag: 28), posten("Miete", .ausgabe, 1000), kasse],
+                        verlauf: [oktober], ziele: [ziel])
     }
 
     func testPufferWarntVorDemMinus() throws {
-        let (daten, _) = pufferDaten(start: 2000)
+        let daten = pufferDaten(start: 2000)
         // Tiefster Punkt im November: 2.000 − 1.100 − 27 × 30 = 90 €
         XCTAssertNil(daten.girokontoEngpass(jetzt: november, tag: 5, mitRuecklagenkonto: true))
         let e = try XCTUnwrap(daten.girokontoEngpass(jetzt: november, tag: 5, mitRuecklagenkonto: true, puffer: 500))
@@ -143,17 +142,51 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(e.stand, 90, accuracy: 0.01)
     }
 
-    func testRestUeberDemPufferWandertInsZiel() throws {
-        let (daten, ziel) = pufferDaten(start: 3000)
-        XCTAssertNil(daten.pufferRest(jetzt: november, tag: 5, mitRuecklagenkonto: true, puffer: 0))
-        // Tiefster Punkt 1.090 €, Puffer 500 € → 590 € übrig
-        let v = try XCTUnwrap(daten.pufferRest(jetzt: november, tag: 5, mitRuecklagenkonto: true, puffer: 500))
-        XCTAssertEqual(v.id, "vorschlag-puffer-2026-10")
-        let neu = v.anwenden(daten)
-        XCTAssertEqual(neu.ziele.first { $0.id == ziel.id }?.stand ?? 0, 590, accuracy: 0.01)
-        XCTAssertEqual(neu.verlauf.first?.umgebucht, 590)
-        XCTAssertEqual(neu.girokontoStart(jetzt: november)?.stand ?? 0, 2410, accuracy: 0.01)
-        XCTAssertNil(neu.pufferRest(jetzt: november, tag: 5, mitRuecklagenkonto: true, puffer: 500))
+    // MARK: Was vor dem Gehalt übrig ist
+
+    private func gehaltDaten(gehaltTag: Int) -> (AppDaten, Sparziel, Posten) {
+        let kasse = posten("Urlaubskasse", .sparen, 100)
+        let anlage = posten("Geldanlage", .sparen, 300)
+        let ziel = Sparziel(name: "Urlaub", zielbetrag: 5000, postenID: kasse.id, standAm: "2026-11")
+        let daten = AppDaten(posten: [posten("Gehalt", .einnahme, 2000, tag: gehaltTag), posten("Miete", .ausgabe, 1000),
+                                      posten("Handy", .ausgabe, 30, tag: 26), kasse, anlage],
+                             ziele: [ziel])
+        return (daten, ziel, anlage)
+    }
+
+    func testVorDemGehaltZiehtRestlicheAbbuchungenAb() throws {
+        let (daten, _, _) = gehaltDaten(gehaltTag: 28)
+        // Frei: 2.000 − 1.000 − 30 − 400 = 570 € → 19 € am Tag
+        let v = try XCTUnwrap(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true))
+        XCTAssertEqual(v.tageBis, 3)
+        XCTAssertEqual(v.gehaltTag, 28)
+        XCTAssertEqual(v.abbuchungen, 30, accuracy: 0.01)   // nur noch das Handy am 26.
+        XCTAssertEqual(v.alltag, 57, accuracy: 0.01)        // 25., 26., 27.
+        XCTAssertEqual(v.rest(girokonto: 800, puffer: 500), 210)   // 800 − 30 − 57 − 500 = 213 → 210
+        XCTAssertEqual(v.rest(girokonto: 400, puffer: 500), 0)
+        // Am Gehaltstag selbst oder lange vorher fragt die App nicht.
+        XCTAssertNil(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 28, mitRuecklagenkonto: true))
+        XCTAssertNil(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 20, mitRuecklagenkonto: true))
+    }
+
+    func testGehaltAmErstenUeberDenMonatswechsel() throws {
+        let (daten, _, _) = gehaltDaten(gehaltTag: 1)
+        let v = try XCTUnwrap(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 29, mitRuecklagenkonto: true))
+        XCTAssertEqual(v.gehaltIndex, Monate.index(jahr: 2026, monat: 12))
+        XCTAssertEqual(v.tageBis, 2)
+        XCTAssertEqual(v.abbuchungen, 0, accuracy: 0.01)   // Miete am 1. kommt erst mit dem neuen Gehalt
+    }
+
+    func testRestWirdAufZielUndAnlageVerteilt() throws {
+        let (daten, ziel, anlage) = gehaltDaten(gehaltTag: 28)
+        let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(teile.first { $0.ziel?.id == ziel.id }?.betrag, 50)
+        XCTAssertEqual(teile.first { $0.posten.id == anlage.id }?.betrag, 150)
+
+        var neu = daten
+        neu.bucheRestUm(teile, jetzt: november)
+        XCTAssertEqual(neu.ziele.first?.stand ?? 0, 50, accuracy: 0.01)
+        XCTAssertEqual(neu.posten.count, daten.posten.count)   // Raten bleiben, wie sie sind
     }
 
     // MARK: Dateiformat
@@ -162,7 +195,6 @@ final class ZielAutopilotTests: XCTestCase {
         let json = #"{"version":2,"posten":[],"verlauf":[{"id":"2026-10","kontostand":100}],"ziele":[{"name":"Urlaub","zielbetrag":1000,"stand":0,"monatlich":0}]}"#
         let d = try JSONDecoder().decode(AppDaten.self, from: Data(json.utf8))
         XCTAssertNil(d.ziele.first?.bis)
-        XCTAssertEqual(d.verlauf.first?.umgebucht, 0)
 
         var mitTermin = Sparziel(name: "Urlaub", zielbetrag: 1000)
         mitTermin.bis = "2027-06"

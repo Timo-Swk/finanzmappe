@@ -902,13 +902,12 @@ struct GirokontoEngpass {
 }
 
 extension AppDaten {
-    /// Letzter eingetragener Girokonto-Stand (höchstens 3 Monate alt), abzüglich dessen,
-    /// was danach in Ziele umgebucht wurde.
+    /// Letzter eingetragener Girokonto-Stand (höchstens 3 Monate alt).
     func girokontoStart(jetzt: Int) -> (index: Int, stand: Double)? {
         verlauf
             .filter { $0.kontostand != nil && $0.index < jetzt && $0.index >= jetzt - 3 }
             .max { $0.index < $1.index }
-            .map { ($0.index, ($0.kontostand ?? 0) - $0.umgebucht) }
+            .map { ($0.index, $0.kontostand ?? 0) }
     }
 
     /// Voraussichtliche Stände am Ende jedes Tages, von heute bis Ende nächsten Monats.

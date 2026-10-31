@@ -182,8 +182,8 @@ struct MenueleistenView: View {
         switch ziel {
         case .bereich(let b):
             NotificationCenter.default.post(name: .zeigeBereich, object: b)
-        case .aboCheck:
-            // Der Abo-Check steht in der Übersicht unter „Gerade wichtig“.
+        case .aboCheck, .restVorGehalt:
+            // Abo-Check und „Was ist übrig?“ stehen in der Übersicht unter „Gerade wichtig“.
             NotificationCenter.default.post(name: .zeigeBereich, object: Bereich.uebersicht)
         case .posten(let id):
             NotificationCenter.default.post(name: .bearbeitePosten, object: id)

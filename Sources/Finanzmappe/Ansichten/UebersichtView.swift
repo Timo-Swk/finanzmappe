@@ -30,6 +30,7 @@ private struct GeradeWichtigKarte: View {
     private var wichtig = GeradeWichtig()
     @State private var alleZeigen = false
     @State private var zeigeAboCheck = false
+    @State private var zeigeRest = false
 
     init(auswahl: Binding<Bereich>) {
         _auswahl = auswahl
@@ -62,6 +63,9 @@ private struct GeradeWichtigKarte: View {
             }
             .sheet(isPresented: $zeigeAboCheck) {
                 AboCheckBlatt()
+            }
+            .sheet(isPresented: $zeigeRest) {
+                RestVorGehaltBlatt()
             }
         }
     }
@@ -106,6 +110,8 @@ private struct GeradeWichtigKarte: View {
             NotificationCenter.default.post(name: .monatAbschliessen, object: schluessel)
         case .aboCheck:
             zeigeAboCheck = true
+        case .restVorGehalt:
+            zeigeRest = true
         }
     }
 }

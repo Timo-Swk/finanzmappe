@@ -303,6 +303,14 @@ final class Store {
         geaendert()
     }
 
+    /// Rest vor dem Gehalt in die Ziele umbuchen (lässt sich mit ⌘Z zurücknehmen).
+    func bucheRestUm(_ teile: [MehrSparen]) {
+        let summe = teile.reduce(0.0) { $0 + $1.betrag }
+        merken("\(summe.euroGerundet) vom Girokonto umgebucht")
+        daten.bucheRestUm(teile, jetzt: Monate.aktuellerIndex())
+        geaendert()
+    }
+
     func dupliziere(_ posten: Posten) {
         var kopie = posten
         kopie.id = UUID()

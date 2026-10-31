@@ -23,6 +23,7 @@ enum HinweisZiel {
     case postenListe(PostenArt)
     case abschluss(String?)
     case aboCheck
+    case restVorGehalt
 }
 
 /// Was gerade ansteht – an einer Stelle gerechnet für „Gerade wichtig“ in der Übersicht,
@@ -39,6 +40,8 @@ struct GeradeWichtig: DynamicProperty {
     @AppStorage("aboCheckAm") private var aboCheckAm = ""
     /// So viel soll am Monatsende (vor dem Gehalt) mindestens auf dem Girokonto sein, 0 = egal.
     @AppStorage("girokontoPuffer") private var puffer = 0.0
+    /// Gehaltstermin, für den „Was ist übrig?“ erledigt ist (`VorDemGehalt.schluessel`).
+    @AppStorage("restVorGehaltErledigt") private var restErledigt = ""
 
     private var uebersprungen: Set<String> {
         Set(uebersprungenText.split(separator: ",").map(String.init))
@@ -154,9 +157,23 @@ struct GeradeWichtig: DynamicProperty {
             liste.append(h)
         }
 
+        // 3b. Kurz vor dem Gehalt: Was über dem Puffer liegt, in die Ziele
+        let jetztIndex = Monate.aktuellerIndex()
+        if puffer > 0, let v = store.vorDemGehalt(mitRuecklagenkonto: ruecklagenkontoAn), restErledigt != v.schluessel,
+           !store.daten.verteileMehr(100, ab: jetztIndex + 1, jetzt: jetztIndex, einmalig: true).isEmpty {
+            var h = Hinweis(
+                id: "rest-vor-gehalt", symbol: "arrow.down.to.line", farbe: Theme.sparen,
+                titel: "Gehalt kommt am \(v.datumText) – was ist übrig?",
+                text: "Trag kurz ein, was gerade auf dem Girokonto ist. Was über deinem Puffer von \(puffer.euroGerundet) liegt, verteilt die App auf deine Ziele.",
+                knopf: "Eintragen", aktion: { gehe(.restVorGehalt) },
+                hilfe: "Die App zieht ab, was bis zum Gehalt noch abgebucht wird, und lässt deinen Puffer stehen.")
+            h.nebenKnopf = "Diesmal nicht"
+            h.nebenAktion = { restErledigt = v.schluessel }
+            liste.append(h)
+        }
+
         // 3a. Rücklagenkonto reicht nicht – nur, wenn die App keine Extra-Rücklage vorschlagen kann
         //     (sonst steht der Vorschlag weiter unten; „Nein danke“ dort gilt auch hier).
-        let jetztIndex = Monate.aktuellerIndex()
         let vorschlaege = store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
                                             uebersprungen: uebersprungen, puffer: puffer)
         if ruecklagenkontoAn, let p = store.ruecklagenPrognose(),

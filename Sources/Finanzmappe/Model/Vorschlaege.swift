@@ -36,9 +36,6 @@ extension AppDaten {
         liste += freiwerdendesGeld(jetzt: jetzt)
         liste += sparrateUmleiten(jetzt: jetzt)
         if let v = uebrigesGeld(jetzt: jetzt, mitRuecklagenkonto: mitRuecklagenkonto) { liste.append(v) }
-        if let v = pufferRest(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer) {
-            liste.append(v)
-        }
         return liste.filter { !uebersprungen.contains($0.id) }
     }
 
@@ -132,11 +129,7 @@ extension AppDaten {
     /// „Nein danke“ gilt für das laufende Quartal.
     func uebrigesGeld(jetzt: Int, mitRuecklagenkonto: Bool) -> Vorschlag? {
         var staende: [Int: Double] = [:]
-        var umgebucht: [Int: Double] = [:]
-        for e in verlauf {
-            if let k = e.kontostand { staende[e.index] = k }
-            umgebucht[e.index] = e.umgebucht
-        }
+        for e in verlauf { if let k = e.kontostand { staende[e.index] = k } }
         let ab = jetzt + 1
         let t = Monate.ausIndex(ab)
         let freiAb = Kennzahlen(posten: posten, jahr: t.jahr, monat: t.monat).frei
@@ -148,8 +141,7 @@ extension AppDaten {
             let erwartet = mitRuecklagenkonto ? 0
                 : posten.ruecklagenZufluss(jahr: tm.jahr, monat: tm.monat) - posten.ruecklagenAbfluss(jahr: tm.jahr, monat: tm.monat)
             let freiDamals = Kennzahlen(posten: posten, jahr: tm.jahr, monat: tm.monat).frei
-            // In Ziele umgebuchte Reste zählen als gewachsen (das Geld war ja übrig).
-            uebrig.append(nachher - (vorher - (umgebucht[m - 1] ?? 0)) - erwartet - (freiDamals - freiAb))
+            uebrig.append(nachher - vorher - erwartet - (freiDamals - freiAb))
         }
         guard let kleinster = uebrig.min() else { return nil }
         let betrag = (kleinster / 10).rounded(.down) * 10
@@ -175,51 +167,6 @@ extension AppDaten {
             anwenden: { d in
                 var d = d
                 d.posten.append(neu)
-                return d
-            })
-    }
-
-    // MARK: Rest über dem Girokonto-Puffer
-
-    /// Kleinere Reste lohnen keine Überweisung.
-    static let pufferRestMindestbetrag = 50.0
-
-    /// Nach dem Monatsabschluss: Bleibt das Girokonto laut Plan bis Ende nächsten Monats an jedem Tag
-    /// über dem Puffer, kann der Rest (auf 10 € abgerundet) einmalig in die Ziele – verteilt wie zusätzliches
-    /// Sparen (`verteileMehr`). Übernehmen erhöht den Stand der Ziele und merkt sich die Umbuchung am Monat,
-    /// damit Girokonto-Vorschau und Überschuss-Erkennung weiter stimmen. Nur mit Puffer (> 0).
-    func pufferRest(jetzt: Int, tag: Int, mitRuecklagenkonto: Bool, puffer: Double) -> Vorschlag? {
-        guard puffer > 0, let start = girokontoStart(jetzt: jetzt), start.index == jetzt - 1 else { return nil }
-        let tage = girokontoTage(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto)
-        guard let tiefster = tage.map({ $0.stand }).min() else { return nil }
-        let betrag = ((tiefster - puffer) / 10).rounded(.down) * 10
-        guard betrag >= AppDaten.pufferRestMindestbetrag else { return nil }
-        let teile = verteileMehr(betrag, ab: jetzt + 1, jetzt: jetzt, einmalig: true)
-        guard !teile.isEmpty else { return nil }
-        let summe = teile.reduce(0.0) { $0 + $1.betrag }
-        let schluessel = Monate.schluessel(index: start.index)
-        let wohin = teile.count == 1 ? "in „\(teile[0].name)“"
-            : "aufgeteilt: " + teile.map { "„\($0.name)“ \($0.betrag.euroGerundet)" }.joined(separator: ", ")
-        return Vorschlag(
-            id: "vorschlag-puffer-\(schluessel)",
-            symbol: "arrow.down.to.line",
-            titel: "\(summe.euroGerundet) liegen über deinem Puffer",
-            text: "Laut Plan bleibt dein Girokonto bis Ende \(Monate.titel(index: jetzt + 1)) über \(puffer.euroGerundet). Vorschlag: \(summe.euroGerundet) einmal umbuchen, \(wohin).",
-            knopf: "Umgebucht ✓",
-            erledigt: "\(summe.euroGerundet) vom Girokonto umgebucht",
-            hilfe: "Heißt: Du hast das Geld überwiesen. Die App zählt es bei deinen Zielen dazu und rechnet beim Girokonto ohne es weiter. ⌘Z macht es rückgängig.",
-            anwenden: { d in
-                var d = d
-                for m in teile {
-                    guard let z = m.ziel, let i = d.ziele.firstIndex(where: { $0.id == z.id }) else { continue }
-                    var neu = d.ziele[i].aktualisiert(posten: d.posten, jetzt: jetzt)
-                    neu.stand = Zahl.cent(neu.stand + m.betrag)
-                    neu.standAm = Monate.schluessel(index: jetzt)
-                    d.ziele[i] = neu
-                }
-                if let i = d.verlauf.firstIndex(where: { $0.id == schluessel }) {
-                    d.verlauf[i].umgebucht = Zahl.cent(d.verlauf[i].umgebucht + summe)
-                }
                 return d
             })
     }
