@@ -209,7 +209,7 @@ private struct TagesDetail: View {
             ForEach(amTag) { b in
                 HStack(spacing: 12) {
                     IconBadge(symbol: b.posten.kategorie.symbol, farbe: b.posten.kategorie.farbe, groesse: 32)
-                    Text(b.posten.name)
+                    Text(b.posten.anzeigeName)
                         .font(.system(size: 14))
                         .lineLimit(1)
                     Spacer()
@@ -227,7 +227,7 @@ private struct TagesDetail: View {
                         .foregroundStyle(Theme.gedaempft)
                     ForEach(ohneTag) { b in
                         HStack {
-                            Text(b.posten.name).font(.system(size: 13))
+                            Text(b.posten.anzeigeName).font(.system(size: 13))
                             Spacer()
                             Text(b.betrag.euro).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                         }
@@ -301,7 +301,7 @@ private struct Jahresvorschau: View {
             }
             FlowZeilen {
                 ForEach(zahlungen) { z in
-                    Chip(text: "\(z.kurzText) · \(z.posten.name) · \(z.betrag.euroGerundet)")
+                    Chip(text: "\(z.kurzText) · \(z.posten.anzeigeName) · \(z.betrag.euroGerundet)")
                 }
                 ForEach(fehlend) { p in
                     Button {

@@ -20,7 +20,7 @@ struct AboCheckBlatt: View {
                     ForEach(abos) { p in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(p.name)
+                                Text(p.anzeigeName)
                                 Text(betragText(p))
                                     .font(.caption)
                                     .monospacedDigit()

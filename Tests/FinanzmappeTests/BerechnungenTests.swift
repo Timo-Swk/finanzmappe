@@ -360,6 +360,31 @@ final class BerechnungenTests: XCTestCase {
         }
     }
 
+    func testWofuerBeiMehrdeutigenAnbietern() {
+        // Nur der Anbieter → fragen
+        for name in ["ADAC", "Allianz", "Allianz Versicherung AG", "HUK-Coburg", "R+V", "Telekom", "E.ON",
+                     "Stadtwerke München", "Amazon", "Sparkasse", "Finanzamt"] {
+            XCTAssertFalse(ZweckErkennung.zwecke(fuer: name).isEmpty, name)
+        }
+        // Zweck steht schon im Namen oder Name ist eindeutig → nicht fragen
+        for name in ["ADAC Kfz-Versicherung", "Allianz Haftpflicht", "Telekom Internet", "E.ON Strom",
+                     "Amazon Prime", "Netflix", "Zollstock"] {
+            XCTAssertTrue(ZweckErkennung.zwecke(fuer: name).isEmpty, name)
+        }
+        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "ADAC").contains { $0.text == "Kfz-Versicherung" && $0.kategorie == .mobilitaet })
+    }
+
+    func testAnzeigeNameMitZweck() {
+        var adac = posten("ADAC", .ausgabe, 10)
+        XCTAssertEqual(adac.anzeigeName, "ADAC")
+        adac.notiz = "Kfz-Versicherung"
+        XCTAssertEqual(adac.anzeigeName, "ADAC · Kfz-Versicherung")
+        // Bei eindeutigen Namen bleibt die Notiz eine Notiz.
+        var netflix = posten("Netflix", .ausgabe, 10)
+        netflix.notiz = "mit Familie geteilt"
+        XCTAssertEqual(netflix.anzeigeName, "Netflix")
+    }
+
     func testEnergieanbieterSindWechselbar() {
         XCTAssertTrue(posten("E.ON", .ausgabe, 80).istTypischWechselbar)
         XCTAssertTrue(posten("Vattenfall", .ausgabe, 80).istTypischWechselbar)

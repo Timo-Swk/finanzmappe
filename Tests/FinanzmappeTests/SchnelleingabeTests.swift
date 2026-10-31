@@ -79,4 +79,11 @@ final class SchnelleingabeTests: XCTestCase {
         XCTAssertEqual(e.posten.name, "Handyvertrag")
         XCTAssertNil(Schnelleingabe.verstehe("   ", heute: heute))
     }
+
+    func testMehrdeutigerAnbieterGehtInDenEditor() throws {
+        let e = try verstehe("ADAC 120 jährlich")
+        XCTAssertTrue(e.fehltZweck)
+        XCTAssertFalse(e.vollstaendig)
+        XCTAssertTrue(try verstehe("ADAC Kfz-Versicherung 120 jährlich").vollstaendig)
+    }
 }

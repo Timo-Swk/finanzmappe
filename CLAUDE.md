@@ -75,7 +75,11 @@ Einrichtungs-Checkliste (Übersicht, `Store.einrichtungsPunkte`), Direkt-Bearbei
 Felder `geprueftAm`/`wechselWecker`), Kategorie-Erkennung beim Tippen (`KategorieErkennung`, ~600 allgemeine Anbieter-/Produktnamen inkl. KI-Dienste
 → Abos, Energieanbieter → Wohnen; Schreibweisen vereinheitlicht: Umlaute, „E.ON“ = „eon“, „+“ = „plus“; kurze Begriffe
 und „=wort“ nur als ganzes Wort, „*wort“ = Wortende; erster Treffer gewinnt, Vorrang-Regeln oben; **keine neuen
-Kategorien** – Timo will es übersichtlich, 31.10.2026; Energieanbieter aktivieren auch den Wechsel-Wecker). Logik dazu in `Model/Assistent.swift`.
+Kategorien** – Timo will es übersichtlich, 31.10.2026; Energieanbieter aktivieren auch den Wechsel-Wecker).
+„Wofür?“ (`ZweckErkennung`, 31.10.2026): Besteht der Name nur aus einem mehrdeutigen Anbieter (ADAC, Allianz, Telekom,
+Stadtwerke, Sparkasse …), zeigt der Editor unter dem Namen „Wofür?“ mit Knöpfen; die Antwort steht in der vorhandenen
+`notiz` (kein neues Feld) und setzt die Kategorie. `Posten.anzeigeName` = „ADAC · Kfz-Versicherung“ in Kalender,
+Übersicht, Menüleiste, Abo-Check. Schnelleingabe mit nur Anbieter + Betrag öffnet den Editor statt direkt zu speichern. Logik dazu in `Model/Assistent.swift`.
 Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
 Posten mit `gehoertZu`, wird per `synchronisiereSchlussrate` mitgeführt und mit gelöscht). Alternativ
 Anschlussfinanzierung (`SchlussrateZahlung.anschluss`): verknüpfter **Monats**posten ab Fälligkeitsmonat

@@ -226,7 +226,7 @@ private struct GeradeWichtigKarte: View {
 
         // 4. Wechsel-Check und Kündigungstermine
         for k in store.wechselKandidaten(uebersprungen: uebersprungen) {
-            let betrag = "\(k.posten.name) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)"
+            let betrag = "\(k.posten.anzeigeName) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)"
             if k.kuendigung {
                 var h = Hinweis(
                     id: "wechsel-\(k.id.uuidString)", symbol: "calendar.badge.clock", farbe: Theme.ruecklagen,
@@ -417,7 +417,7 @@ private struct AusblickZeilen: View {
                 }
                 if let ende {
                     zeile(symbol: "arrow.up.forward.circle", farbe: Theme.akzentText,
-                          text: "Ab \(Monate.titel(index: ende.abIndex)) mehr frei · \(ende.posten.name) endet",
+                          text: "Ab \(Monate.titel(index: ende.abIndex)) mehr frei · \(ende.posten.anzeigeName) endet",
                           wert: "+\(ende.posten.monatsbetrag.euroGerundet)/Mon.",
                           hilfe: "Zum Bearbeiten klicken") {
                         NotificationCenter.default.post(name: .bearbeitePosten, object: ende.posten.id)
@@ -425,7 +425,7 @@ private struct AusblickZeilen: View {
                 }
                 if let g = grosse {
                     zeile(symbol: "calendar", farbe: Theme.ruecklagen,
-                          text: "Nächste große Zahlung · \(g.posten.name) am \(g.datumText)",
+                          text: "Nächste große Zahlung · \(g.posten.anzeigeName) am \(g.datumText)",
                           wert: g.betrag.euroGerundet,
                           hilfe: "Kommt aus deinen Rücklagen.") {
                         NotificationCenter.default.post(name: .bearbeitePosten, object: g.posten.id)
@@ -530,7 +530,7 @@ private struct NaechsteKarte: View {
                 HStack(spacing: 12) {
                     IconBadge(symbol: b.posten.kategorie.symbol, farbe: b.posten.kategorie.farbe)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(b.posten.name)
+                        Text(b.posten.anzeigeName)
                             .font(.system(size: 14, weight: .medium))
                             .lineLimit(1)
                         Text(relativ(b))

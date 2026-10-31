@@ -19,7 +19,8 @@ struct SchnelleingabeFeld: View {
             if let e = ergebnis {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: e.vollstaendig ? "return" : "square.and.pencil")
-                    Text(e.vollstaendig ? e.beschreibung : e.beschreibung + " – Enter öffnet den Editor")
+                    Text(e.vollstaendig ? e.beschreibung
+                         : e.beschreibung + (e.betragErkannt && e.fehltZweck ? " – Enter fragt noch: Wofür?" : " – Enter öffnet den Editor"))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(size: 11))

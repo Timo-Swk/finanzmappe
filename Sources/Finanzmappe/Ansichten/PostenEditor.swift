@@ -36,7 +36,8 @@ struct PostenEditor: View {
         let ende: (jahr: Int, monat: Int) = gespeichert.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
         _laufzeit = State(initialValue: posten.endetAm != nil ? .endet : (posten.bindungBis != nil ? .bindung : .unbefristet))
         // Aufgeklappt, wenn schon etwas eingetragen ist oder die Laufzeit hier typischerweise zählt.
-        _weitereOptionen = State(initialValue: posten.endetAm != nil || posten.bindungBis != nil || !posten.notiz.isEmpty
+        _weitereOptionen = State(initialValue: posten.endetAm != nil || posten.bindungBis != nil
+            || (!posten.notiz.isEmpty && ZweckErkennung.zwecke(fuer: posten.name).isEmpty)
             || !posten.aktiv || posten.deutetAufLaufzeit || posten.kuendigungsfrist != nil || posten.istTypischWechselbar)
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
@@ -46,6 +47,21 @@ struct PostenEditor: View {
     }
 
     private var betrag: Double? { Zahl.wert(betragText) }
+
+    /// Anbieter mit mehreren Produkten („ADAC“, „Allianz“ …) → Zeile „Wofür?“ direkt unter dem Namen.
+    private var zwecke: [ZweckErkennung.Zweck] { ZweckErkennung.zwecke(fuer: posten.name) }
+
+    /// Ein Klick auf „Wofür?“: Zweck in die Notiz, Kategorie (und bei Sparen die Art) passend setzen.
+    private func waehle(_ z: ZweckErkennung.Zweck) {
+        posten.notiz = z.text
+        posten.kategorie = z.kategorie
+        if z.kategorie == .sparen, posten.art == .ausgabe {
+            posten.art = .sparen
+        } else if z.kategorie != .sparen, posten.art == .sparen {
+            posten.art = .ausgabe
+        }
+        kategorieManuell = true
+    }
 
     /// Übernimmt, was die Schnelleingabe verstanden hat, in die Felder.
     private func uebernimm(_ p: Posten) {
@@ -116,6 +132,20 @@ struct PostenEditor: View {
                 }
                 Section {
                     TextField("Bezeichnung", text: $posten.name, prompt: Text("z. B. Handyvertrag"))
+                    if !zwecke.isEmpty {
+                        TextField("Wofür?", text: $posten.notiz, prompt: Text("z. B. \(zwecke[0].text)"))
+                        FlowZeilen(abstand: 6) {
+                            ForEach(zwecke, id: \.self) { z in
+                                Button {
+                                    waehle(z)
+                                } label: {
+                                    Chip(text: z.text, farbe: posten.notiz == z.text ? z.kategorie.farbe : nil,
+                                         betont: posten.notiz == z.text)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                     Picker("Art", selection: $posten.art) {
                         ForEach(PostenArt.allCases) { a in
                             Text(a.einzahl).tag(a)
@@ -300,8 +330,10 @@ struct PostenEditor: View {
                 if weitereOptionen {
                     Section {
                         Toggle("In Berechnung einbeziehen", isOn: $posten.aktiv)
-                        TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
-                            .lineLimit(1...4)
+                        if zwecke.isEmpty {
+                            TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
+                                .lineLimit(1...4)
+                        }
                     } footer: {
                         Text("Ausgeschaltete Posten (z. B. pausierte Abos) bleiben gespeichert, zählen aber nicht mit.")
                     }

@@ -93,7 +93,7 @@ struct MenueleistenView: View {
                             .font(.system(size: 12, weight: tageBis(b.datum) <= 1 ? .semibold : .regular))
                             .foregroundStyle(tageBis(b.datum) <= 1 ? Theme.ruecklagen : Theme.gedaempft)
                             .frame(width: 58, alignment: .leading)
-                        Text(b.posten.name)
+                        Text(b.posten.anzeigeName)
                             .font(.system(size: 13))
                             .lineLimit(1)
                         Spacer()
