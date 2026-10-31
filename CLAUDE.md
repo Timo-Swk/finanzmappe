@@ -79,7 +79,9 @@ Kategorien** – Timo will es übersichtlich, 31.10.2026; Energieanbieter aktivi
 „Wofür?“ (`ZweckErkennung`, 31.10.2026): Besteht der Name nur aus einem mehrdeutigen Anbieter (ADAC, Allianz, Telekom,
 Stadtwerke, Sparkasse …), zeigt der Editor unter dem Namen „Wofür?“ mit Knöpfen; die Antwort steht in der vorhandenen
 `notiz` (kein neues Feld) und setzt die Kategorie. `Posten.anzeigeName` = „ADAC · Kfz-Versicherung“ in Kalender,
-Übersicht, Menüleiste, Abo-Check. Schnelleingabe mit nur Anbieter + Betrag öffnet den Editor statt direkt zu speichern. Logik dazu in `Model/Assistent.swift`.
+Übersicht, Menüleiste, Abo-Check. Schnelleingabe mit nur Anbieter + Betrag öffnet den Editor statt direkt zu speichern. Unbekannte Versicherer:
+„Wofür?“ auch bei Kategorie Versicherungen ohne Zweck im Namen. Umbenennen („Hausratversicherung“ → Anbietername):
+alter Name wird automatisch zur Notiz (`ZweckErkennung.nenntZweck`). Telefon-Knöpfe: Mobilfunk / Internet / TV. Logik dazu in `Model/Assistent.swift`.
 Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
 Posten mit `gehoertZu`, wird per `synchronisiereSchlussrate` mitgeführt und mit gelöscht). Alternativ
 Anschlussfinanzierung (`SchlussrateZahlung.anschluss`): verknüpfter **Monats**posten ab Fälligkeitsmonat

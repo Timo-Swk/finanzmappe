@@ -12,7 +12,7 @@ enum Schnelleingabe {
         var betragErkannt: Bool
         /// Name und Betrag sind da – Enter kann direkt speichern.
         /// Nur ein mehrdeutiger Anbieter („ADAC 120 jährlich“) – dann fragt der Editor noch „Wofür?“.
-        var fehltZweck: Bool { !ZweckErkennung.zwecke(fuer: posten.name).isEmpty }
+        var fehltZweck: Bool { !ZweckErkennung.zwecke(fuer: posten.name, kategorie: posten.kategorie).isEmpty }
         var vollstaendig: Bool { betragErkannt && !posten.name.isEmpty && !fehltZweck }
 
         /// Was die App verstanden hat, z. B. „Ausgabe · Abos · 13,99 € monatlich am 15.“

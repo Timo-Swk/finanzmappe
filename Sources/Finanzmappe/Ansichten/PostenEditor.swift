@@ -37,23 +37,32 @@ struct PostenEditor: View {
         _laufzeit = State(initialValue: posten.endetAm != nil ? .endet : (posten.bindungBis != nil ? .bindung : .unbefristet))
         // Aufgeklappt, wenn schon etwas eingetragen ist oder die Laufzeit hier typischerweise zählt.
         _weitereOptionen = State(initialValue: posten.endetAm != nil || posten.bindungBis != nil
-            || (!posten.notiz.isEmpty && ZweckErkennung.zwecke(fuer: posten.name).isEmpty)
+            || (!posten.notiz.isEmpty
+                && ZweckErkennung.zwecke(fuer: posten.name, kategorie: posten.kategorie, notiz: posten.notiz).isEmpty)
             || !posten.aktiv || posten.deutetAufLaufzeit || posten.kuendigungsfrist != nil || posten.istTypischWechselbar)
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
         _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
         _schlussrateText = State(initialValue: posten.schlussrate.map { Zahl.text($0) } ?? "")
         self.istNeu = istNeu
+        alterName = posten.name
     }
+
+    /// Name beim Öffnen – wird beim Umbenennen („Hausratversicherung“ → „andsafe“) zum Zweck.
+    private let alterName: String
+    @State private var notizAusAltemNamen = false
 
     private var betrag: Double? { Zahl.wert(betragText) }
 
     /// Anbieter mit mehreren Produkten („ADAC“, „Allianz“ …) → Zeile „Wofür?“ direkt unter dem Namen.
-    private var zwecke: [ZweckErkennung.Zweck] { ZweckErkennung.zwecke(fuer: posten.name) }
+    private var zwecke: [ZweckErkennung.Zweck] {
+        ZweckErkennung.zwecke(fuer: posten.name, kategorie: posten.kategorie, notiz: posten.notiz)
+    }
 
     /// Ein Klick auf „Wofür?“: Zweck in die Notiz, Kategorie (und bei Sparen die Art) passend setzen.
     private func waehle(_ z: ZweckErkennung.Zweck) {
         posten.notiz = z.text
+        notizAusAltemNamen = false
         posten.kategorie = z.kategorie
         if z.kategorie == .sparen, posten.art == .ausgabe {
             posten.art = .sparen
@@ -373,6 +382,16 @@ struct PostenEditor: View {
                 }
             }
             .onChange(of: posten.name) { _, name in
+                // Umbenennen in einen Anbieter: Der alte Name sagte, wofür – er bleibt als „Wofür?“ erhalten.
+                if !istNeu {
+                    if posten.notiz.isEmpty, !zwecke.isEmpty, ZweckErkennung.nenntZweck(alterName) {
+                        posten.notiz = alterName
+                        notizAusAltemNamen = true
+                    } else if notizAusAltemNamen, zwecke.isEmpty, posten.notiz == alterName {
+                        posten.notiz = ""
+                        notizAusAltemNamen = false
+                    }
+                }
                 // Kategorie beim Tippen erkennen – nur bei neuen Posten und solange nicht selbst gewählt.
                 guard istNeu, !kategorieManuell, let vorschlag = KategorieErkennung.vorschlag(fuer: name) else { return }
                 posten.kategorie = vorschlag

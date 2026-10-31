@@ -75,7 +75,9 @@ enum KategorieErkennung {
                            "hansemerkur", "=arag", "roland", "cosmosdirekt", "cosmos direkt", "hannoversche",
                            "württembergische", "concordia", "helvetia", "baloise", "itzehoer", "getsafe",
                            "=verti", "da direkt", "allsecur", "adam riese", "swiss life", "asstel",
-                           "mecklenburgische", "die bayerische", "versicherungskammer"]),
+                           "mecklenburgische", "die bayerische", "versicherungskammer", "andsafe", "wefox", "ottonova",
+                           "neodigital", "interrisk", "janitos", "rhion", "bavaria direkt", "deurag", "auxilia",
+                           "örag", "uelzener", "ammerländer", "grundeigentümer", "squarelife", "domcura"]),
         // Abos vor Handy & Internet, damit „MagentaTV“ oder „GigaTV“ als Abo zählt.
         (.abos, [
             // Streaming & Musik
@@ -205,8 +207,8 @@ enum ZweckErkennung {
     private static let versicherer: [Zweck] = [z("Kfz-Versicherung", .mobilitaet), z("Haftpflicht", .versicherungen),
         z("Hausrat", .versicherungen), z("Rechtsschutz", .versicherungen), z("Zahnzusatz", .versicherungen)]
     private static let energie: [Zweck] = [z("Strom", .wohnen), z("Gas", .wohnen)]
-    private static let telefon: [Zweck] = [z("Handy", .kommunikation), z("Internet", .kommunikation),
-        z("Fernsehen", .abos)]
+    private static let telefon: [Zweck] = [z("Mobilfunk", .kommunikation), z("Internet", .kommunikation),
+        z("TV", .abos)]
     private static let bank: [Zweck] = [z("Kontoführung", .gebuehren), z("Kreditkarte", .gebuehren),
         z("Sparplan", .sparen), z("Kredit", .sonstiges)]
 
@@ -217,7 +219,8 @@ enum ZweckErkennung {
         (["huk coburg", "huk24", "huk", "allianz", "axa", "ergo", "generali", "devk", "r+v", "vhv", "lvm", "wgv",
           "gothaer", "zurich", "provinzial", "wurttembergische", "signal iduna", "debeka", "barmenia",
           "continentale", "hansemerkur", "arag", "cosmosdirekt", "nurnberger", "alte leipziger", "hallesche",
-          "concordia", "helvetia", "baloise", "itzehoer", "verti", "da direkt", "allsecur", "getsafe"], versicherer),
+          "concordia", "helvetia", "baloise", "itzehoer", "verti", "da direkt", "allsecur", "getsafe", "andsafe",
+          "wefox", "interrisk", "janitos", "rhion", "deurag", "ammerlander"], versicherer),
         (["stadtwerke", "swm", "enbw", "eon", "e on", "vattenfall", "rwe", "ewe", "yello", "entega", "mainova"],
          energie + [z("Wasser", .wohnen), z("Internet", .kommunikation)]),
         (["telekom", "vodafone", "o2", "telefonica", "1&1", "1und1"], telefon),
@@ -237,10 +240,39 @@ enum ZweckErkennung {
     private static let fuellwoerter: Set<String> = ["ag", "se", "gmbh", "kg", "eg", "de", "online", "direkt",
         "versicherung", "versicherungen", "versicherer", "bank", "gruppe", "group", "deutschland", "vertrag", "beitrag"]
 
+    /// Wörter, die schon sagen, wofür gezahlt wird („Hausratversicherung“, „Strom“, „Handyvertrag“).
+    private static let zweckWoerter: [String] = ["kfz", "auto", "motorrad", "haftpflicht", "hausrat", "wohngebäude",
+        "gebäude", "rechtsschutz", "zahn", "kranken", "pflege", "unfall", "berufsunf", "=bu", "leben", "risiko",
+        "reise", "ausland", "tier", "hund", "pferd", "handy", "glas", "fahrrad", "e-bike", "elektronik", "cyber",
+        "sterbegeld", "rente", "bauherren", "photovoltaik", "schutzbrief", "strom", "=gas", "wasser", "internet",
+        "dsl", "telefon", "mobilfunk", "festnetz", "mitglied", "konto", "kreditkarte", "kredit", "sparplan", "steuer"]
+        + anbieter.flatMap { $0.1.map(\.text) }
+
+    /// Vorbereitet: (nur als ganzes Wort?, vereinheitlichter Begriff).
+    private static let zweckVorbereitet: [(Bool, String)] = zweckWoerter.map { w in
+        let wort = w.hasPrefix("=")
+        let b = KategorieErkennung.vereinheitlicht(wort ? String(w.dropFirst()) : w)
+        return wort || b.count <= 3 ? (true, b) : (false, b.replacingOccurrences(of: " ", with: ""))
+    }
+
+    /// Der Name nennt schon einen Zweck – dann braucht es kein „Wofür?“.
+    /// Auch jedes zusammengesetzte Wort auf „-versicherung“ („Brillenversicherung“) zählt als Zweck.
+    static func nenntZweck(_ name: String) -> Bool {
+        let v = KategorieErkennung.vereinheitlicht(name)
+        let gepolstert = " \(v) ", zusammen = v.replacingOccurrences(of: " ", with: "")
+        if v.split(separator: " ").contains(where: { $0.count > 12 && $0.hasSuffix("versicherung") }) { return true }
+        return zweckVorbereitet.contains { wort, b in
+            wort ? gepolstert.contains(" \(b) ") : zusammen.contains(b)
+        }
+    }
+
     /// Passende Zwecke, wenn der Name nur aus einem mehrdeutigen Anbieter besteht – sonst leer.
     /// „ADAC“ → Mitgliedschaft, Kfz-Versicherung …; „ADAC Kfz-Versicherung“ → leer (Zweck steht schon im Namen).
-    static func zwecke(fuer name: String) -> [Zweck] {
+    /// Unbekannte Versicherer („andsafe“) erkennt die App an der Kategorie Versicherungen – oder daran, dass
+    /// schon ein Versicherungs-Zweck in der Notiz steht (die Kfz-Versicherung zählt zur Mobilität).
+    static func zwecke(fuer name: String, kategorie: Kategorie? = nil, notiz: String = "") -> [Zweck] {
         let v = KategorieErkennung.vereinheitlicht(name)
+        guard !v.isEmpty else { return [] }
         let gepolstert = " \(v) "
         for (namen, zwecke) in anbieter {
             guard let treffer = namen.map(KategorieErkennung.vereinheitlicht)
@@ -252,6 +284,9 @@ enum ZweckErkennung {
             if !rest.isEmpty, KategorieErkennung.vorschlag(fuer: rest.joined(separator: " ")) != nil { return [] }
             return zwecke
         }
+        let istVersicherung = kategorie == .versicherungen
+            || versicherer.contains { $0.text == notiz.trimmingCharacters(in: .whitespaces) }
+        if istVersicherung, !nenntZweck(name) { return versicherer }
         return []
     }
 }
@@ -261,7 +296,7 @@ extension Posten {
     var anzeigeName: String {
         let zusatz = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !zusatz.isEmpty, zusatz.count <= 30, !zusatz.contains("\n"),
-              !ZweckErkennung.zwecke(fuer: name).isEmpty else { return name }
+              !ZweckErkennung.zwecke(fuer: name, kategorie: kategorie, notiz: zusatz).isEmpty else { return name }
         return "\(name) · \(zusatz)"
     }
 }

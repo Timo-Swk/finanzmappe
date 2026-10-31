@@ -374,6 +374,26 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertTrue(ZweckErkennung.zwecke(fuer: "ADAC").contains { $0.text == "Kfz-Versicherung" && $0.kategorie == .mobilitaet })
     }
 
+    func testWofuerBeiUnbekanntemVersicherer() {
+        // Unbekannter Name, aber Kategorie Versicherungen → fragen
+        XCTAssertFalse(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .versicherungen).isEmpty)
+        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .sonstiges).isEmpty)
+        // Nach Klick auf „Kfz-Versicherung“ (Kategorie Mobilität) bleibt die Zeile sichtbar.
+        XCTAssertFalse(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .mobilitaet,
+                                             notiz: "Kfz-Versicherung").isEmpty)
+        // Zweck steht im Namen → nicht fragen
+        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Hausratversicherung", kategorie: .versicherungen).isEmpty)
+        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Brillenversicherung", kategorie: .versicherungen).isEmpty)
+        // Alter Name als Zweck beim Umbenennen
+        XCTAssertTrue(ZweckErkennung.nenntZweck("Hausratversicherung"))
+        XCTAssertTrue(ZweckErkennung.nenntZweck("Strom"))
+        XCTAssertFalse(ZweckErkennung.nenntZweck("Netflix"))
+        var p = posten("Musterversicherer", .ausgabe, 5)
+        p.kategorie = .versicherungen
+        p.notiz = "Hausratversicherung"
+        XCTAssertEqual(p.anzeigeName, "Musterversicherer · Hausratversicherung")
+    }
+
     func testAnzeigeNameMitZweck() {
         var adac = posten("ADAC", .ausgabe, 10)
         XCTAssertEqual(adac.anzeigeName, "ADAC")
