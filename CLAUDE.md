@@ -121,6 +121,18 @@ Ziel erreicht → Rate aufs nächste offene Ziel umleiten (erreichtes Ziel wird 
 Übrig gebliebenes Geld (`uebrigesGeld`, 31.10.2026): wächst das Girokonto laut Monatsabschluss drei Monate in Folge
 stärker als geplant (ohne Rücklagenkonto abzüglich der Rücklagen, gerechnet gegen den Plan ab nächstem Monat), schlägt die App
 vor, die Sparrate ab nächstem Monat um den kleinsten Überschuss (auf 10 € abgerundet) zu erhöhen; „Nein danke“ gilt fürs Quartal.
+Ziel-Autopilot (31.10.2026, `Model/ZielAutopilot.swift`): Ziele haben optional „Bis wann?“ (`Sparziel.bis`, im Editor
+„Bis zu einem Termin“, nicht beim Notgroschen). `noetigeRate` = Rest / Monate bis Termin, auf 5 € aufgerundet. `zielVerteilung`
+erhöht zu niedrige Raten ab nächstem Monat (ab 10 € Abweichung): zuerst aus dem Überschuss anderer Ziele mit Termin, dann aus
+freiem Geld (nicht, wenn das Girokonto knapp wird); reicht es nicht, wird es später („voll im …“). Ohne Sparposten legt der
+Vorschlag einen an und verknüpft ihn. Ziele ohne Termin rührt er nicht an. „Nein danke“ gilt fürs Quartal je Ziel+Termin.
+Extra-Geld (frei werdend, übrig geblieben, Puffer-Rest) verteilt **`verteileMehr`** als Wasserfall: Ziele mit Termin, die
+hinterherhängen → Notgroschen bis voll → Ziele ohne Termin + größter Sparposten ohne Ziel (z. B. Timos Geldanlage)
+**anteilig nach heutigen Raten** (Timo: keine Prozente einstellen, nicht alles in die Anlage). `offeneZiele` = Dringlichkeit.
+Girokonto-Puffer (`@AppStorage("girokontoPuffer")`, Einstellungen → Girokonto, 0 = aus): so viel soll vor dem Gehalt noch drauf
+sein. Engpass-Warnung ab Puffer (`AppDaten.girokontoEngpass(…puffer:)`); nach dem Monatsabschluss schlägt `pufferRest` vor,
+was laut Plan bis Ende nächsten Monats über dem Puffer liegt (ab 50 €), einmal in die Ziele umzubuchen
+(„Umgebucht ✓“ erhöht Ziel-Stände, `MonatsEintrag.umgebucht` hält es fürs Girokonto fest).
 Mitteilungen bewusst leise: nur Vorabend von nicht-monatlichen Zahlungen, Girokonto-Engpass (3 Tage vorher) und Monatserster.
 Schnelleingabe (`Model/Schnelleingabe.swift`, `SchnelleingabeFeld`): oben im „+ Posten“-Blatt und im Menüleisten-Fenster;
 Vorschau-Zeile beim Tippen, Enter legt direkt an (`Store.legeAn`, ⌘Z), ohne Betrag/Namen geht es vorausgefüllt in den Editor

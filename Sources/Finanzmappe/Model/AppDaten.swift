@@ -18,13 +18,15 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     var abgeschlossen = false
     /// Von der App automatisch abgeschlossen (nicht von Hand).
     var automatisch = false
+    /// Nach dem Abschluss vom Girokonto in Ziele umgebucht (Rest über dem Puffer) – fehlt also ab dann dort.
+    var umgebucht = 0.0
 
     init(id: String) {
         self.id = id
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, tagesgeld, notiz, bestaetigt, abgeschlossen, automatisch
+        case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, tagesgeld, notiz, bestaetigt, abgeschlossen, automatisch, umgebucht
     }
 
     init(from decoder: Decoder) throws {
@@ -40,6 +42,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
         bestaetigt = try c.decodeIfPresent([UUID].self, forKey: .bestaetigt) ?? []
         abgeschlossen = try c.decodeIfPresent(Bool.self, forKey: .abgeschlossen) ?? false
         automatisch = try c.decodeIfPresent(Bool.self, forKey: .automatisch) ?? false
+        umgebucht = try c.decodeIfPresent(Double.self, forKey: .umgebucht) ?? 0
     }
 
     mutating func uebernehme(_ k: Kennzahlen) {
@@ -91,9 +94,12 @@ struct Sparziel: Identifiable, Codable, Hashable {
     var postenID: UUID?
     /// Monat („JJJJ-MM“), zu dem `stand` zuletzt gesetzt bzw. fortgeschrieben wurde (inkl. dessen Rate).
     var standAm: String?
+    /// Bis wann das Geld da sein soll („JJJJ-MM“, einschließlich). `nil` = ohne Termin.
+    /// Mit Termin rechnet der Ziel-Autopilot die nötige Rate aus.
+    var bis: String?
 
     init(id: UUID = UUID(), name: String, symbol: String = "target", zielbetrag: Double?, stand: Double = 0,
-         monatlich: Double = 0, postenID: UUID? = nil, standAm: String? = nil) {
+         monatlich: Double = 0, postenID: UUID? = nil, standAm: String? = nil, bis: String? = nil) {
         self.id = id
         self.name = name
         self.symbol = symbol
@@ -102,10 +108,11 @@ struct Sparziel: Identifiable, Codable, Hashable {
         self.monatlich = monatlich
         self.postenID = postenID
         self.standAm = standAm
+        self.bis = bis
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, symbol, zielbetrag, stand, monatlich, postenID, standAm
+        case id, name, symbol, zielbetrag, stand, monatlich, postenID, standAm, bis
     }
 
     init(from decoder: Decoder) throws {
@@ -118,7 +125,10 @@ struct Sparziel: Identifiable, Codable, Hashable {
         monatlich = try c.decodeIfPresent(Double.self, forKey: .monatlich) ?? 0
         postenID = try c.decodeIfPresent(UUID.self, forKey: .postenID)
         standAm = try c.decodeIfPresent(String.self, forKey: .standAm)
+        bis = try c.decodeIfPresent(String.self, forKey: .bis)
     }
+
+    var bisIndex: Int? { bis.flatMap { Monate.index(schluessel: $0) } }
 
     static func notgroschen() -> Sparziel {
         Sparziel(name: "Notgroschen", symbol: "shield.lefthalf.filled", zielbetrag: nil)

@@ -32,6 +32,7 @@ struct DatenView: View {
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @AppStorage("dauerauftragRuecklagen") private var dauerauftrag = 0.0
+    @AppStorage("girokontoPuffer") private var puffer = 0.0
 
     @State private var tokenText = ""
     @State private var zeigeImporter = false
@@ -43,6 +44,16 @@ struct DatenView: View {
     var body: some View {
         Form {
             updateSection
+            Section {
+                TextField("Puffer am Monatsende", value: $puffer,
+                          format: .currency(code: "EUR").precision(.fractionLength(0)).locale(Monate.deutsch),
+                          prompt: Text("0 €"))
+                    .multilineTextAlignment(.trailing)
+            } header: {
+                Text("Girokonto")
+            } footer: {
+                Text("So viel soll kurz vor dem Gehalt mindestens noch auf dem Girokonto sein. Die App warnt, wenn es darunter zu rutschen droht, und schlägt nach dem Monatsabschluss vor, was darüber liegt, in deine Ziele zu stecken. 0 € = kein Puffer.")
+            }
             Section {
                 Toggle("Rücklagen laufen über ein eigenes Konto", isOn: $ruecklagenkontoAn)
                 if ruecklagenkontoAn {

@@ -58,6 +58,7 @@ private struct ZielKarte: View {
                     Text(ziel.name)
                         .font(.system(size: 15, weight: .semibold))
                     Text((ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
+                         + (ziel.bisIndex.map { " · bis \(Monate.titel(index: $0))" } ?? "")
                          + (ziel.postenID != nil ? " · aktualisiert sich selbst" : ""))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.gedaempft)
@@ -86,6 +87,19 @@ private struct ZielKarte: View {
     }
 
     private func statusText(_ monate: Int?) -> String {
+        if let b = ziel.bisIndex, monate != 0 {
+            let jetzt = Monate.aktuellerIndex()
+            let bis = Monate.titel(index: b)
+            guard b > jetzt else {
+                return "Termin \(bis) – es fehlen noch \((ziel.ziel(bei: k) - ziel.stand).euroGerundet)."
+            }
+            if let m = monate, m <= b - jetzt {
+                return "Mit \(ziel.monatlich.euro) im Monat klappt es bis \(bis)."
+            }
+            if let rate = ziel.noetigeRate(bei: k, jetzt: jetzt) {
+                return "Bis \(bis) braucht es \(rate.euroGerundet) im Monat – die App schlägt dir die passende Sparrate vor."
+            }
+        }
         guard let m = monate else { return "Lege eine monatliche Sparrate fest, um zu sehen, wann du dein Ziel erreichst." }
         if m == 0 { return "Ziel erreicht – stark!" }
         let datum = Monate.kalender.date(byAdding: .month, value: m, to: Date()) ?? Date()
@@ -138,6 +152,9 @@ struct ZielEditor: View {
     @State private var standText: String
     @State private var rateText: String
     @State private var loeschenBestaetigen = false
+    @State private var hatTermin: Bool
+    @State private var terminMonat: Int
+    @State private var terminJahr: Int
     let istNeu: Bool
 
     private let symbole = ["shield.lefthalf.filled", "target", "airplane", "car.fill", "house.fill", "gift.fill", "graduationcap.fill", "heart.fill"]
@@ -148,11 +165,34 @@ struct ZielEditor: View {
         _zielText = State(initialValue: ziel.zielbetrag.map { Zahl.text($0) } ?? "")
         _standText = State(initialValue: ziel.stand == 0 ? "" : Zahl.text(ziel.stand))
         _rateText = State(initialValue: ziel.monatlich == 0 ? "" : Zahl.text(ziel.monatlich))
+        let h = Monate.heute()
+        let termin = ziel.bisIndex.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
+        _hatTermin = State(initialValue: ziel.bis != nil)
+        _terminMonat = State(initialValue: termin.monat)
+        _terminJahr = State(initialValue: termin.jahr)
         self.istNeu = istNeu
     }
 
     private var sparposten: [Posten] {
         store.daten.posten.filter { $0.art == .sparen && (!$0.istAbgelaufenHeute || $0.id == ziel.postenID) }
+    }
+
+    /// Wählbare Jahre: dieses Jahr bis +10, plus ein bereits gespeichertes.
+    private var jahre: [Int] {
+        let h = Monate.heute().jahr
+        var liste = Array(h...(h + 10))
+        if !liste.contains(terminJahr) { liste.insert(terminJahr, at: 0) }
+        return liste.sorted()
+    }
+
+    /// Rate, die das Ziel mit den Eingaben im Editor bis zum Termin bräuchte.
+    private var noetigeRate: Double? {
+        guard hatTermin, !automatisch, let betrag = Zahl.wert(zielText) else { return nil }
+        var z = ziel
+        z.zielbetrag = betrag
+        z.stand = Zahl.wert(standText) ?? 0
+        z.bis = Monate.schluessel(jahr: terminJahr, monat: terminMonat)
+        return z.noetigeRate(bei: store.kennzahlen, jetzt: Monate.aktuellerIndex())
     }
 
     private var gueltig: Bool {
@@ -181,6 +221,20 @@ struct ZielEditor: View {
                     }
                     TextField("Aktueller Stand in €", text: $standText, prompt: Text("0"))
                         .multilineTextAlignment(.trailing)
+                    if !automatisch {
+                        Toggle("Bis zu einem Termin", isOn: $hatTermin)
+                        if hatTermin {
+                            Picker("Fertig im", selection: $terminMonat) {
+                                ForEach(1...12, id: \.self) { m in Text(Monate.name(m)).tag(m) }
+                            }
+                            Picker("Jahr", selection: $terminJahr) {
+                                ForEach(jahre, id: \.self) { j in Text(String(j)).tag(j) }
+                            }
+                            if let rate = noetigeRate {
+                                LabeledContent("Nötig ab nächstem Monat", value: "\(rate.euro) im Monat")
+                            }
+                        }
+                    }
                     Picker("Sparrate", selection: $ziel.postenID) {
                         Text("Selbst eintragen").tag(UUID?.none)
                         ForEach(sparposten) { p in
@@ -192,7 +246,9 @@ struct ZielEditor: View {
                             .multilineTextAlignment(.trailing)
                     }
                 } footer: {
-                    if ziel.postenID != nil {
+                    if hatTermin && !automatisch {
+                        Text("Mit Termin rechnet die App jeden Monat selbst aus, wie viel du brauchst, und schlägt in „Gerade wichtig“ die passende Sparrate vor – auch einen neuen Sparposten, falls noch keiner gewählt ist.")
+                    } else if ziel.postenID != nil {
                         Text("Der Stand wächst jeden Monat automatisch um die Rate dieses Sparpostens. Weicht er mal ab, trag einfach den echten Stand ein.")
                     } else {
                         Text("Wähle einen Sparposten als Sparrate, dann aktualisiert sich der Stand jeden Monat von selbst.")
@@ -224,13 +280,14 @@ struct ZielEditor: View {
                 }
             }
         }
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 440, idealHeight: 500)
+        .frame(minWidth: 460, idealWidth: 500, minHeight: 480, idealHeight: 580)
     }
 
     private func sichern() {
         var z = ziel
         z.name = z.name.trimmingCharacters(in: .whitespacesAndNewlines)
         z.zielbetrag = automatisch ? nil : Zahl.wert(zielText)
+        z.bis = hatTermin && !automatisch ? Monate.schluessel(jahr: terminJahr, monat: terminMonat) : nil
         z.stand = Zahl.wert(standText) ?? 0
         let h = Monate.heute()
         z.standAm = Monate.schluessel(jahr: h.jahr, monat: h.monat)

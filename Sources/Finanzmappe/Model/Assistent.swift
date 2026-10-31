@@ -881,40 +881,72 @@ extension Array where Element == Posten {
     }
 }
 
-/// Tag, an dem das Girokonto laut Plan ins Minus rutscht (tiefster Punkt ab heute).
+/// Voraussichtlicher Girokonto-Stand an einem Tag – auch der Tag, an dem das Konto laut Plan
+/// ins Minus bzw. unter den Puffer rutscht (tiefster Punkt in diesem Monat).
 struct GirokontoEngpass {
     let jahr: Int
     let monat: Int
     let tag: Int
     let stand: Double
+    /// Gewünschter Mindeststand am Monatsende (`@AppStorage("girokontoPuffer")`), 0 = keiner.
+    var puffer = 0.0
     var datumText: String { "\(tag). \(Monate.name(monat))" }
+    /// Bleibt noch etwas, nur nicht der ganze Puffer?
+    var nurPuffer: Bool { puffer > 0 && stand >= 0 }
+    var titel: String {
+        nurPuffer ? "Girokonto rutscht am \(datumText) unter deinen Puffer" : "Girokonto wird am \(datumText) knapp"
+    }
+    var text: String {
+        "Laut Plan voraussichtlich \(stand.euroGerundet)" + (puffer > 0 ? " (Puffer \(puffer.euroGerundet))." : ".")
+    }
+}
+
+extension AppDaten {
+    /// Letzter eingetragener Girokonto-Stand (höchstens 3 Monate alt), abzüglich dessen,
+    /// was danach in Ziele umgebucht wurde.
+    func girokontoStart(jetzt: Int) -> (index: Int, stand: Double)? {
+        verlauf
+            .filter { $0.kontostand != nil && $0.index < jetzt && $0.index >= jetzt - 3 }
+            .max { $0.index < $1.index }
+            .map { ($0.index, ($0.kontostand ?? 0) - $0.umgebucht) }
+    }
+
+    /// Voraussichtliche Stände am Ende jedes Tages, von heute bis Ende nächsten Monats.
+    func girokontoTage(jetzt: Int, tag: Int, mitRuecklagenkonto: Bool) -> [GirokontoEngpass] {
+        guard let start = girokontoStart(jetzt: jetzt) else { return [] }
+        var stand = start.stand
+        var tage: [GirokontoEngpass] = []
+        for i in (start.index + 1)...(jetzt + 1) {
+            let t = Monate.ausIndex(i)
+            let verlauf = posten.girokontoVerlauf(jahr: t.jahr, monat: t.monat, startStand: stand,
+                                                  mitRuecklagenkonto: mitRuecklagenkonto)
+            if i >= jetzt {
+                for (n, s) in verlauf.enumerated() where i > jetzt || n + 1 >= tag {
+                    tage.append(GirokontoEngpass(jahr: t.jahr, monat: t.monat, tag: n + 1, stand: s))
+                }
+            }
+            stand = verlauf.last ?? stand
+        }
+        return tage
+    }
+
+    /// Erster Monat ab heute, in dem das Konto unter den Puffer (bzw. ins Minus) rutscht – mit dessen tiefstem Punkt.
+    func girokontoEngpass(jetzt: Int, tag: Int, mitRuecklagenkonto: Bool, puffer: Double = 0) -> GirokontoEngpass? {
+        let tage = girokontoTage(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto)
+        guard let erster = tage.first(where: { $0.stand < puffer }),
+              var tiefster = tage.filter({ $0.jahr == erster.jahr && $0.monat == erster.monat })
+                .min(by: { $0.stand < $1.stand }) else { return nil }
+        tiefster.puffer = puffer
+        return tiefster
+    }
 }
 
 extension Store {
-    /// Rechnet vom letzten eingetragenen Girokonto-Stand (höchstens 3 Monate alt) bis Ende nächsten Monats
-    /// vorwärts und meldet den tiefsten Punkt, falls das Konto ab heute ins Minus rutschen würde.
-    func girokontoEngpass(mitRuecklagenkonto: Bool) -> GirokontoEngpass? {
-        let jetzt = Monate.aktuellerIndex()
-        guard let start = daten.verlauf
-            .filter({ $0.kontostand != nil && $0.index < jetzt && $0.index >= jetzt - 3 })
-            .max(by: { $0.index < $1.index }) else { return nil }
-        let heute = Monate.heute()
-        var stand = start.kontostand ?? 0
-        var tiefster: GirokontoEngpass?
-        for i in (start.index + 1)...(jetzt + 1) {
-            let t = Monate.ausIndex(i)
-            let verlauf = daten.posten.girokontoVerlauf(jahr: t.jahr, monat: t.monat, startStand: stand,
-                                                        mitRuecklagenkonto: mitRuecklagenkonto)
-            for (n, s) in verlauf.enumerated() where i >= jetzt && s < 0 {
-                if i == jetzt && n + 1 < heute.tag { continue }
-                if s < (tiefster?.stand ?? 0) {
-                    tiefster = GirokontoEngpass(jahr: t.jahr, monat: t.monat, tag: n + 1, stand: s)
-                }
-            }
-            if tiefster != nil { return tiefster }
-            stand = verlauf.last ?? stand
-        }
-        return nil
+    /// Rechnet vom letzten eingetragenen Girokonto-Stand bis Ende nächsten Monats vorwärts und meldet den
+    /// tiefsten Punkt, falls das Konto ab heute ins Minus bzw. unter den Puffer rutschen würde.
+    func girokontoEngpass(mitRuecklagenkonto: Bool, puffer: Double = 0) -> GirokontoEngpass? {
+        daten.girokontoEngpass(jetzt: Monate.aktuellerIndex(), tag: Monate.heute().tag,
+                               mitRuecklagenkonto: mitRuecklagenkonto, puffer: max(puffer, 0))
     }
 }
 
@@ -930,11 +962,13 @@ extension Posten {
 
 extension Store {
     /// Vorschläge mit Ein-Klick-Annahme für „Gerade wichtig“.
-    func vorschlaege(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>) -> [Vorschlag] {
+    func vorschlaege(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>,
+                     puffer: Double = 0) -> [Vorschlag] {
         daten.vorschlaege(jetzt: Monate.aktuellerIndex(),
                           ruecklagenStart: ruecklagenkontoAn ? letzterTagesgeldStand() : nil,
                           kontoName: kontoName, uebersprungen: uebersprungen,
-                          mitRuecklagenkonto: ruecklagenkontoAn)
+                          mitRuecklagenkonto: ruecklagenkontoAn,
+                          puffer: max(puffer, 0), tag: Monate.heute().tag)
     }
 }
 

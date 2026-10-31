@@ -12,6 +12,8 @@ struct Vorschlag: Identifiable {
     let knopf: String
     /// Text für die Hinweisleiste nach dem Übernehmen.
     let erledigt: String
+    /// Erklärung am Knopf (sonst die allgemeine).
+    var hilfe: String? = nil
     let anwenden: (AppDaten) -> AppDaten
 }
 
@@ -22,14 +24,21 @@ extension AppDaten {
     /// Alle Vorschläge, die gerade passen – nach Dringlichkeit.
     /// `ruecklagenStart`: letzter bekannter Stand des Rücklagenkontos (`nil` = Rücklagenkonto aus oder unbekannt).
     func vorschlaege(jetzt: Int, ruecklagenStart: (index: Int, stand: Double)?, kontoName: String,
-                     uebersprungen: Set<String>, mitRuecklagenkonto: Bool = true) -> [Vorschlag] {
+                     uebersprungen: Set<String>, mitRuecklagenkonto: Bool = true,
+                     puffer: Double = 0, tag: Int = 1) -> [Vorschlag] {
         var liste: [Vorschlag] = []
         if let start = ruecklagenStart, let v = ruecklageAuffuellen(jetzt: jetzt, start: start, kontoName: kontoName) {
             liste.append(v)
         }
+        // Wird das Girokonto knapp, nimmt der Autopilot kein zusätzliches freies Geld – er schichtet nur um.
+        let knapp = girokontoEngpass(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer) != nil
+        if let v = zielAutopilot(jetzt: jetzt, freiesGeld: !knapp) { liste.append(v) }
         liste += freiwerdendesGeld(jetzt: jetzt)
         liste += sparrateUmleiten(jetzt: jetzt)
         if let v = uebrigesGeld(jetzt: jetzt, mitRuecklagenkonto: mitRuecklagenkonto) { liste.append(v) }
+        if let v = pufferRest(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer) {
+            liste.append(v)
+        }
         return liste.filter { !uebersprungen.contains($0.id) }
     }
 
@@ -89,25 +98,15 @@ extension AppDaten {
             let betrag = min(p.monatsbetrag, verfuegbar).rounded(.down)
             guard betrag >= AppDaten.vorschlagMindestbetrag else { return nil }
 
-            let ziel = sparposten(fuerAb: ab, jetzt: jetzt)
             let wann = ab > jetzt ? "ab \(Monate.titel(index: ab))" : "ab sofort"
             let titel = ab > jetzt ? "Ab \(Monate.titel(index: ab)) sind \(betrag.euroGerundet) im Monat frei"
                                    : "\(betrag.euroGerundet) im Monat sind frei geworden"
             let grund = "„\(p.anzeigeName)“ \(ab > jetzt ? "endet" : "ist vorbei")."
             let id = "vorschlag-frei-\(p.id.uuidString)"
-            if let treffer = ziel {
-                let (s, zielName) = treffer
-                let wozu = zielName.map { " – so bist du schneller bei „\($0)“" } ?? ", statt es nebenbei auszugeben"
-                return Vorschlag(
-                    id: id, symbol: "arrow.up.forward.circle", titel: titel,
-                    text: "\(grund) Vorschlag: „\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöhen\(wozu).",
-                    knopf: "Mehr sparen",
-                    erledigt: "„\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöht",
-                    anwenden: { d in
-                        var d = d
-                        d.erhoeheSparrate(s.id, um: betrag, abIndex: ab)
-                        return d
-                    })
+            let teile = verteileMehr(betrag, ab: ab, jetzt: jetzt)
+            if !teile.isEmpty {
+                return mehrSparen(id: id, symbol: "arrow.up.forward.circle", titel: titel, grund: grund, wann: wann,
+                                  teile: teile, ab: ab, ohneZiel: ", statt es nebenbei auszugeben", zusatz: "")
             }
             let neu = Posten(name: "Sparen statt \(p.anzeigeName)", art: .sparen, kategorie: .sparen, betrag: betrag,
                              tag: p.tag, seit: Monate.schluessel(jahr: t.jahr, monat: t.monat))
@@ -133,7 +132,11 @@ extension AppDaten {
     /// „Nein danke“ gilt für das laufende Quartal.
     func uebrigesGeld(jetzt: Int, mitRuecklagenkonto: Bool) -> Vorschlag? {
         var staende: [Int: Double] = [:]
-        for e in verlauf { if let k = e.kontostand { staende[e.index] = k } }
+        var umgebucht: [Int: Double] = [:]
+        for e in verlauf {
+            if let k = e.kontostand { staende[e.index] = k }
+            umgebucht[e.index] = e.umgebucht
+        }
         let ab = jetzt + 1
         let t = Monate.ausIndex(ab)
         let freiAb = Kennzahlen(posten: posten, jahr: t.jahr, monat: t.monat).frei
@@ -145,7 +148,8 @@ extension AppDaten {
             let erwartet = mitRuecklagenkonto ? 0
                 : posten.ruecklagenZufluss(jahr: tm.jahr, monat: tm.monat) - posten.ruecklagenAbfluss(jahr: tm.jahr, monat: tm.monat)
             let freiDamals = Kennzahlen(posten: posten, jahr: tm.jahr, monat: tm.monat).frei
-            uebrig.append(nachher - vorher - erwartet - (freiDamals - freiAb))
+            // In Ziele umgebuchte Reste zählen als gewachsen (das Geld war ja übrig).
+            uebrig.append(nachher - (vorher - (umgebucht[m - 1] ?? 0)) - erwartet - (freiDamals - freiAb))
         }
         guard let kleinster = uebrig.min() else { return nil }
         let betrag = (kleinster / 10).rounded(.down) * 10
@@ -155,19 +159,10 @@ extension AppDaten {
         let titel = "Dir bleiben jeden Monat rund \(betrag.euroGerundet) übrig"
         let grund = "Dein Girokonto ist drei Monate in Folge gewachsen, obwohl alles verplant war."
         let wann = "ab \(Monate.titel(index: ab))"
-        if let treffer = sparposten(fuerAb: ab, jetzt: jetzt) {
-            let (s, zielName) = treffer
-            let wozu = zielName.map { " – so bist du schneller bei „\($0)“" } ?? ""
-            return Vorschlag(
-                id: id, symbol: "chart.line.uptrend.xyaxis", titel: titel,
-                text: "\(grund) Vorschlag: „\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöhen\(wozu). Den Dauerauftrag bei der Bank mit anpassen.",
-                knopf: "Mehr sparen",
-                erledigt: "„\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöht",
-                anwenden: { d in
-                    var d = d
-                    d.erhoeheSparrate(s.id, um: betrag, abIndex: ab)
-                    return d
-                })
+        let teile = verteileMehr(betrag, ab: ab, jetzt: jetzt)
+        if !teile.isEmpty {
+            return mehrSparen(id: id, symbol: "chart.line.uptrend.xyaxis", titel: titel, grund: grund, wann: wann,
+                              teile: teile, ab: ab, ohneZiel: "", zusatz: " Den Dauerauftrag bei der Bank mit anpassen.")
         }
         let neu = Posten(name: "Mehr sparen", art: .sparen, kategorie: .sparen, betrag: betrag, tag: 1,
                          notiz: "Von der App vorgeschlagen: Geld, das laut Kontostand jeden Monat übrig blieb.",
@@ -184,23 +179,72 @@ extension AppDaten {
             })
     }
 
-    /// Wohin mehr Sparen fließen soll: zuerst der Sparposten eines noch nicht erreichten Ziels,
-    /// sonst der größte laufende Sparposten. Liefert auch den Namen des Ziels.
-    private func sparposten(fuerAb ab: Int, jetzt: Int) -> (Posten, String?)? {
-        let t = Monate.ausIndex(ab)
-        func laeuft(_ p: Posten) -> Bool {
-            p.art == .sparen && !p.istEinmalig && p.ersetztDurch == nil && p.gehoertZu == nil
-                && p.zaehlt(jahr: t.jahr, monat: t.monat)
+    // MARK: Rest über dem Girokonto-Puffer
+
+    /// Kleinere Reste lohnen keine Überweisung.
+    static let pufferRestMindestbetrag = 50.0
+
+    /// Nach dem Monatsabschluss: Bleibt das Girokonto laut Plan bis Ende nächsten Monats an jedem Tag
+    /// über dem Puffer, kann der Rest (auf 10 € abgerundet) einmalig in die Ziele – verteilt wie zusätzliches
+    /// Sparen (`verteileMehr`). Übernehmen erhöht den Stand der Ziele und merkt sich die Umbuchung am Monat,
+    /// damit Girokonto-Vorschau und Überschuss-Erkennung weiter stimmen. Nur mit Puffer (> 0).
+    func pufferRest(jetzt: Int, tag: Int, mitRuecklagenkonto: Bool, puffer: Double) -> Vorschlag? {
+        guard puffer > 0, let start = girokontoStart(jetzt: jetzt), start.index == jetzt - 1 else { return nil }
+        let tage = girokontoTage(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto)
+        guard let tiefster = tage.map({ $0.stand }).min() else { return nil }
+        let betrag = ((tiefster - puffer) / 10).rounded(.down) * 10
+        guard betrag >= AppDaten.pufferRestMindestbetrag else { return nil }
+        let teile = verteileMehr(betrag, ab: jetzt + 1, jetzt: jetzt, einmalig: true)
+        guard !teile.isEmpty else { return nil }
+        let summe = teile.reduce(0.0) { $0 + $1.betrag }
+        let schluessel = Monate.schluessel(index: start.index)
+        let wohin = teile.count == 1 ? "in „\(teile[0].name)“"
+            : "aufgeteilt: " + teile.map { "„\($0.name)“ \($0.betrag.euroGerundet)" }.joined(separator: ", ")
+        return Vorschlag(
+            id: "vorschlag-puffer-\(schluessel)",
+            symbol: "arrow.down.to.line",
+            titel: "\(summe.euroGerundet) liegen über deinem Puffer",
+            text: "Laut Plan bleibt dein Girokonto bis Ende \(Monate.titel(index: jetzt + 1)) über \(puffer.euroGerundet). Vorschlag: \(summe.euroGerundet) einmal umbuchen, \(wohin).",
+            knopf: "Umgebucht ✓",
+            erledigt: "\(summe.euroGerundet) vom Girokonto umgebucht",
+            hilfe: "Heißt: Du hast das Geld überwiesen. Die App zählt es bei deinen Zielen dazu und rechnet beim Girokonto ohne es weiter. ⌘Z macht es rückgängig.",
+            anwenden: { d in
+                var d = d
+                for m in teile {
+                    guard let z = m.ziel, let i = d.ziele.firstIndex(where: { $0.id == z.id }) else { continue }
+                    var neu = d.ziele[i].aktualisiert(posten: d.posten, jetzt: jetzt)
+                    neu.stand = Zahl.cent(neu.stand + m.betrag)
+                    neu.standAm = Monate.schluessel(index: jetzt)
+                    d.ziele[i] = neu
+                }
+                if let i = d.verlauf.firstIndex(where: { $0.id == schluessel }) {
+                    d.verlauf[i].umgebucht = Zahl.cent(d.verlauf[i].umgebucht + summe)
+                }
+                return d
+            })
+    }
+
+    /// Vorschlag „mehr sparen“ für eine oder mehrere Sparraten (Verteilung aus `verteileMehr`).
+    private func mehrSparen(id: String, symbol: String, titel: String, grund: String, wann: String,
+                            teile: [MehrSparen], ab: Int, ohneZiel: String, zusatz: String) -> Vorschlag {
+        let text: String
+        let erledigt: String
+        if teile.count == 1, let m = teile.first {
+            let wozu = m.ziel.map { " – so bist du schneller bei „\($0.name)“" } ?? ohneZiel
+            text = "\(grund) Vorschlag: „\(m.posten.anzeigeName)“ \(wann) um \(m.betrag.euroGerundet) erhöhen\(wozu).\(zusatz)"
+            erledigt = "„\(m.posten.anzeigeName)“ \(wann) um \(m.betrag.euroGerundet) erhöht"
+        } else {
+            let liste = teile.map { "„\($0.name)“ +\($0.betrag.euroGerundet)" }.joined(separator: ", ")
+            text = "\(grund) Vorschlag: \(wann) mehr sparen – \(liste).\(zusatz)"
+            erledigt = "\(teile.count) Sparraten \(wann) erhöht"
         }
-        let h = Monate.ausIndex(jetzt)
-        let k = Kennzahlen(posten: posten, jahr: h.jahr, monat: h.monat)
-        for z in ziele {
-            let a = z.aktualisiert(posten: posten, jetzt: jetzt)
-            guard a.anteil(bei: k) < 1, let pid = z.postenID,
-                  let p = posten.first(where: { $0.id == pid }), laeuft(p) else { continue }
-            return (p, z.name)
-        }
-        return posten.filter(laeuft).max { $0.monatsbetrag < $1.monatsbetrag }.map { ($0, nil) }
+        return Vorschlag(
+            id: id, symbol: symbol, titel: titel, text: text, knopf: "Mehr sparen", erledigt: erledigt,
+            anwenden: { d in
+                var d = d
+                for m in teile { d.erhoeheSparrate(m.posten.id, um: m.betrag, abIndex: ab) }
+                return d
+            })
     }
 
     // MARK: Ziel erreicht → Sparrate umleiten
@@ -216,9 +260,8 @@ extension AppDaten {
             guard a.ziel(bei: k) > 0, a.anteil(bei: k) >= 1, let pid = z.postenID,
                   let p = posten.first(where: { $0.id == pid }), p.art == .sparen, !p.istEinmalig,
                   p.ersetztDurch == nil, p.zaehlt(jahr: naechster.jahr, monat: naechster.monat) else { return nil }
-            guard let offen = ziele.first(where: { o in
-                o.id != z.id && o.postenID != pid && o.aktualisiert(posten: posten, jetzt: jetzt).anteil(bei: k) < 1
-            }) else { return nil }
+            guard let offen = offeneZiele(jetzt: jetzt).first(where: { o in o.id != z.id && o.postenID != pid })
+            else { return nil }
             let rate = Zahl.cent(p.monatsbetrag)
             let ab = Monate.titel(index: jetzt + 1)
             let titel = "Ziel „\(z.name)“ erreicht"

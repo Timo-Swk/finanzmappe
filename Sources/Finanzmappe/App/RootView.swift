@@ -49,6 +49,7 @@ struct RootView: View {
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var ruecklagenkontoName = "Tagesgeld"
     @AppStorage("dauerauftragRuecklagen") private var dauerauftrag = 0.0
+    @AppStorage("girokontoPuffer") private var puffer = 0.0
     @State private var abschluss: AbschlussAuftrag?
 
     var body: some View {
@@ -131,7 +132,7 @@ struct RootView: View {
             await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn,
                                              ruecklagenkonto: ruecklagenkontoAn ? ruecklagenkontoName : nil,
                                              dauerauftrag: dauerauftrag,
-                                             engpass: store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn))
+                                             engpass: store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn, puffer: puffer))
         }
     }
 
@@ -144,7 +145,7 @@ struct RootView: View {
     }
 
     private var erinnerungsSchluessel: String {
-        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(ruecklagenkontoAn)-\(ruecklagenkontoName)-\(dauerauftrag)"
+        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(ruecklagenkontoAn)-\(ruecklagenkontoName)-\(dauerauftrag)-\(puffer)"
     }
 
     private var meldungSichtbar: Binding<Bool> {

@@ -37,6 +37,8 @@ struct GeradeWichtig: DynamicProperty {
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
     @AppStorage("aboCheckAm") private var aboCheckAm = ""
+    /// So viel soll am Monatsende (vor dem Gehalt) mindestens auf dem Girokonto sein, 0 = egal.
+    @AppStorage("girokontoPuffer") private var puffer = 0.0
 
     private var uebersprungen: Set<String> {
         Set(uebersprungenText.split(separator: ",").map(String.init))
@@ -84,12 +86,12 @@ struct GeradeWichtig: DynamicProperty {
         let kontoName = self.kontoName
 
         // 1. Girokonto wird knapp
-        if let e = store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn) {
+        if let e = store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn, puffer: puffer) {
             let tipp = ruecklagenkontoAn ? "Hol rechtzeitig etwas vom \(kontoName) zurück" : "Plane einen Puffer ein"
             liste.append(Hinweis(
-                id: "engpass", symbol: "exclamationmark.triangle", farbe: Theme.fehler,
-                titel: "Girokonto wird am \(e.datumText) knapp",
-                text: "Laut Plan voraussichtlich \(e.stand.euroGerundet). \(tipp) oder schieb eine Ausgabe.",
+                id: "engpass", symbol: "exclamationmark.triangle", farbe: e.nurPuffer ? Theme.ruecklagen : Theme.fehler,
+                titel: e.titel,
+                text: "\(e.text) \(tipp) oder schieb eine Ausgabe.",
                 knopf: "Fälligkeiten", aktion: { gehe(.bereich(.kalender)) },
                 hilfe: "Gerechnet ab deinem letzten Kontostand, mit allen geplanten Zahlungen – und als ob du dein frei verfügbares Geld gleichmäßig ausgibst."))
         }
@@ -156,7 +158,7 @@ struct GeradeWichtig: DynamicProperty {
         //     (sonst steht der Vorschlag weiter unten; „Nein danke“ dort gilt auch hier).
         let jetztIndex = Monate.aktuellerIndex()
         let vorschlaege = store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
-                                            uebersprungen: uebersprungen)
+                                            uebersprungen: uebersprungen, puffer: puffer)
         if ruecklagenkontoAn, let p = store.ruecklagenPrognose(),
            let e = p.monate.first(where: { $0.stand < 0 && $0.index >= jetztIndex }),
            !vorschlaege.contains(where: { $0.id.hasPrefix("vorschlag-ruecklage-") }),
@@ -235,7 +237,7 @@ struct GeradeWichtig: DynamicProperty {
                 id: v.id, symbol: v.symbol, farbe: Theme.sparen,
                 titel: v.titel, text: v.text, knopf: v.knopf,
                 aktion: { store.uebernehme(v); merken() },
-                hilfe: "Übernimmt den Vorschlag in deine Posten. ⌘Z macht es rückgängig.")
+                hilfe: v.hilfe ?? "Übernimmt den Vorschlag in deine Posten. ⌘Z macht es rückgängig.")
             h.nebenKnopf = "Nein danke"
             h.nebenAktion = merken
             liste.append(h)

@@ -67,8 +67,8 @@ enum Erinnerungen {
             }
             if let zeitpunkt = kandidaten.first(where: { $0 > jetzt }) {
                 let inhalt = UNMutableNotificationContent()
-                inhalt.title = "Girokonto wird am \(e.datumText) knapp"
-                inhalt.body = "Laut Plan voraussichtlich \(e.stand.euroGerundet)."
+                inhalt.title = e.titel
+                inhalt.body = e.text
                     + (ruecklagenkonto.map { " Hol rechtzeitig etwas vom \($0) zurück." } ?? " Plane einen Puffer ein.")
                 inhalt.sound = .default
                 let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
