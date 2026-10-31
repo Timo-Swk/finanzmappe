@@ -173,6 +173,10 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(v.alltag, 57, accuracy: 0.01)        // 25., 26., 27.
         XCTAssertEqual(v.rest(girokonto: 800, puffer: 500), 210)   // 800 − 30 − 57 − 500 = 213 → 210
         XCTAssertEqual(v.rest(girokonto: 400, puffer: 500), 0)
+        // Schließt den November ab: bis Monatsende noch Handy und Gehalt, 6 Tage Alltag.
+        XCTAssertEqual(v.abschlussIndex, november)
+        XCTAssertEqual(v.bisMonatsende, 2000 - 30 - 114, accuracy: 0.01)
+        XCTAssertEqual(v.monatsende(girokonto: 800, umgebucht: 210), 800 + 1856 - 210, accuracy: 0.01)
         // Am Gehaltstag selbst oder lange vorher fragt die App nicht.
         XCTAssertNil(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 28, mitRuecklagenkonto: true))
         XCTAssertNil(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 20, mitRuecklagenkonto: true))
@@ -184,6 +188,18 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(v.gehaltIndex, Monate.index(jahr: 2026, monat: 12))
         XCTAssertEqual(v.tageBis, 2)
         XCTAssertEqual(v.abbuchungen, 0, accuracy: 0.01)   // Miete am 1. kommt erst mit dem neuen Gehalt
+        XCTAssertEqual(v.abschlussIndex, november)
+        XCTAssertEqual(v.bisMonatsende, -38, accuracy: 0.01)   // nur noch zwei Tage Alltag
+    }
+
+    func testFruehesGehaltSchliesstDenVormonatAb() throws {
+        let (daten, _, _) = gehaltDaten(gehaltTag: 5)
+        let v = try XCTUnwrap(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 2, mitRuecklagenkonto: true))
+        XCTAssertEqual(v.abschlussIndex, november - 1)
+        // Zurückgerechnet: Am 1. gingen Miete und Sparraten ab (1.400 €) plus ein Tag Alltag (19 €).
+        XCTAssertEqual(v.bisMonatsende, 1419, accuracy: 0.01)
+        // Was jetzt umgebucht wird, gehört schon zum neuen Monat.
+        XCTAssertEqual(v.monatsende(girokonto: 500, umgebucht: 100), 1919, accuracy: 0.01)
     }
 
     func testRestWirdAufZielUndAnlageVerteilt() throws {

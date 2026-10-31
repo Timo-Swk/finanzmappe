@@ -16,10 +16,23 @@ struct VorDemGehalt: Equatable {
     let abbuchungen: Double
     /// Freies Geld für den Alltag in diesen Tagen (gleichmäßig verteilt, vorsichtig gerechnet).
     let alltag: Double
+    /// Monat, den der eingetragene Stand gleich mit abschließt: der laufende – bei einem Gehalt in den ersten
+    /// zehn Tagen der Vormonat (dann liegt „vor dem Gehalt“ schon nach dessen Ende).
+    let abschlussIndex: Int
+    /// Monat, in dem heute liegt.
+    let heuteIndex: Int
+    /// Was laut Plan zwischen heute und dem Ende des Abschlussmonats noch dazukommt bzw. abgeht
+    /// (rückwärts gerechnet, wenn der Abschlussmonat schon vorbei ist). Gehalt nur mit dem eingetragenen Betrag.
+    let bisMonatsende: Double
 
     var datumText: String { "\(gehaltTag). \(Monate.name(Monate.ausIndex(gehaltIndex).monat))" }
     /// Für „Diesmal nicht“ / „Umgebucht“: gilt bis zum nächsten Gehalt.
     var schluessel: String { "\(Monate.schluessel(index: gehaltIndex))-\(gehaltTag)" }
+
+    /// Girokonto-Stand am Ende des Abschlussmonats für den Verlauf. Was heute umgebucht wird, fehlt dann schon.
+    func monatsende(girokonto: Double, umgebucht: Double) -> Double {
+        Zahl.cent(girokonto + bisMonatsende - (abschlussIndex == heuteIndex ? umgebucht : 0))
+    }
 
     /// Was über dem Puffer liegt, auf 10 € abgerundet (nie negativ).
     func rest(girokonto: Double, puffer: Double) -> Double {
@@ -56,8 +69,24 @@ extension AppDaten {
             let gehaltstag = min(gehalt.tag ?? tage, tage)
             if d == gehaltstag {
                 guard schritt > 0 else { return nil }   // Gehalt kommt heute – dann ist es zu spät.
+                let tageJetzt = Monate.anzahlTage(jahr: jahr, monat: monat)
+                let alltagTag = max(Kennzahlen(posten: posten, jahr: jahr, monat: monat).frei, 0) / Double(tageJetzt)
+                let abschluss: Int
+                var korrektur = 0.0
+                if i == jetzt && d <= 10 {
+                    abschluss = jetzt - 1
+                    for x in 1..<tag {
+                        korrektur -= girokontoBewegung(index: jetzt, tag: x, mitRuecklagenkonto: mitRuecklagenkonto) - alltagTag
+                    }
+                } else {
+                    abschluss = jetzt
+                    for x in tag...tageJetzt {
+                        korrektur += girokontoBewegung(index: jetzt, tag: x, mitRuecklagenkonto: mitRuecklagenkonto) - alltagTag
+                    }
+                }
                 return VorDemGehalt(gehaltIndex: i, gehaltTag: d, tageBis: schritt,
-                                    abbuchungen: Zahl.cent(abbuchungen), alltag: Zahl.cent(alltag))
+                                    abbuchungen: Zahl.cent(abbuchungen), alltag: Zahl.cent(alltag),
+                                    abschlussIndex: abschluss, heuteIndex: jetzt, bisMonatsende: Zahl.cent(korrektur))
             }
             abbuchungen += girokontoAbbuchungen(index: i, tag: d, mitRuecklagenkonto: mitRuecklagenkonto)
             alltag += max(Kennzahlen(posten: posten, jahr: t.jahr, monat: t.monat).frei, 0) / Double(tage)
@@ -82,6 +111,16 @@ extension AppDaten {
         }
         if mitRuecklagenkonto && tag == 1 { summe += posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat) }
         return summe
+    }
+
+    /// Eingänge minus Abgänge auf dem Girokonto an einem Tag (Einnahmen ohne Tag am Monatsletzten).
+    func girokontoBewegung(index: Int, tag: Int, mitRuecklagenkonto: Bool) -> Double {
+        let t = Monate.ausIndex(index)
+        let tage = Monate.anzahlTage(jahr: t.jahr, monat: t.monat)
+        let ein = posten.buchungen(jahr: t.jahr, monat: t.monat)
+            .filter { $0.posten.art == .einnahme && ($0.tag ?? tage) == tag }
+            .reduce(0.0) { $0 + $1.betrag }
+        return ein - girokontoAbbuchungen(index: index, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto)
     }
 
     /// Bucht einen Rest in die Ziele: erhöht deren Stand (Teile ohne Ziel, z. B. eine Geldanlage, brauchen nichts).

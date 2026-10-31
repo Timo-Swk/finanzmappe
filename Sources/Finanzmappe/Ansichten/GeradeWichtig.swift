@@ -47,6 +47,17 @@ struct GeradeWichtig: DynamicProperty {
         Set(uebersprungenText.split(separator: ",").map(String.init))
     }
 
+    /// „Kontostand vor dem Gehalt“ steht an (nur mit Puffer), solange der Monat nicht schon von Hand abgeschlossen ist.
+    var restVorGehalt: VorDemGehalt? {
+        guard puffer > 0, let v = store.vorDemGehalt(mitRuecklagenkonto: ruecklagenkontoAn),
+              restErledigt != v.schluessel else { return nil }
+        let t = Monate.ausIndex(v.abschlussIndex)
+        if let e = store.eintrag(jahr: t.jahr, monat: t.monat), e.abgeschlossen, !e.automatisch, e.kontostand != nil {
+            return nil
+        }
+        return v
+    }
+
     // MARK: Menüleiste
 
     /// Monat, den das Menüleisten-Fenster gerade zum Abschließen anbietet: offener/unvollständiger Vormonat
@@ -54,12 +65,13 @@ struct GeradeWichtig: DynamicProperty {
     var abschlussZiel: MonatsEintrag? {
         if let h = store.abschlussHinweis(nachTagen: Store.autoAbschlussTage) {
             switch h {
-            case .offen(let e, _): return e
+            case .offen(let e, _): return restVorGehalt?.abschlussIndex == e.index ? nil : e
             case .automatisch(let e): return abschlussAusgeblendet == e.id ? nil : e
             }
         }
         let heute = Monate.heute()
-        if Monate.resttage() == 0 {
+        // Am Monatsletzten nicht, wenn gerade „Kontostand vor dem Gehalt“ ansteht – der schließt den Monat mit ab.
+        if Monate.resttage() == 0, restVorGehalt == nil {
             let e = store.eintrag(jahr: heute.jahr, monat: heute.monat)
             if e?.abgeschlossen != true {
                 return e ?? MonatsEintrag(id: Monate.schluessel(jahr: heute.jahr, monat: heute.monat))
@@ -100,7 +112,9 @@ struct GeradeWichtig: DynamicProperty {
         }
 
         // 2. Monatsabschluss
-        if let abschluss = store.abschlussHinweis(nachTagen: Store.autoAbschlussTage) {
+        // (Steht „Kontostand vor dem Gehalt“ für denselben Monat an, reicht der.)
+        let vorGehaltIndex = restVorGehalt?.abschlussIndex
+        if let abschluss = store.abschlussHinweis(nachTagen: Store.autoAbschlussTage), !Self.betrifft(abschluss, vorGehaltIndex) {
             switch abschluss {
             case .offen(let e, let rest):
                 liste.append(Hinweis(
@@ -157,18 +171,17 @@ struct GeradeWichtig: DynamicProperty {
             liste.append(h)
         }
 
-        // 3b. Kurz vor dem Gehalt: Was über dem Puffer liegt, in die Ziele
+        // 3b. Kurz vor dem Gehalt: der eine Kontostand im Monat – schließt den Monat ab und verteilt,
+        //     was über dem Puffer liegt (darunter wird nur abgeschlossen).
         let jetztIndex = Monate.aktuellerIndex()
-        // Liegt das Konto laut Plan unter dem Puffer, ist voraussichtlich nichts übrig – dann fragt die App nicht.
-        if puffer > 0, let v = store.vorDemGehalt(mitRuecklagenkonto: ruecklagenkontoAn), restErledigt != v.schluessel,
-           !store.unterPuffer(mitRuecklagenkonto: ruecklagenkontoAn, puffer: puffer),
-           !store.daten.verteileMehr(100, ab: jetztIndex + 1, jetzt: jetztIndex, einmalig: true).isEmpty {
+        if let v = restVorGehalt {
+            let monat = Monate.name(Monate.ausIndex(v.abschlussIndex).monat)
             var h = Hinweis(
                 id: "rest-vor-gehalt", symbol: "arrow.down.to.line", farbe: Theme.sparen,
-                titel: "Gehalt kommt am \(v.datumText) – was ist übrig?",
-                text: "Trag kurz ein, was gerade auf dem Girokonto ist. Was über deinem Puffer von \(puffer.euroGerundet) liegt, verteilt die App auf deine Ziele.",
+                titel: "Gehalt kommt am \(v.datumText) – Kontostand eintragen",
+                text: "Ein Stand reicht: Damit ist der \(monat) abgeschlossen, und was über deinem Puffer von \(puffer.euroGerundet) liegt, verteilt die App auf deine Ziele.",
                 knopf: "Eintragen", aktion: { gehe(.restVorGehalt) },
-                hilfe: "Die App zieht ab, was bis zum Gehalt noch abgebucht wird, und lässt deinen Puffer stehen.")
+                hilfe: "Die App zieht ab, was bis zum Gehalt noch abgebucht wird, lässt deinen Puffer stehen und rechnet den Stand fürs Monatsende um.")
             h.nebenKnopf = "Diesmal nicht"
             h.nebenAktion = { restErledigt = v.schluessel }
             liste.append(h)
@@ -282,6 +295,11 @@ struct GeradeWichtig: DynamicProperty {
             liste.append(h)
         }
         return liste
+    }
+
+    private static func betrifft(_ a: Store.AbschlussHinweis, _ index: Int?) -> Bool {
+        guard let index, case .offen(let e, _) = a else { return false }
+        return e.index == index
     }
 
     private static func offenText(_ rest: Int?) -> String {

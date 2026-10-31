@@ -942,11 +942,6 @@ extension Store {
         daten.girokontoEngpass(jetzt: Monate.aktuellerIndex(), tag: Monate.heute().tag,
                                mitRuecklagenkonto: mitRuecklagenkonto)
     }
-
-    func unterPuffer(mitRuecklagenkonto: Bool, puffer: Double) -> Bool {
-        daten.unterPuffer(jetzt: Monate.aktuellerIndex(), tag: Monate.heute().tag,
-                          mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer)
-    }
 }
 
 extension Posten {

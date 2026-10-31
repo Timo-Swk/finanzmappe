@@ -132,13 +132,18 @@ hinterherhängen → Notgroschen bis voll → Ziele ohne Termin + größter Spar
 Girokonto-Puffer (`@AppStorage("girokontoPuffer")`, Einstellungen → Girokonto, 0 = aus): so viel soll kurz vor dem Gehalt
 noch drauf sein. **Unter dem Puffer ist keine Gefahr** (Timo, 31.10.2026): gewarnt wird weiter nur vor dem Minus, aber solange
 das Konto laut Plan unter dem Puffer liegt (`AppDaten.unterPuffer`), kommen keine Mehr-Sparen-Vorschläge (frei werdendes Geld,
-übriges Geld, Autopilot nur Umschichten) und kein „Was ist übrig?“ – frei werdendes Geld füllt erst das Girokonto auf. **Rest vor dem Gehalt** (Timo: das Gehalt
-vom Monatsende ist fürs nächste Monat; was kurz vor dem nächsten Gehalt über dem Puffer liegt, wird verteilt – keine Vorhersage
-nach dem Abschluss): bis 4 Tage vor dem Gehaltstag (größte monatliche Einnahme, `vorDemGehalt`) Hinweis „Gehalt kommt am … – was
-ist übrig?“ → `RestVorGehaltBlatt`: echter Girokonto-Stand eintragen, minus feste Abbuchungen und Alltag bis dahin, minus Puffer
-→ `verteileMehr(einmalig:)`; „Umgebucht ✓“ erhöht Ziel-Stände (`Store.bucheRestUm`, ⌘Z), erledigt je Gehaltstermin in
-`@AppStorage("restVorGehaltErledigt")`. Timo hat nur das Mindestgehalt eingetragen (Schichtzulagen schwanken) – die Zulagen
-landen so automatisch in den Zielen.
+übriges Geld, Autopilot nur Umschichten) – frei werdendes Geld füllt erst das Girokonto auf. **Ein Kontostand im Monat: kurz vor dem Gehalt** (Timo, 31.10.2026: das Gehalt vom Monatsende ist fürs
+nächste Monat; was kurz vor dem nächsten Gehalt über dem Puffer liegt, wird verteilt – keine Vorhersage). Nur mit Puffer > 0:
+bis 4 Tage vor dem Gehaltstag (größte monatliche Einnahme, `vorDemGehalt`) Hinweis „Gehalt kommt am … – Kontostand eintragen“
+(`GeradeWichtig.restVorGehalt`) → `RestVorGehaltBlatt`: echter Girokonto-Stand (+ Tagesgeld per „Übernehmen“ aus dem Plan),
+minus feste Abbuchungen und Alltag bis zum Gehalt, minus Puffer → `verteileMehr(einmalig:)`. „Umgebucht ✓“/„Abschließen“ =
+`Store.abschlussVorGehalt` (ein ⌘Z-Schritt): Ziel-Stände erhöhen **und** den Monat abschließen. Der Stand wird dafür aufs
+Monatsende umgerechnet (`VorDemGehalt.bisMonatsende`: Buchungen inkl. Gehalt mit eingetragenem Mindestbetrag, Alltag;
+bei Gehalt in den ersten 10 Tagen wird der Vormonat abgeschlossen und rückwärts gerechnet; heute Umgebuchtes zählt ab).
+Ältere Abschlüsse (Stand nach dem Gehalt) bleiben gültig. Normaler Monatsabschluss bleibt Rückfall (für denselben Monat
+ausgeblendet, solange der Hinweis ansteht), Auto-Abschluss wie gehabt. Erledigt je Gehaltstermin in
+`@AppStorage("restVorGehaltErledigt")`. Timo hat nur das Mindestgehalt eingetragen (Schichtzulagen schwanken) – Zulagen
+landen so automatisch in den Zielen; der umgerechnete Monatsend-Stand ist dadurch vorsichtig (zu niedrig).
 Mitteilungen bewusst leise: nur Vorabend von nicht-monatlichen Zahlungen, Girokonto-Engpass (3 Tage vorher) und Monatserster.
 Schnelleingabe (`Model/Schnelleingabe.swift`, `SchnelleingabeFeld`): oben im „+ Posten“-Blatt und im Menüleisten-Fenster;
 Vorschau-Zeile beim Tippen, Enter legt direkt an (`Store.legeAn`, ⌘Z), ohne Betrag/Namen geht es vorausgefüllt in den Editor

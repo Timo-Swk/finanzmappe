@@ -303,11 +303,27 @@ final class Store {
         geaendert()
     }
 
-    /// Rest vor dem Gehalt in die Ziele umbuchen (lässt sich mit ⌘Z zurücknehmen).
-    func bucheRestUm(_ teile: [MehrSparen]) {
+    /// Kurz vor dem Gehalt: Rest in die Ziele umbuchen und den Monat gleich mit abschließen
+    /// (ein Schritt für ⌘Z). `kontostand` ist schon aufs Monatsende umgerechnet.
+    func abschlussVorGehalt(monatIndex: Int, kontostand: Double, tagesgeld: Double?, teile: [MehrSparen]) {
         let summe = teile.reduce(0.0) { $0 + $1.betrag }
-        merken("\(summe.euroGerundet) vom Girokonto umgebucht")
+        let t = Monate.ausIndex(monatIndex)
+        merken(summe > 0 ? "\(summe.euroGerundet) umgebucht, \(Monate.name(t.monat)) abgeschlossen"
+                         : "\(Monate.name(t.monat)) abgeschlossen")
         daten.bucheRestUm(teile, jetzt: Monate.aktuellerIndex())
+        let s = MonatsEintrag.schluessel(jahr: t.jahr, monat: t.monat)
+        var e = daten.verlauf.first(where: { $0.id == s }) ?? {
+            var neu = MonatsEintrag(id: s)
+            neu.uebernehme(Kennzahlen(posten: daten.posten, jahr: t.jahr, monat: t.monat))
+            return neu
+        }()
+        e.kontostand = kontostand
+        if let tagesgeld { e.tagesgeld = tagesgeld }
+        e.abgeschlossen = true
+        e.automatisch = false
+        daten.verlauf.removeAll { $0.id == s }
+        daten.verlauf.append(e)
+        daten.verlauf.sort { $0.id < $1.id }
         geaendert()
     }
 
