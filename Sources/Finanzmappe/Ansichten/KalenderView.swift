@@ -81,6 +81,8 @@ private struct Kennwert: View {
                 .monospacedDigit()
                 .foregroundStyle(hervorgehoben ? Theme.ruecklagen : Theme.text)
         }
+        .lineLimit(1)
+        .fixedSize()
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(hervorgehoben ? Theme.ruecklagen.opacity(0.12) : Theme.flaeche,

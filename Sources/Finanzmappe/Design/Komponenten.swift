@@ -12,17 +12,18 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .bottom, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(kopf)
-                            .font(.callout)
-                            .foregroundStyle(Theme.gedaempft)
-                        Text(titel)
-                            .font(.zahl(32))
-                            .foregroundStyle(Theme.text)
+                // Passt der Titel nicht neben die Knöpfe (schmales Fenster, langer Monatsname),
+                // rutschen die Knöpfe unter den Titel, statt gequetscht zu werden.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .bottom, spacing: 16) {
+                        titelBlock
+                        Spacer(minLength: 16)
+                        aktionen
                     }
-                    Spacer(minLength: 16)
-                    aktionen
+                    VStack(alignment: .leading, spacing: 12) {
+                        titelBlock
+                        aktionen
+                    }
                 }
                 inhalt
             }
@@ -34,6 +35,18 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
         }
         .scrollIndicators(.automatic)
         .background(Theme.hintergrund)
+    }
+
+    private var titelBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(kopf)
+                .font(.callout)
+                .foregroundStyle(Theme.gedaempft)
+            Text(titel)
+                .font(.zahl(32))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+        }
     }
 }
 
@@ -256,8 +269,12 @@ struct MonatsUmschalter: View {
                     .frame(width: 30, height: 28)
             }
             .help("Voriger Monat")
-            Button("Heute") {
+            Button {
                 versatz = 0
+            } label: {
+                Text("Heute")
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .disabled(versatz == 0)
             .padding(.horizontal, 6)
@@ -275,6 +292,7 @@ struct MonatsUmschalter: View {
         .padding(3)
         .background(Theme.flaeche, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.rand.opacity(0.7)))
+        .fixedSize()
     }
 }
 
