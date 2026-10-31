@@ -400,6 +400,11 @@ final class BerechnungenTests: XCTestCase {
             XCTAssertTrue(z.contains { $0.text == "Finanzierung" && $0.kategorie == .mobilitaet }, name)
         }
         XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Toyota Leasing").isEmpty)
+        // Jede Bank, auch unbekannte, bietet Kredit und Finanzierung an
+        for name in ["Musterbank", "Sparda-Bank", "Kreissparkasse Musterstadt", "Sparkasse"] {
+            XCTAssertTrue(ZweckErkennung.zwecke(fuer: name).contains { $0.text == "Kredit" }, name)
+        }
+        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Musterbank Kredit").isEmpty)
         // „Finanzierung“ als Zweck → Laufzeit-Frage wie bei „Autofinanzierung“
         var p = posten("Musterbank", .ausgabe, 250)
         XCTAssertFalse(p.deutetAufLaufzeit)

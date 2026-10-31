@@ -83,7 +83,9 @@ Stadtwerke, Sparkasse …), zeigt der Editor unter dem Namen „Wofür?“ mit K
 „Wofür?“ auch bei Kategorie Versicherungen ohne Zweck im Namen. Umbenennen („Hausratversicherung“ → Anbietername):
 alter Name wird automatisch zur Notiz (`ZweckErkennung.nenntZweck`). Telefon-Knöpfe: Mobilfunk / Internet / TV. Automarken/Auto-Banken
 („Toyota Financial Services“, „VW Bank“): Finanzierung / Leasing / Kfz-Versicherung / Werkstatt; `deutetAufLaufzeit` prüft
-Name **und** Notiz (Laufzeit-Frage in der Checkliste). Kfz-Steuer bleibt bei Mobilität (Timo, 31.10.2026: Autokosten zusammen). Logik dazu in `Model/Assistent.swift`.
+Name **und** Notiz (Laufzeit-Frage in der Checkliste). Banken (auch unbekannte: Wort endet auf „bank“/„sparkasse“): Kredit /
+Finanzierung / Kontoführung / Kreditkarte. Höchstens 4–5 Knöpfe je Anbieter, Rest tippt man selbst (Timo: nicht
+überkomplizieren). Kfz-Steuer bleibt bei Mobilität (Timo, 31.10.2026: Autokosten zusammen). Logik dazu in `Model/Assistent.swift`.
 Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
 Posten mit `gehoertZu`, wird per `synchronisiereSchlussrate` mitgeführt und mit gelöscht). Alternativ
 Anschlussfinanzierung (`SchlussrateZahlung.anschluss`): verknüpfter **Monats**posten ab Fälligkeitsmonat

@@ -210,8 +210,8 @@ enum ZweckErkennung {
     private static let energie: [Zweck] = [z("Strom", .wohnen), z("Gas", .wohnen)]
     private static let telefon: [Zweck] = [z("Mobilfunk", .kommunikation), z("Internet", .kommunikation),
         z("TV", .abos)]
-    private static let bank: [Zweck] = [z("Kontoführung", .gebuehren), z("Kreditkarte", .gebuehren),
-        z("Sparplan", .sparen), z("Kredit", .sonstiges)]
+    private static let bank: [Zweck] = [z("Kredit", .sonstiges), z("Finanzierung", .sonstiges),
+        z("Kontoführung", .gebuehren), z("Kreditkarte", .gebuehren)]
 
     /// Längere Namen zuerst („huk coburg“ vor „huk“). Allgemeine Firmennamen, keine persönlichen Daten.
     private static let anbieter: [([String], [Zweck])] = [
@@ -292,6 +292,9 @@ enum ZweckErkennung {
             if !rest.isEmpty, KategorieErkennung.vorschlag(fuer: rest.joined(separator: " ")) != nil { return [] }
             return zwecke
         }
+        // Unbekannte Bank („Sparda-Bank“, „Kreissparkasse …“) → Bank-Knöpfe
+        let istBank = v.split(separator: " ").contains { $0.hasSuffix("bank") || $0.hasSuffix("sparkasse") }
+        if istBank, !nenntZweck(name) { return bank }
         let istVersicherung = kategorie == .versicherungen
             || versicherer.contains { $0.text == notiz.trimmingCharacters(in: .whitespaces) }
         if istVersicherung, !nenntZweck(name) { return versicherer }
