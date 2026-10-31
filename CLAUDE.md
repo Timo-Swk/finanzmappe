@@ -72,8 +72,10 @@ Rücklagen-Check fürs Tagesgeld, Monatsabschluss-Hinweis + automatischer Abschl
 Einrichtungs-Checkliste (Übersicht, `Store.einrichtungsPunkte`), Direkt-Bearbeiten per Klick (Notification
 `.bearbeitePosten` → `RootView`), „Neuer Betrag ab …“ (`mitBetragsaenderung`: alter Posten endet, Nachfolger mit
 `seit`, Verknüpfung `ersetztDurch`), Monatsabschluss im Menüleisten-Fenster, Wechsel-Wecker (`wechselGrund`,
-Felder `geprueftAm`/`wechselWecker`), Kategorie-Erkennung beim Tippen (`KategorieErkennung`, kurze Begriffe nur als
-ganzes Wort). Logik dazu in `Model/Assistent.swift`.
+Felder `geprueftAm`/`wechselWecker`), Kategorie-Erkennung beim Tippen (`KategorieErkennung`, ~600 allgemeine Anbieter-/Produktnamen inkl. KI-Dienste
+→ Abos, Energieanbieter → Wohnen; Schreibweisen vereinheitlicht: Umlaute, „E.ON“ = „eon“, „+“ = „plus“; kurze Begriffe
+und „=wort“ nur als ganzes Wort, „*wort“ = Wortende; erster Treffer gewinnt, Vorrang-Regeln oben; **keine neuen
+Kategorien** – Timo will es übersichtlich, 31.10.2026; Energieanbieter aktivieren auch den Wechsel-Wecker). Logik dazu in `Model/Assistent.swift`.
 Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
 Posten mit `gehoertZu`, wird per `synchronisiereSchlussrate` mitgeführt und mit gelöscht). Alternativ
 Anschlussfinanzierung (`SchlussrateZahlung.anschluss`): verknüpfter **Monats**posten ab Fälligkeitsmonat

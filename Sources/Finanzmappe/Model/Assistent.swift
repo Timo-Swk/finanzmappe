@@ -2,40 +2,191 @@ import Foundation
 
 // MARK: - Kategorie automatisch erkennen
 
-/// Schlägt anhand des Namens eine Kategorie vor („Netflix“ → Abos, „Stadtwerke“ → Wohnen …).
+/// Schlägt anhand des Namens eine Kategorie vor („Netflix“ → Abos, „E.ON“ → Wohnen, „Claude“ → Abos …).
+/// Nur allgemeine Firmen- und Produktnamen, keine neuen Kategorien.
+///
+/// Schreibweisen werden vorher vereinheitlicht: Groß/klein, Umlaute („ü“ = „ue“ = „u“), Punkte
+/// („E.ON“ = „EON“), Endungen wie „.de“/„.ai“, „+“ = „plus“, Leerzeichen und Bindestriche
+/// („Chat GPT“ = „ChatGPT“, „Disney+“ = „Disney Plus“).
+///
+/// Begriffe: bis 3 Zeichen nur als ganzes Wort (sonst wäre „Netflix“ ein ETF), „=wort“ ebenfalls nur als
+/// ganzes Wort, „*wort“ als Wortende („Zeitungsabo“), alles andere irgendwo im Namen.
 enum KategorieErkennung {
-    /// Reihenfolge ist wichtig: spezifischere Begriffe zuerst (z. B. „KFZ-Versicherung“ → Mobilität).
-    private static let regeln: [(Kategorie, [String])] = [
-        (.gehalt, ["gehalt", "lohn", "bonus", "weihnachtsgeld", "urlaubsgeld", "rente", "kindergeld"]),
-        (.sparen, ["sparplan", "etf", "depot", "bauspar", "lbs", "tagesgeld", "rücklage", "ruecklage",
-                   "notgroschen", "smartvermögen", "vermögenswirksam", "vwl", "altersvorsorge"]),
-        (.mobilitaet, ["kfz", "auto", "tanken", "sprit", "adac", "leasing", "stellplatz", "garage", "parken",
-                       "deutschlandticket", "bahn", "öpnv", "bvg", "mvg", "hvv", "tüv", "werkstatt", "reifen"]),
-        (.gebuehren, ["gez", "rundfunk", "grundsteuer", "hundesteuer", "kontoführung", "kontofuehrung", "gebühr"]),
-        (.versicherungen, ["versicherung", "haftpflicht", "hausrat", "allianz", "huk", "ergo", "axa", "generali",
-                           "debeka", "signal iduna", "rechtsschutz", "berufsunfähigkeit", "zahnzusatz"]),
-        (.kommunikation, ["handy", "mobilfunk", "telekom", "vodafone", "o2", "1&1", "congstar", "internet",
-                          "dsl", "festnetz", "glasfaser", "telefon"]),
-        (.abos, ["netflix", "spotify", "disney", "prime", "apple one", "apple music", "icloud", "youtube",
-                 "dazn", "sky", "audible", "cookidoo", "chatgpt", "adobe", "microsoft", "xbox", "playstation",
-                 "nintendo", "zeitung", "zeitschrift", "abo", "mitgliedschaft"]),
-        (.freizeit, ["fitx", "mcfit", "fitness", "gym", "verein", "urban sports", "sport", "kino", "hobby"]),
-        (.wohnen, ["miete", "strom", "gas", "stadtwerke", "nebenkosten", "wasser", "heizung", "hausgeld", "wohnung"]),
-        (.lebenshaltung, ["lebensmittel", "einkauf", "rewe", "edeka", "aldi", "lidl", "drogerie", "friseur"]),
+    /// Strom-, Gas- und Wärmeanbieter – auch für den Wechsel-Wecker.
+    static let energieBegriffe: [String] = [
+        "strom", "=gas", "erdgas", "gasvertrag", "gaskosten", "gastarif", "energie", "energy", "stadtwerk", "fernwärme", "wärme", "heizöl", "pellets",
+        "grundversorg", "abschlag",
+        "eon", "e on", "enbw", "vattenfall", "rwe", "ewe", "innogy", "westenergie", "yello", "lichtblick",
+        "tibber", "octopus", "polarstern", "eprimo", "e wie einfach", "stromio", "grünwelt", "gasag",
+        "entega", "mainova", "n-ergie", "swm", "enercity", "badenova", "enviam", "süwag", "teag", "drewag",
+        "maingau", "evm", "naturstrom", "ostrom", "rabot", "eins energie", "thüga",
     ]
 
+    private static let wohnenBegriffe: [String] = ["miete", "nebenkosten", "wasser", "heizung", "hausgeld",
+        "wohnung", "hausverwaltung", "müll", "abfall", "schornsteinfeger", "baufinanzierung", "hypothek",
+        "immobilienkredit", "hauskredit", "möbel", "ikea", "putzhilfe", "reinigungskraft"] + energieBegriffe
+
+    /// Reihenfolge ist wichtig: Der erste Treffer gewinnt, spezifischere Regeln stehen vorne
+    /// (z. B. „KFZ-Versicherung“ → Mobilität, „Aldi Talk“ → Handy statt Lebenshaltung).
+    private static let regeln: [(Kategorie, [String])] = [
+        // Vorrang für bekannte Überschneidungen
+        (.gebuehren, ["lohnsteuer", "miles & more", "miles and more"]),
+        (.kommunikation, ["aldi talk", "lidl connect", "edeka smart", "kaufland mobil", "netto mobil",
+                          "penny mobil", "ewe tel", "ewetel"]),
+        (.wohnen, ["mieterverein", "mieterbund"]),
+        (.abos, ["uber one", "wolt plus", "lieferando plus", "zalando plus"]),
+
+        (.gehalt, ["gehalt", "lohn", "bonus", "weihnachtsgeld", "urlaubsgeld", "=rente", "altersrente",
+                   "betriebsrente", "witwenrente", "kindergeld", "elterngeld", "bürgergeld",
+                   "arbeitslosengeld", "krankengeld", "minijob", "nebenjob", "mieteinnahme",
+                   "dividende", "steuererstattung", "rückerstattung"]),
+        (.sparen, ["sparplan", "sparrate", "sparkonto", "sparbuch", "sparziel", "=sparen", "etf", "msci",
+                   "depot", "aktien", "fonds", "bauspar", "lbs", "bhw", "wüstenrot", "schwäbisch hall",
+                   "tagesgeld", "festgeld", "geldmarkt", "rücklage", "notgroschen", "smartvermögen",
+                   "vermögenswirksam", "vwl", "altersvorsorge", "riester", "rürup", "basisrente",
+                   "rentenversicherung", "kapitallebensversicherung", "entgeltumwandlung", "=bav",
+                   "trade republic", "scalable", "=deka", "union investment", "=dws", "krypto", "bitcoin",
+                   "=gold", "investment"]),
+        (.mobilitaet, ["kfz", "auto", "tanken", "tankstelle", "sprit", "benzin", "diesel", "=shell", "=aral",
+                       "=esso", "=jet", "adac", "leasing", "stellplatz", "garage", "parken", "parkhaus",
+                       "parkplatz", "ladestrom", "wallbox", "ladekarte", "ionity",
+                       "deutschlandticket", "d-ticket", "jobticket", "semesterticket", "monatskarte",
+                       "bahn", "=db", "öpnv", "bvg", "mvg", "hvv", "rmv", "vrr", "vrs", "kvb", "vbb", "vgn",
+                       "vvs", "kvv", "dvb", "lvb", "vvo", "rnv", "üstra", "flixbus", "flixtrain",
+                       "tüv", "dekra", "hauptuntersuchung", "werkstatt", "inspektion", "reifen",
+                       "fahrschule", "führerschein", "maut", "vignette", "bußgeld", "strafzettel",
+                       "carsharing", "share now", "free2move", "sixt", "europcar", "mietwagen", "=miles",
+                       "=uber", "taxi", "=lime", "=voi", "fahrrad", "jobrad", "bikeleasing", "e-bike",
+                       "motorrad", "=roller",
+                       "=vw", "volkswagen", "=bmw", "mercedes", "=audi", "skoda", "=seat", "cupra", "opel",
+                       "=ford", "toyota", "hyundai", "=kia", "tesla", "renault", "peugeot", "citroën",
+                       "dacia", "nissan", "mazda", "volvo", "porsche", "=fiat"]),
+        (.gebuehren, ["gez", "rundfunk", "beitragsservice", "ard zdf", "*steuer", "steuerberat",
+                      "steuervorauszahlung", "steuernachzahlung", "kontoführung", "gebühr", "kreditkarte",
+                      "=visa", "mastercard", "=amex", "american express", "schufa", "=ihk", "anwalt",
+                      "notar"]),
+        (.versicherungen, ["versicherung", "versicherer", "haftpflicht", "hausrat", "wohngebäude",
+                           "rechtsschutz", "berufsunfähig", "=bu", "zahnzusatz", "unfallschutz",
+                           "krankenkasse", "krankenzusatz", "=pkv", "=aok", "barmer", "=dak", "=ikk", "=bkk",
+                           "=kkh", "=hek", "=hkk", "techniker",
+                           "allianz", "huk", "=ergo", "axa", "generali", "debeka", "signal iduna", "r+v",
+                           "devk", "vhv", "lvm", "wgv", "gothaer", "zurich", "zürich", "barmenia",
+                           "continentale", "provinzial", "nürnberger", "alte leipziger", "hallesche",
+                           "hansemerkur", "=arag", "roland", "cosmosdirekt", "cosmos direkt", "hannoversche",
+                           "württembergische", "concordia", "helvetia", "baloise", "itzehoer", "getsafe",
+                           "=verti", "da direkt", "allsecur", "adam riese", "swiss life", "asstel",
+                           "mecklenburgische", "die bayerische", "versicherungskammer"]),
+        // Abos vor Handy & Internet, damit „MagentaTV“ oder „GigaTV“ als Abo zählt.
+        (.abos, [
+            // Streaming & Musik
+            "netflix", "disney", "prime", "dazn", "=sky", "=wow", "=rtl", "joyn", "paramount", "magentatv",
+            "magenta tv", "gigatv", "waipu", "zattoo", "crunchyroll", "=mubi", "apple tv", "youtube",
+            "spotify", "deezer", "tidal", "apple music", "amazon music", "soundcloud", "qobuz", "napster",
+            "audible", "storytel", "bookbeat", "nextory", "kindle", "skoobe", "readly", "blinkist",
+            "twitch", "patreon", "steady",
+            // KI-Dienste
+            "claude", "anthropic", "chatgpt", "openai", "=gpt", "gemini", "copilot", "perplexity",
+            "midjourney", "mistral", "=grok", "deepl", "grammarly", "elevenlabs", "=suno", "cursor", "=poe",
+            // Apple, Google, Microsoft & Software
+            "apple one", "icloud", "applecare", "apple arcade", "apple news", "itunes", "google one",
+            "google drive", "google workspace", "google play", "microsoft", "office 365", "m365", "onedrive",
+            "adobe", "creative cloud", "dropbox", "1password", "lastpass", "bitwarden", "=vpn", "nordvpn",
+            "expressvpn", "surfshark", "cyberghost", "proton", "notion", "evernote", "todoist", "canva",
+            "figma", "github", "jetbrains", "setapp", "cleanmymac", "backblaze", "linkedin", "xing",
+            // Spiele
+            "xbox", "game pass", "playstation", "ps plus", "=psn", "nintendo", "=steam", "ea play",
+            "ubisoft", "geforce now",
+            // Lernen, Fitness-Apps, Dating
+            "duolingo", "babbel", "headspace", "=calm", "strava", "komoot", "tinder", "parship",
+            "elitepartner", "bumble",
+            // Zeitung & Zeitschriften
+            "zeitung", "zeitschrift", "magazin", "=spiegel", "die zeit", "zeit online", "=faz", "süddeutsche",
+            "sz plus", "handelsblatt", "bild plus", "welt plus", "tagesspiegel", "=stern", "kicker", "heise",
+            "=taz", "=geo",
+            // Kochboxen
+            "hellofresh", "hello fresh", "cookidoo", "marley spoon", "kochbox",
+            // Allgemein
+            "*abo", "abonnement", "mitglied", "membership", "subscription", "gewerkschaft",
+        ]),
+        (.kommunikation, ["handy", "mobilfunk", "telekom", "magenta", "vodafone", "o2", "telefonica",
+                          "1&1", "1und1", "congstar", "freenet", "mobilcom", "debitel", "klarmobil", "fraenk",
+                          "=blau", "simyo", "winsim", "drillisch", "netzclub", "premiumsim", "smartmobil",
+                          "ay yildiz", "ortel", "lebara", "lyca", "netcologne", "m-net", "pyur",
+                          "tele columbus", "unitymedia", "kabel deutschland", "deutsche glasfaser", "=htp",
+                          "wilhelm.tel", "starlink", "internet", "dsl", "festnetz", "glasfaser", "kabelanschluss",
+                          "telefon", "router", "=sim", "simkarte", "sim-karte", "prepaid", "datenvolumen",
+                          "=lte", "=5g"]),
+        (.freizeit, ["fitx", "mcfit", "clever fit", "john reed", "fitstar", "kieser", "injoy", "elixia",
+                     "wellpass", "egym", "hansefit", "urban sports", "bodystreet", "fitness", "gym",
+                     "verein", "=sport", "sportverein", "sportstudio", "sportclub", "sportkurs",
+                     "klettern", "boulder", "schwimm", "tennis", "yoga", "pilates", "=tanz", "tanzschule",
+                     "tanzkurs", "musikschule", "musikunterricht", "reiten", "reitbeteiligung", "golfclub",
+                     "segeln", "angelschein", "kino", "konzert", "theater", "museum", "festival", "hobby",
+                     "urlaub", "=reise", "=reisen", "ferien", "hotel", "airbnb", "lotto", "eurojackpot",
+                     "dauerkarte", "freizeitpark"]),
+        (.wohnen, wohnenBegriffe),
+        (.lebenshaltung, ["lebensmittel", "einkauf", "supermarkt", "rewe", "edeka", "aldi", "lidl",
+                          "kaufland", "penny", "=netto", "=norma", "tegut", "globus", "denns", "alnatura",
+                          "=bio", "picnic", "flink", "knuspr", "drogerie", "=dm", "rossmann", "budni",
+                          "friseur", "barber", "kosmetik", "lieferando", "=essen", "mittagessen", "kantine",
+                          "restaurant", "bäcker", "metzger", "apotheke", "medikament", "arzt", "physio",
+                          "kita", "kindergarten", "schulgeld", "nachhilfe", "babysitter", "taschengeld",
+                          "kleidung", "schuhe", "haushalt", "tierfutter", "futter", "tierarzt", "haustier",
+                          "hund", "katze", "brille", "kontaktlinse", "zigaretten", "tabak"]),
+    ]
+
+    /// Vorbereitete Begriffe (einmal vereinheitlicht).
+    private enum Art { case wort, wortende, irgendwo }
+    private static let vorbereitet: [(Kategorie, [(Art, String)])] = regeln.map { kategorie, begriffe in
+        (kategorie, begriffe.map(vorbereite))
+    }
+    private static let energieVorbereitet: [(Art, String)] = energieBegriffe.map(vorbereite)
+
+    private static func vorbereite(_ begriff: String) -> (Art, String) {
+        if begriff.hasPrefix("=") { return (.wort, vereinheitlicht(String(begriff.dropFirst()))) }
+        if begriff.hasPrefix("*") { return (.wortende, kompakt(vereinheitlicht(String(begriff.dropFirst())))) }
+        let v = vereinheitlicht(begriff)
+        return kompakt(v).count <= 3 ? (.wort, v) : (.irgendwo, kompakt(v))
+    }
+
+    /// Kleinbuchstaben, Umlaute und Akzente gleich behandelt, Wörter durch genau ein Leerzeichen getrennt.
+    static func vereinheitlicht(_ text: String) -> String {
+        var t = text.lowercased().replacingOccurrences(of: "ß", with: "ss")
+        // „claude.ai“, „blau.de“ → ohne Endung
+        t = t.replacingOccurrences(of: #"\.(de|com|net|org|io|ai|tv|eu|app)\b"#, with: "", options: .regularExpression)
+        // „E.ON“ → „eon“, „C’t“ → „ct“
+        t = t.replacingOccurrences(of: #"[.'’´`]"#, with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "+", with: " plus ")
+        // „ä“, „ae“ und „a“ gleich behandeln (Tippen ohne Umlaute).
+        t = t.folding(options: .diacriticInsensitive, locale: Locale(identifier: "de_DE"))
+        for (a, b) in [("ae", "a"), ("oe", "o"), ("ue", "u")] { t = t.replacingOccurrences(of: a, with: b) }
+        return t.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "&" }).joined(separator: " ")
+    }
+
+    private static func kompakt(_ v: String) -> String { v.replacingOccurrences(of: " ", with: "") }
+
+    private static func trifft(_ begriffe: [(Art, String)], text v: String) -> Bool {
+        let gepolstert = " \(v) "
+        let zusammen = kompakt(v)
+        let woerter = v.split(separator: " ")
+        return begriffe.contains { art, b in
+            switch art {
+            case .wort: return gepolstert.contains(" \(b) ")
+            case .wortende: return woerter.contains { $0.hasSuffix(b) }
+            case .irgendwo: return zusammen.contains(b)
+            }
+        }
+    }
+
     static func vorschlag(fuer name: String) -> Kategorie? {
-        let n = name.lowercased()
-        guard n.count >= 2 else { return nil }
-        // Kurze Begriffe (ETF, GEZ, O2 …) nur als ganzes Wort – sonst wäre „Netflix“ ein ETF.
-        let woerterImNamen = Set(n.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "&" }).map(String.init))
-        func passt(_ begriff: String) -> Bool {
-            begriff.count <= 3 ? woerterImNamen.contains(begriff) : n.contains(begriff)
-        }
-        for (kategorie, begriffe) in regeln where begriffe.contains(where: passt) {
-            return kategorie
-        }
-        return nil
+        let v = vereinheitlicht(name)
+        guard kompakt(v).count >= 2 else { return nil }
+        return vorbereitet.first { trifft($0.1, text: v) }?.0
+    }
+
+    /// Strom-, Gas- oder Wärmevertrag („E.ON“, „Stadtwerke“, „Gas-Abschlag“ …).
+    static func istEnergie(_ name: String) -> Bool {
+        trifft(energieVorbereitet, text: vereinheitlicht(name))
     }
 }
 
@@ -46,8 +197,9 @@ extension Posten {
     var istTypischWechselbar: Bool {
         guard art == .ausgabe, !istEinmalig else { return false }
         if kategorie == .kommunikation || kategorie == .versicherungen { return true }
+        if KategorieErkennung.istEnergie(name) { return true }
         let n = name.lowercased()
-        return ["strom", "gas", "energie", "internet", "dsl", "handy", "mobilfunk", "versicherung", "kfz-vers"]
+        return ["internet", "dsl", "handy", "mobilfunk", "versicherung", "kfz-vers"]
             .contains { n.contains($0) }
     }
 

@@ -337,6 +337,35 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertNil(KategorieErkennung.vorschlag(fuer: "Xyz"))
     }
 
+    func testKategorieErkennungBekannteAnbieter() {
+        let erwartet: [(String, Kategorie)] = [
+            ("Claude", .abos), ("Claude Pro", .abos), ("claude.ai", .abos), ("Chat GPT", .abos),
+            ("ChatGPT Plus", .abos), ("Disney+", .abos), ("RTL+", .abos), ("Apple TV+", .abos),
+            ("PS Plus", .abos), ("Zeitungsabo", .abos), ("MagentaTV", .abos), ("Audible", .abos),
+            ("eon", .wohnen), ("E.ON", .wohnen), ("E-ON Strom", .wohnen), ("Vattenfall", .wohnen),
+            ("Octopus Energy", .wohnen), ("Gaskosten", .wohnen),
+            ("Allianz", .versicherungen), ("HUK-Coburg", .versicherungen), ("R+V", .versicherungen),
+            ("Risikolebensversicherung", .versicherungen), ("Rentenversicherung", .sparen),
+            ("Aldi Talk", .kommunikation), ("Magenta Zuhause", .kommunikation), ("congstar", .kommunikation),
+            ("Lohnsteuerhilfe", .gebuehren), ("Kirchensteuer", .gebuehren), ("Kontofuhrung", .gebuehren),
+            ("Rente", .gehalt), ("Nettogehalt", .gehalt), ("Netto", .lebenshaltung),
+            ("Kindergarten", .lebenshaltung), ("TUV", .mobilitaet), ("Tiefgarage", .mobilitaet),
+        ]
+        for (name, kategorie) in erwartet {
+            XCTAssertEqual(KategorieErkennung.vorschlag(fuer: name), kategorie, name)
+        }
+        // Keine Fehltreffer durch Wortteile
+        for name in ["Espresso", "Transport", "Preiserhöhung", "Ergotherapie", "Zauberkasten", "Gastro", "Normal"] {
+            XCTAssertNil(KategorieErkennung.vorschlag(fuer: name), name)
+        }
+    }
+
+    func testEnergieanbieterSindWechselbar() {
+        XCTAssertTrue(posten("E.ON", .ausgabe, 80).istTypischWechselbar)
+        XCTAssertTrue(posten("Vattenfall", .ausgabe, 80).istTypischWechselbar)
+        XCTAssertFalse(posten("Gastro", .ausgabe, 80).istTypischWechselbar)
+    }
+
     func testWechselWeckerMonatlicherVertrag() {
         var strom = posten("Strom", .ausgabe, 80)
         let jetzt = Monate.index(jahr: 2027, monat: 6)
