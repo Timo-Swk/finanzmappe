@@ -134,6 +134,12 @@ Verlauf ohne „Abgeschlossen“-Schalter (Kontostand eintragen = abgeschlossen)
 bei monatlichen Verträgen ohne Mindestlaufzeit (Versicherungen …) startet die Jahresfrist beim Anlegen
 (`Store.vergleichsFristStarten` setzt `geprueftAm`), Rücklagen-Warnung im Ausblick nur, wenn sie nicht schon in
 „Gerade wichtig“ steht, Einstellungen ohne „Info“-Abschnitt.
+Menüleiste (31.10.2026, **nicht überladen**): Symbol + freier Betrag, ein „•“ dahinter, sobald im Fenster etwas zu tun ist
+(`MenueleistenSymbol`, `GeradeWichtig.stehtEtwasAn`). Fenster: „Bis Monatsende gehen noch … ab“ (Abbuchungen mit festem Tag),
+genau **ein** Punkt zum Erledigen (Monatsabschluss, sonst wichtigster Hinweis aus „Gerade wichtig“ ohne Einrichtung),
+„Seltene Zahlungen“ (nur nicht-monatliche, wie bei Mitteilungen), Schnelleingabe. Hinweise werden für Übersicht und
+Menüleiste gemeinsam in `Ansichten/GeradeWichtig.swift` gerechnet (`DynamicProperty`, Ziele über `HinweisZiel`;
+Bereichswechsel aus der Menüleiste per Notification `.zeigeBereich`).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

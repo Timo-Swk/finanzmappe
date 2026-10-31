@@ -95,6 +95,9 @@ struct RootView: View {
                 editor = EditorAuftrag(posten: p, istNeu: false)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .zeigeBereich)) { n in
+            if let b = n.object as? Bereich { auswahl = b }
+        }
         .background(Color.clear.sheet(item: $abschluss) { a in
             MonatsabschlussBlatt(jahr: a.jahr, monat: a.monat)
         })

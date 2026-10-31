@@ -5,40 +5,26 @@ import AppKit
 struct MenueleistenView: View {
     @Environment(Store.self) private var store
     @Environment(\.openWindow) private var openWindow
-    private let autoAbschlussTage = Store.autoAbschlussTage
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
-    /// Wie in der Übersicht: „Ausblenden“ beim automatischen Abschluss gilt auch hier.
-    @AppStorage("ausgeblendeterAbschlussHinweis") private var abschlussAusgeblendet = ""
+    /// Dieselben Hinweise wie „Gerade wichtig“ in der Übersicht.
+    private var wichtig = GeradeWichtig()
     @State private var giroText = ""
     @State private var tagesgeldText = ""
     @State private var schnellText = ""
     @State private var angelegt: String?
 
-    /// Monat, der gerade abgeschlossen werden sollte: offener/unvollständiger Vormonat
-    /// oder – am letzten Tag – der laufende Monat.
-    private var abschlussZiel: MonatsEintrag? {
-        if let h = store.abschlussHinweis(nachTagen: autoAbschlussTage) {
-            switch h {
-            case .offen(let e, _): return e
-            case .automatisch(let e): return abschlussAusgeblendet == e.id ? nil : e
-            }
-        }
-        let heute = Monate.heute()
-        if Monate.resttage() == 0 {
-            let e = store.eintrag(jahr: heute.jahr, monat: heute.monat)
-            if e?.abgeschlossen != true {
-                return e ?? MonatsEintrag(id: Monate.schluessel(jahr: heute.jahr, monat: heute.monat))
-            }
-        }
-        return nil
-    }
-
     var body: some View {
         let k = store.kennzahlen
         let heute = Monate.heute()
-        let naechste = store.daten.posten.naechsteBuchungen()
-        let ziel = abschlussZiel
+        // Monatliche Abbuchungen laufen von selbst – einzeln gezeigt werden nur die seltenen (wie bei den Mitteilungen).
+        let seltene = store.daten.posten.anstehendeJahreszahlungen()
+        let nochAb = store.daten.posten.naechsteBuchungen(monate: 1)
+            .filter { $0.monat == heute.monat && $0.jahr == heute.jahr }
+            .reduce(0.0) { $0 + $1.betrag }
+        let ziel = wichtig.abschlussZiel
+        // Höchstens ein Punkt zum Erledigen: der Monatsabschluss, sonst der wichtigste Hinweis.
+        let hinweis = ziel == nil ? wichtig.fuerMenueleiste(gehe: gehe).first : nil
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -59,30 +45,35 @@ struct MenueleistenView: View {
                     .font(.zahl(32))
                     .monospacedDigit()
                     .foregroundStyle(k.frei >= 0 ? Theme.akzentText : Theme.fehler)
-                Text("≈ \((k.frei / Double(Monate.anzahlTage(jahr: heute.jahr, monat: heute.monat))).euro) pro Tag")
+                Text(nochAb > 0 ? "Bis Monatsende gehen noch \(nochAb.euroGerundet) ab" : "Bis Monatsende keine Abbuchungen mehr")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.gedaempft)
+                    .help("Alle geplanten Abbuchungen mit festem Tag von heute bis zum Monatsende.")
             }
 
             if let ziel {
                 abschlussBereich(ziel)
+            } else if let hinweis {
+                hinweisBereich(hinweis)
             }
 
             Divider()
 
             VStack(alignment: .leading, spacing: 9) {
-                Text("ALS NÄCHSTES")
+                Text("SELTENE ZAHLUNGEN")
                     .font(.system(size: 11, weight: .semibold))
                     .tracking(0.6)
                     .foregroundStyle(Theme.leise)
-                if naechste.isEmpty {
-                    LeerHinweis(text: "Keine anstehenden Abbuchungen.")
+                if seltene.isEmpty {
+                    LeerHinweis(text: "Keine Jahres- oder Einmalzahlungen in den nächsten 12 Monaten.")
                 }
-                ForEach(Array(naechste.prefix(3))) { b in
+                ForEach(Array(seltene.prefix(3))) { b in
+                    // Ohne festen Tag zählt nur der Monat.
+                    let bald = b.posten.tag != nil && tageBis(b.datum) <= 1
                     HStack(spacing: 10) {
-                        Text(wann(b.datum))
-                            .font(.system(size: 12, weight: tageBis(b.datum) <= 1 ? .semibold : .regular))
-                            .foregroundStyle(tageBis(b.datum) <= 1 ? Theme.ruecklagen : Theme.gedaempft)
+                        Text(b.posten.tag == nil ? b.datum.formatted(.dateTime.month(.abbreviated).locale(Monate.deutsch)) : wann(b.datum))
+                            .font(.system(size: 12, weight: bald ? .semibold : .regular))
+                            .foregroundStyle(bald ? Theme.ruecklagen : Theme.gedaempft)
                             .frame(width: 58, alignment: .leading)
                         Text(b.posten.anzeigeName)
                             .font(.system(size: 13))
@@ -151,6 +142,59 @@ struct MenueleistenView: View {
         .frame(width: 340)
     }
 
+    // MARK: Wichtigster Hinweis
+
+    private func hinweisBereich(_ h: Hinweis) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: h.symbol)
+                    .foregroundStyle(h.farbe)
+                Text(h.titel)
+                    .font(.system(size: 13, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(h.text)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.gedaempft)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Button(action: h.aktion) {
+                    Text(h.knopf).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.akzent)
+                if let neben = h.nebenKnopf, let nebenAktion = h.nebenAktion {
+                    Button(neben, action: nebenAktion)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.gedaempft)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(h.farbe.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .help(h.hilfe ?? h.titel)
+    }
+
+    /// Knöpfe, die nicht direkt etwas erledigen, führen ins Hauptfenster.
+    private func gehe(_ ziel: HinweisZiel) {
+        oeffnen()
+        switch ziel {
+        case .bereich(let b):
+            NotificationCenter.default.post(name: .zeigeBereich, object: b)
+        case .aboCheck:
+            // Der Abo-Check steht in der Übersicht unter „Gerade wichtig“.
+            NotificationCenter.default.post(name: .zeigeBereich, object: Bereich.uebersicht)
+        case .posten(let id):
+            NotificationCenter.default.post(name: .bearbeitePosten, object: id)
+        case .postenListe(let art):
+            UserDefaults.standard.set(art.rawValue, forKey: "postenReiter")
+            NotificationCenter.default.post(name: .zeigeBereich, object: Bereich.posten)
+        case .abschluss(let schluessel):
+            NotificationCenter.default.post(name: .monatAbschliessen, object: schluessel)
+        }
+    }
+
     // MARK: Monatsabschluss in 20 Sekunden
 
     private func abschlussBereich(_ e: MonatsEintrag) -> some View {
@@ -201,7 +245,7 @@ struct MenueleistenView: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 13))
                 .onSubmit {
-                    if let ziel = abschlussZiel { abschliessen(ziel) }
+                    if let ziel = wichtig.abschlussZiel { abschliessen(ziel) }
                 }
         }
     }
@@ -232,5 +276,22 @@ struct MenueleistenView: View {
         case 1: return "morgen"
         default: return datum.formatted(.dateTime.day().month(.abbreviated).locale(Monate.deutsch))
         }
+    }
+}
+
+/// Symbol und frei verfügbarer Betrag in der Menüleiste – mit einem Punkt dahinter, sobald im Fenster
+/// etwas zu erledigen ist (Monatsabschluss oder ein Hinweis aus „Gerade wichtig“).
+struct MenueleistenSymbol: View {
+    @Environment(Store.self) private var store
+    private var wichtig = GeradeWichtig()
+    /// Neu rechnen beim Tageswechsel, damit der Punkt z. B. am Monatsersten auch ohne Änderung erscheint.
+    @State private var tag = Monate.heute().tag
+
+    var body: some View {
+        Text("\(Image(systemName: "chart.bar.fill")) \(store.kennzahlen.frei.euroGerundet)\(wichtig.stehtEtwasAn ? " •" : "")")
+            .id(tag)
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                tag = Monate.heute().tag
+            }
     }
 }

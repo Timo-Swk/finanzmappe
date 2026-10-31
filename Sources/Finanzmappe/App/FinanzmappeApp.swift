@@ -7,6 +7,8 @@ extension Notification.Name {
     static let bearbeitePosten = Notification.Name("finanzmappe.bearbeitePosten")
     /// Öffnet den Monatsabschluss (object: Monatsschlüssel „JJJJ-MM“ oder nil = Vormonat).
     static let monatAbschliessen = Notification.Name("finanzmappe.monatAbschliessen")
+    /// Wechselt im Hauptfenster in einen Bereich (object: Bereich) – z. B. aus der Menüleiste.
+    static let zeigeBereich = Notification.Name("finanzmappe.zeigeBereich")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -80,7 +82,8 @@ struct FinanzmappeApp: App {
                 .environment(store)
                 .environment(updater)
         } label: {
-            Text("\(Image(systemName: "chart.bar.fill")) \(store.kennzahlen.frei.euroGerundet)")
+            MenueleistenSymbol()
+                .environment(store)
         }
         .menuBarExtraStyle(.window)
     }
