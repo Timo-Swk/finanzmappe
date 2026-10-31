@@ -10,8 +10,6 @@ enum Schnelleingabe {
         var posten: Posten
         /// Ein Betrag wurde gefunden.
         var betragErkannt: Bool
-        /// Nur ein mehrdeutiger Anbieter („ADAC 120 jährlich“): Er steht im Anbieter-Feld, der Editor fragt noch „Wofür?“.
-        var fehltZweck: Bool { posten.name.isEmpty && !posten.anbieter.isEmpty }
         /// Name und Betrag sind da – Enter kann direkt speichern.
         var vollstaendig: Bool { betragErkannt && !posten.name.isEmpty }
 
@@ -155,15 +153,10 @@ enum Schnelleingabe {
 
         let r = rhythmus ?? .monatlich
         var p = Posten(name: name, art: art, kategorie: kategorie, betrag: betrag ?? 0, rhythmus: r, tag: tag)
-        // Anbieter gehört ins eigene Feld: „ADAC Kfz-Versicherung“ → Kfz-Versicherung · ADAC; „ADAC“ allein → Wofür?
-        if art == .ausgabe {
-            if let t = ZweckErkennung.aufteilen(name) {
-                p.name = t.zweck
-                p.anbieter = t.anbieter
-            } else if ZweckErkennung.istNurAnbieter(name, kategorie: kategorie) {
-                p.anbieter = name
-                p.name = ""
-            }
+        // Anbieter gehört ins eigene Feld: „ADAC Kfz-Versicherung“ → Kfz-Versicherung · ADAC
+        if art == .ausgabe, let t = ZweckErkennung.aufteilen(name) {
+            p.name = t.zweck
+            p.anbieter = t.anbieter
         }
         let jetzt = Monate.index(jahr: heute.jahr, monat: heute.monat)
         switch r {

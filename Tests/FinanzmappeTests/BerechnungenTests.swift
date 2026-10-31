@@ -466,6 +466,31 @@ final class BerechnungenTests: XCTestCase {
         }
     }
 
+    func testAnbieterVorschlaegeZurBezeichnung() {
+        XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: "Strom").contains("E.ON"))
+        XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: "Gas").contains("Vattenfall"))
+        XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: "Kfz-Versicherung").contains("ADAC"))
+        XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: "Hausratversicherung").contains("Allianz"))
+        XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: "Handyvertrag").contains("Telekom"))
+        XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: "Kreditkarte").contains("DKB"))
+        XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: "Leasing").contains("VW Bank"))
+        for name in ["Netflix", "Miete", "Kfz-Steuer", "Gastro", ""] {
+            XCTAssertTrue(AnbieterVorschlag.bekannte(fuer: name).isEmpty, name)
+        }
+        // Eigene Anbieter mit gleicher Kategorie zuerst, höchstens fünf Knöpfe
+        var eigene = posten("Haftpflicht", .ausgabe, 5)
+        eigene.kategorie = .versicherungen
+        eigene.anbieter = "Musterversicherer"
+        let k = AnbieterVorschlag.knoepfe(name: "Hausrat", kategorie: .versicherungen, eingabe: "", posten: [eigene])
+        XCTAssertEqual(k.first, "Musterversicherer")
+        XCTAssertEqual(k.count, 5)
+        // Beim Tippen filtern, fertig eingetragen → keine Knöpfe mehr
+        XCTAssertEqual(AnbieterVorschlag.knoepfe(name: "Strom", kategorie: .wohnen, eingabe: "vat", posten: []), ["Vattenfall"])
+        XCTAssertEqual(AnbieterVorschlag.knoepfe(name: "Strom", kategorie: .wohnen, eingabe: "e.on", posten: []), [])
+        // Passt nichts zur Bezeichnung, sucht die App in allen bekannten Anbietern.
+        XCTAssertEqual(AnbieterVorschlag.knoepfe(name: "Sonstwas", kategorie: .sonstiges, eingabe: "Vatt", posten: []), ["Vattenfall"])
+    }
+
     func testKeineRatenFrageBeiSteuerKreditkarteVersicherung() {
         for name in ["Finanzamt", "Kreditkarte", "Kfz-Versicherung", "Kfz-Steuer", "Kontoführung"] {
             XCTAssertFalse(posten(name, .ausgabe, 10).deutetAufLaufzeit, name)

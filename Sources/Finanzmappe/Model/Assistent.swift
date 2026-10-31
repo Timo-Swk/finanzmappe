@@ -193,10 +193,11 @@ enum KategorieErkennung {
     }
 }
 
-// MARK: - „Wofür?“ bei Anbietern mit mehreren Produkten
+// MARK: - Anbieter mit mehreren Produkten
 
-/// Bei Namen wie „ADAC“ oder „Allianz“ ist unklar, wofür gezahlt wird. Der Editor fragt dann „Wofür?“
-/// mit passenden Knöpfen; die Antwort landet in der vorhandenen Notiz (kein neues Feld).
+/// Anbieter wie „ADAC“ oder „Allianz“ verkaufen mehreres. Gebraucht wird das noch, um „ADAC Kfz-Versicherung“ in
+/// Bezeichnung + Anbieter zu trennen und um Posten der früheren Form (Zweck in der Notiz) umzustellen.
+/// Die Rückfrage „Wofür?“ im Editor gibt es seit v2.0.28 nicht mehr (Timo: Bezeichnung kommt zuerst).
 enum ZweckErkennung {
     struct Zweck: Hashable {
         let text: String
@@ -301,11 +302,6 @@ enum ZweckErkennung {
         return []
     }
 
-    /// Der Text ist nur ein Anbietername, der mehrere Produkte hat („ADAC“, „Allianz“, „E.ON“).
-    static func istNurAnbieter(_ name: String, kategorie: Kategorie? = nil) -> Bool {
-        !zwecke(fuer: name, kategorie: kategorie).isEmpty
-    }
-
     /// Trennt Anbieter und Zweck, wenn beides im Namen steht: „ADAC Kfz-Versicherung“ → („Kfz-Versicherung“, „ADAC“).
     /// Nur bekannte mehrdeutige Anbieter und keine Abo-Produktnamen; sonst `nil`.
     static func aufteilen(_ name: String) -> (zweck: String, anbieter: String)? {
@@ -377,6 +373,94 @@ extension AppDaten {
             }
         }
         return geaendert
+    }
+}
+
+// MARK: - Anbieter vorschlagen
+
+/// Zur Bezeichnung passende Anbieter als Knöpfe unter dem Feld „Anbieter“: „Strom“ → E.ON, Vattenfall, EnBW …
+/// Eigene Anbieter (aus anderen Posten) stehen vorne. Nur allgemeine Firmennamen, keine persönlichen Daten.
+enum AnbieterVorschlag {
+    private static let energie = ["E.ON", "Vattenfall", "EnBW", "Stadtwerke", "Octopus Energy", "Tibber", "LichtBlick",
+        "Yello", "E wie einfach", "eprimo", "Polarstern", "Naturstrom", "Ostrom", "Rabot Energy", "RWE", "EWE",
+        "Mainova", "N-ERGIE", "SWM", "enercity", "GASAG", "Grünwelt", "ENTEGA", "badenova"]
+    private static let versicherer = ["HUK-COBURG", "Allianz", "AXA", "ERGO", "Generali", "DEVK", "R+V", "VHV",
+        "LVM", "WGV", "Gothaer", "Zurich", "Provinzial", "Württembergische", "Signal Iduna", "Debeka", "Barmenia",
+        "Continentale", "HanseMerkur", "ARAG", "Roland", "CosmosDirekt", "Nürnberger", "Alte Leipziger",
+        "Hallesche", "Concordia", "Helvetia", "Baloise", "Itzehoer", "Getsafe", "andsafe", "wefox", "Adam Riese"]
+    private static let kfz = ["HUK-COBURG", "ADAC", "Allianz", "HUK24", "DEVK", "Verti", "VHV", "R+V", "AXA",
+        "CosmosDirekt", "DA Direkt", "Allsecur", "WGV", "LVM", "Generali", "Itzehoer"]
+    private static let krankenkassen = ["Techniker", "AOK", "Barmer", "DAK", "IKK classic", "KKH", "hkk", "HEK",
+        "Debeka", "Allianz", "Signal Iduna"]
+    private static let telefon = ["Telekom", "Vodafone", "O2", "1&1", "congstar", "freenet", "fraenk", "Aldi Talk",
+        "blau", "winSIM", "Lidl Connect", "PYUR", "NetCologne", "M-net", "Deutsche Glasfaser", "Starlink"]
+    private static let banken = ["Sparkasse", "Volksbank", "ING", "DKB", "Commerzbank", "comdirect", "Deutsche Bank",
+        "Postbank", "N26", "Consorsbank", "Targobank", "Santander", "HypoVereinsbank", "C24"]
+    private static let autobanken = ["VW Bank", "BMW Bank", "Mercedes-Benz Bank", "Toyota Financial Services",
+        "Santander", "Bank11", "Audi Bank", "Ayvens", "Hyundai Capital", "Renault Bank"]
+    private static let fitness = ["FitX", "McFit", "clever fit", "Urban Sports Club", "EGYM Wellpass", "John Reed",
+        "Fitness First", "Kieser"]
+
+    /// Reihenfolge zählt: spezifische Zwecke zuerst („Kfz-Versicherung“ vor „Versicherung“).
+    private static let gruppen: [([String], [String])] = [
+        (["kfzversicherung", "kfzhaftpflicht", "autoversicherung", "motorradversicherung", "teilkasko", "vollkasko"], kfz),
+        (["krankenkasse", "krankenversicherung", "pflegeversicherung", "zahnzusatz", "krankenzusatz"], krankenkassen),
+        (["versicherung", "haftpflicht", "hausrat", "rechtsschutz", "unfall", "berufsunf", "wohngebäude"], versicherer),
+        (["strom", "=gas", "gasvertrag", "erdgas", "energie", "fernwärme", "abschlag"], energie),
+        (["handy", "mobilfunk", "internet", "=dsl", "festnetz", "telefon", "glasfaser", "router", "=sim"], telefon),
+        (["leasing", "autofinanzierung", "autokredit", "fahrzeugfinanzierung"], autobanken),
+        (["kredit", "darlehen", "finanzierung", "konto", "kreditkarte", "dispo"], banken),
+        (["fitness", "=gym", "studio"], fitness),
+    ]
+
+    private static func passt(_ begriff: String, _ v: String) -> Bool {
+        if begriff.hasPrefix("=") {
+            return " \(v) ".contains(" \(KategorieErkennung.vereinheitlicht(String(begriff.dropFirst()))) ")
+        }
+        return v.replacingOccurrences(of: " ", with: "").contains(KategorieErkennung.vereinheitlicht(begriff)
+            .replacingOccurrences(of: " ", with: ""))
+    }
+
+    /// Bekannte Anbieter für diese Bezeichnung (leer, wenn nichts passt).
+    static func bekannte(fuer name: String) -> [String] {
+        let v = KategorieErkennung.vereinheitlicht(name)
+        guard !v.isEmpty else { return [] }
+        return gruppen.first { gruppe in gruppe.0.contains { passt($0, v) } }?.1 ?? []
+    }
+
+    /// Knöpfe unter „Anbieter“: eigene Anbieter mit gleicher Kategorie bzw. gleichem Zweck zuerst, dann bekannte.
+    /// Beim Tippen (`eingabe`) nur passende – ist der Anbieter schon vollständig eingetragen, keine.
+    static func knoepfe(name: String, kategorie: Kategorie, eingabe: String, posten: [Posten],
+                        ohne id: UUID? = nil, anzahl: Int = 5) -> [String] {
+        let e = KategorieErkennung.vereinheitlicht(eingabe)
+        guard !e.isEmpty || !KategorieErkennung.vereinheitlicht(name).isEmpty else { return [] }
+        let bekannt = bekannte(fuer: name)
+        let eigene = posten
+            .filter { $0.id != id && !$0.anbieter.isEmpty && $0.art == .ausgabe }
+            .filter { p in
+                let a = KategorieErkennung.vereinheitlicht(p.anbieter)
+                return (p.kategorie == kategorie && kategorie != .sonstiges) || bekannt.contains { KategorieErkennung.vereinheitlicht($0) == a }
+            }
+            .map(\.anbieter)
+        var liste: [String] = []
+        var gesehen = Set<String>()
+        for a in eigene + bekannt {
+            let key = KategorieErkennung.vereinheitlicht(a)
+            if gesehen.insert(key).inserted { liste.append(a) }
+        }
+        guard !e.isEmpty else { return Array(liste.prefix(anzahl)) }
+        let kompakt = e.replacingOccurrences(of: " ", with: "")
+        let beginnt: (String) -> Bool = {
+            KategorieErkennung.vereinheitlicht($0).replacingOccurrences(of: " ", with: "").hasPrefix(kompakt)
+        }
+        // Passt nichts zur Bezeichnung, in allen bekannten Anbietern suchen.
+        var treffer = liste.filter(beginnt)
+        if treffer.isEmpty {
+            let alle = posten.map(\.anbieter).filter { !$0.isEmpty } + gruppen.flatMap { $0.1 }
+            for a in alle where beginnt(a) && !treffer.contains(a) { treffer.append(a) }
+        }
+        if treffer.contains(where: { KategorieErkennung.vereinheitlicht($0) == e }) { return [] }
+        return Array(treffer.prefix(anzahl))
     }
 }
 

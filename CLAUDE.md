@@ -76,20 +76,17 @@ Felder `geprueftAm`/`wechselWecker`), Kategorie-Erkennung beim Tippen (`Kategori
 → Abos, Energieanbieter → Wohnen; Schreibweisen vereinheitlicht: Umlaute, „E.ON“ = „eon“, „+“ = „plus“; kurze Begriffe
 und „=wort“ nur als ganzes Wort, „*wort“ = Wortende; erster Treffer gewinnt, Vorrang-Regeln oben; **keine neuen
 Kategorien** – Timo will es übersichtlich, 31.10.2026; Energieanbieter aktivieren auch den Wechsel-Wecker).
-Bezeichnung + Anbieter (Timo, 31.10.2026, ab v2.0.27): **Bezeichnung = wofür** („Kfz-Versicherung“), optionales Feld
-`Posten.anbieter` (nur Ausgaben) = Vertragspartner („ADAC“). Steht nur ein mehrdeutiger Anbieter (ADAC, Allianz, Telekom,
-Stadtwerke, Sparkasse …, `ZweckErkennung.istNurAnbieter`) in der Bezeichnung, schlägt der Editor „Wofür zahlst du?“ mit
-Knöpfen vor; ein Klick schiebt den Anbieter ins eigene Feld. „ADAC Kfz-Versicherung“ wird beim Anlegen getrennt
+Bezeichnung + Anbieter (Timo, 31.10.2026, ab v2.0.27/28): **Bezeichnung = wofür** („Kfz-Versicherung“), optionales Feld
+`Posten.anbieter` (nur Ausgaben) = Vertragspartner („ADAC“). Unter „Anbieter“ schlägt der Editor passende Anbieter als
+Knöpfe vor (`AnbieterVorschlag`: „Strom“ → E.ON, Vattenfall …; eigene Anbieter gleicher Kategorie zuerst; beim Tippen
+gefiltert, max. 5). **Kein „Wofür?“ mehr** (Timo: die Richtung ist Zweck → Anbieter, nicht umgekehrt) – steht nur ein
+Anbieter in der Bezeichnung, bleibt das ohne Rückfrage so. „ADAC Kfz-Versicherung“ wird beim Anlegen still getrennt
 (`ZweckErkennung.aufteilen`, nicht bei Abo-Produktnamen wie „Amazon Prime“). `Posten.anzeigeName` = „Kfz-Versicherung · ADAC“
-überall (Listen, Hinweise, Mitteilungen, Rückgängig-Texte). Alte Form (Name = Anbieter, Zweck in `notiz`) stellt
-`AppDaten.anbieterUmstellen` beim Laden/Import einmalig um (Sicherung „vor-Anbieter“ vorher). Schnelleingabe: nur Anbieter
-+ Betrag → Anbieter-Feld, Editor fragt nach dem Zweck. Unbekannte Versicherer: Knöpfe bei Kategorie Versicherungen.
-Umbenennen in einen Anbieter („Hausratversicherung“ → „andsafe“): alter Name bleibt Bezeichnung, neuer wird Anbieter.
-Einnahmen/Sparen haben keine Kategorie-Auswahl (fest `standardKategorie`, `bereinigt`). Telefon-Knöpfe: Mobilfunk / Internet / TV. Automarken/Auto-Banken
-(„Toyota Financial Services“, „VW Bank“): Finanzierung / Leasing / Kfz-Versicherung / Werkstatt; `deutetAufLaufzeit` prüft
-Name **und** Notiz (Laufzeit-Frage in der Checkliste), aber nicht bei Finanzamt/Kreditkarte/Versicherung/Steuer (`keineLaufzeit`). Banken (auch unbekannte: Wort endet auf „bank“/„sparkasse“): Kredit /
-Finanzierung / Kontoführung / Kreditkarte. Höchstens 4–5 Knöpfe je Anbieter, Rest tippt man selbst (Timo: nicht
-überkomplizieren). Kfz-Steuer bleibt bei Mobilität (Timo, 31.10.2026: Autokosten zusammen). Logik dazu in `Model/Assistent.swift`.
+überall (Listen, Hinweise, Mitteilungen, Rückgängig-Texte). Alte Form (Name = Anbieter, Zweck in `notiz`, aus v2.0.23–26)
+stellt `AppDaten.anbieterUmstellen` beim Laden/Import einmalig um (Sicherung „vor-Anbieter“ vorher); dafür bleibt
+`ZweckErkennung.zwecke` erhalten. Einnahmen/Sparen haben keine Kategorie-Auswahl (fest `standardKategorie`, `bereinigt`).
+`deutetAufLaufzeit` prüft Name **und** Notiz (Laufzeit-Frage in der Checkliste), aber nicht bei
+Finanzamt/Kreditkarte/Versicherung/Steuer (`keineLaufzeit`). Kfz-Steuer bleibt bei Mobilität (Timo, 31.10.2026: Autokosten zusammen). Logik dazu in `Model/Assistent.swift`.
 Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
 Posten mit `gehoertZu`, wird per `synchronisiereSchlussrate` mitgeführt und mit gelöscht). Alternativ
 Anschlussfinanzierung (`SchlussrateZahlung.anschluss`): verknüpfter **Monats**posten ab Fälligkeitsmonat

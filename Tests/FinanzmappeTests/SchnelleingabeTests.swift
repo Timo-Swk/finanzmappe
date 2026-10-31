@@ -66,9 +66,7 @@ final class SchnelleingabeTests: XCTestCase {
         XCTAssertEqual(tuev.posten.jahr, 2027)
         XCTAssertEqual(tuev.posten.name, "Prüfung")
         let o2 = try verstehe("O2 19,99 zum 1.")
-        // O2 hat mehrere Produkte: Anbieter-Feld, Bezeichnung fragt der Editor.
-        XCTAssertEqual(o2.posten.anbieter, "O2")
-        XCTAssertEqual(o2.posten.name, "")
+        XCTAssertEqual(o2.posten.name, "O2")
         XCTAssertEqual(o2.posten.tag, 1)
         let ab = try verstehe("Sparplan 100 ab Januar")
         XCTAssertEqual(ab.posten.art, .sparen)
@@ -82,11 +80,11 @@ final class SchnelleingabeTests: XCTestCase {
         XCTAssertNil(Schnelleingabe.verstehe("   ", heute: heute))
     }
 
-    func testMehrdeutigerAnbieterGehtInDenEditor() throws {
+    func testAnbieterUndZweckWerdenGetrennt() throws {
+        // Nur ein Anbieter: keine Rückfrage, wird so angelegt.
         let e = try verstehe("ADAC 120 jährlich")
-        XCTAssertTrue(e.fehltZweck)
-        XCTAssertFalse(e.vollstaendig)
-        XCTAssertEqual(e.posten.anbieter, "ADAC")
+        XCTAssertTrue(e.vollstaendig)
+        XCTAssertEqual(e.posten.name, "ADAC")
         let kfz = try verstehe("ADAC Kfz-Versicherung 120 jährlich")
         XCTAssertTrue(kfz.vollstaendig)
         XCTAssertEqual(kfz.posten.name, "Kfz-Versicherung")

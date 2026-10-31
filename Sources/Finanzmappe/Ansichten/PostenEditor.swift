@@ -47,57 +47,21 @@ struct PostenEditor: View {
         _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
         _schlussrateText = State(initialValue: posten.schlussrate.map { Zahl.text($0) } ?? "")
         self.istNeu = istNeu
-        alterName = posten.name
-        alteKategorie = posten.kategorie
         // Kommt der Posten schon vorausgefüllt (z. B. aus der Schnelleingabe der Menüleiste), braucht es keine zweite.
         zeigeSchnelleingabe = istNeu && posten.name.isEmpty && posten.anbieter.isEmpty && posten.betrag == 0
     }
 
-    /// Name beim Öffnen – beim Umbenennen in einen Anbieter („Hausratversicherung“ → „andsafe“) bleibt er die Bezeichnung.
-    private let alterName: String
-    private let alteKategorie: Kategorie
     private let zeigeSchnelleingabe: Bool
 
     private var betrag: Double? { Zahl.wert(betragText) }
 
     private func ohneRand(_ t: String) -> String { t.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// In der Bezeichnung steht nur ein mehrdeutiger Anbieter („ADAC“) und das Anbieter-Feld ist leer.
-    private var nameIstAnbieter: Bool {
-        posten.art == .ausgabe && ohneRand(posten.anbieter).isEmpty
-            && ZweckErkennung.istNurAnbieter(posten.name, kategorie: posten.kategorie)
-    }
-
-    /// Knöpfe „Wofür?“ bei Anbietern mit mehreren Produkten (ADAC, Allianz, Telekom …).
-    private var zwecke: [ZweckErkennung.Zweck] {
+    /// Knöpfe unter „Anbieter“: zur Bezeichnung passende Anbieter, eigene zuerst, beim Tippen gefiltert.
+    private var anbieterKnoepfe: [String] {
         guard posten.art == .ausgabe else { return [] }
-        let name = ohneRand(posten.name)
-        var liste: [ZweckErkennung.Zweck]
-        if nameIstAnbieter {
-            liste = ZweckErkennung.zwecke(fuer: name, kategorie: posten.kategorie)
-        } else {
-            let anbieter = ohneRand(posten.anbieter)
-            guard !anbieter.isEmpty else { return [] }
-            liste = ZweckErkennung.zwecke(fuer: anbieter, kategorie: posten.kategorie, gewaehlt: name)
-            // Nur, solange noch nichts Eigenes in der Bezeichnung steht.
-            guard name.isEmpty || name == alterName || liste.contains(where: { $0.text == name }) else { return [] }
-        }
-        guard !liste.isEmpty else { return [] }
-        // Umbenannt („Hausratversicherung“ → „andsafe“): Der alte Name ist der erste Knopf.
-        if !istNeu, ZweckErkennung.nenntZweck(alterName), !liste.contains(where: { $0.text == alterName }) {
-            liste.insert(ZweckErkennung.Zweck(text: alterName, kategorie: alteKategorie), at: 0)
-        }
-        return liste
-    }
-
-    /// Ein Klick auf „Wofür?“: Zweck wird die Bezeichnung, der Anbieter wandert in sein Feld, Kategorie passt sich an.
-    private func waehle(_ z: ZweckErkennung.Zweck) {
-        if nameIstAnbieter { posten.anbieter = ohneRand(posten.name) }
-        posten.name = z.text
-        posten.kategorie = z.kategorie
-        kategorieManuell = true
-        // Finanzierung/Leasing: Laufzeit und Schlussrate gleich sichtbar machen.
-        if posten.deutetAufLaufzeit { withAnimation { weitereOptionen = true } }
+        return AnbieterVorschlag.knoepfe(name: posten.name, kategorie: posten.kategorie, eingabe: posten.anbieter,
+                                         posten: store.daten.posten, ohne: posten.id)
     }
 
     /// Kategorie (und bei neuen Posten die Art) aus Bezeichnung und Anbieter erkennen.
@@ -149,16 +113,10 @@ struct PostenEditor: View {
         p.bindungBis = laufzeit == .bindung && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
         if !zeigtKuendigungsfrist { p.kuendigungsfrist = nil }
         p.schlussrate = hatEnde && hatSchlussrate && !p.istEinmalig ? Zahl.wert(schlussrateText) : nil
-        if p.art == .ausgabe && ohneRand(p.anbieter).isEmpty {
-            if !istNeu, nameIstAnbieter, ZweckErkennung.nenntZweck(alterName) {
-                // Umbenannt in einen Anbieter: Der alte Name sagte, wofür – er bleibt die Bezeichnung.
-                p.anbieter = ohneRand(p.name)
-                p.name = alterName
-            } else if istNeu, let t = ZweckErkennung.aufteilen(ohneRand(p.name)) {
-                // „ADAC Kfz-Versicherung“ → Kfz-Versicherung · ADAC
-                p.name = t.zweck
-                p.anbieter = t.anbieter
-            }
+        // „ADAC Kfz-Versicherung“ → Kfz-Versicherung · ADAC (nur beim Anlegen, ohne Rückfrage)
+        if istNeu, p.art == .ausgabe, ohneRand(p.anbieter).isEmpty, let t = ZweckErkennung.aufteilen(ohneRand(p.name)) {
+            p.name = t.zweck
+            p.anbieter = t.anbieter
         }
         return p.bereinigt
     }
@@ -234,22 +192,17 @@ struct PostenEditor: View {
                     if posten.art == .ausgabe {
                         TextField("Anbieter", text: $posten.anbieter, prompt: Text("optional, z. B. HUK"))
                     }
-                    let knoepfe = zwecke
+                    let knoepfe = anbieterKnoepfe
                     if !knoepfe.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(nameIstAnbieter ? "„\(ohneRand(posten.name))“ ist der Anbieter. Wofür zahlst du?" : "Wofür?")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            FlowZeilen(abstand: 6) {
-                                ForEach(knoepfe, id: \.self) { z in
-                                    let gewaehlt = !nameIstAnbieter && ohneRand(posten.name) == z.text
-                                    Button {
-                                        waehle(z)
-                                    } label: {
-                                        Chip(text: z.text, farbe: gewaehlt ? z.kategorie.farbe : nil, betont: gewaehlt)
-                                    }
-                                    .buttonStyle(.plain)
+                        FlowZeilen(abstand: 6) {
+                            ForEach(knoepfe, id: \.self) { a in
+                                Button {
+                                    posten.anbieter = a
+                                } label: {
+                                    Chip(text: a)
                                 }
+                                .buttonStyle(.plain)
+                                .help("Als Anbieter eintragen")
                             }
                         }
                     }
