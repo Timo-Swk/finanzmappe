@@ -12,7 +12,7 @@ struct ZieleView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
                 ForEach(store.daten.ziele) { ziel in
                     let aktuell = store.aktuell(ziel)
-                    ZielKarte(ziel: aktuell, k: k, zusaetzlich: 0) {
+                    ZielKarte(ziel: aktuell, k: k) {
                         bearbeiten = aktuell
                     }
                 }
@@ -46,12 +46,11 @@ struct ZieleView: View {
 private struct ZielKarte: View {
     let ziel: Sparziel
     let k: Kennzahlen
-    let zusaetzlich: Double
     let bearbeiten: () -> Void
 
     var body: some View {
         let betrag = ziel.ziel(bei: k)
-        let monate = ziel.monateBisZiel(bei: k, zusaetzlich: zusaetzlich)
+        let monate = ziel.monateBisZiel(bei: k)
         Karte(polsterung: 22) {
             HStack(spacing: 14) {
                 IconBadge(symbol: ziel.symbol, farbe: Theme.sparen, groesse: 44)
@@ -91,7 +90,7 @@ private struct ZielKarte: View {
         if m == 0 { return "Ziel erreicht – stark!" }
         let datum = Monate.kalender.date(byAdding: .month, value: m, to: Date()) ?? Date()
         let wann = datum.formatted(.dateTime.month(.wide).year().locale(Monate.deutsch))
-        return "Mit \((ziel.monatlich + zusaetzlich).euro) im Monat erreichst du es im \(wann)."
+        return "Mit \(ziel.monatlich.euro) im Monat erreichst du es im \(wann)."
     }
 }
 

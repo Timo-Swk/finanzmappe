@@ -129,10 +129,6 @@ final class Store {
         daten.posten.filter { $0.art == art }
     }
 
-    func enthaelt(_ id: UUID) -> Bool {
-        daten.posten.contains { $0.id == id }
-    }
-
     func eintrag(jahr: Int, monat: Int) -> MonatsEintrag? {
         let s = MonatsEintrag.schluessel(jahr: jahr, monat: monat)
         return daten.verlauf.first { $0.id == s }
@@ -210,10 +206,6 @@ final class Store {
         merken("Anschlussfinanzierung für „\(posten.anzeigeName)“ eingeplant")
         synchronisiereSchlussrate(fuer: posten, zahlung: .anschluss)
         geaendert()
-    }
-
-    func spartSchlussrateAn(_ posten: Posten) -> Bool {
-        schlussrateZahlung(posten) == .ansparen
     }
 
     /// Wie die Schlussrate dieses Postens derzeit eingeplant ist.
@@ -371,13 +363,6 @@ final class Store {
         guard let start = letzterTagesgeldStand(vor: ziel) else { return nil }
         return daten.posten.ruecklagenPrognose(startIndex: start.index, startStand: start.stand, bisIndex: ziel)
             .stand(amEndeVon: ziel)
-    }
-
-    func oeffneMonat(jahr: Int, monat: Int) {
-        mitEintrag(jahr: jahr, monat: monat) { e in
-            e.abgeschlossen = false
-            e.automatisch = false
-        }
     }
 
     /// Nach so vielen Tagen im neuen Monat schließt die App den Vormonat selbst ab.

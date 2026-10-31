@@ -21,7 +21,7 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
   Seitenleiste (Okt. 2026 vereinfacht, **nicht wieder aufblähen**): Übersicht, Fälligkeiten, Posten (Reiter
   Einnahmen/Ausgaben/Sparen, `@AppStorage("postenReiter")`), Ziele (ohne Szenario-Rechner), Verlauf, Einstellungen.
   Monatsabschluss ist ein Blatt (`MonatsabschlussBlatt`, Notification `.monatAbschliessen`), kein Bereich.
-- `Model/` – Datentypen, Berechnungen (`Kennzahlen`, Buchungen, Szenario), `Store` (Laden/Speichern)
+- `Model/` – Datentypen, Berechnungen (`Kennzahlen`, Buchungen, Rücklagen-Prognose), `Store` (Laden/Speichern)
 - `Design/` – `Theme`, wiederverwendbare Komponenten (`Seite`, `Karte`, `Chip`, Ring, Balken …)
 - `Ansichten/` – eine Datei pro Bereich
 - `Dienste/` – `Updater` (GitHub-Releases), `Erinnerungen` (Mitteilungen)
@@ -93,7 +93,7 @@ Anschlussfinanzierung (`SchlussrateZahlung.anschluss`): verknüpfter **Monats**p
 (`anschlussPosten(rate:)`); Finanzierung erscheint dann nicht in „Bald mehr frei“, keine Warnung.
 Laufzeit-Arten im Editor: „Unbefristet“ / „Zahlung endet“ (`endetAm`, Finanzierung) / „Mindestlaufzeit, läuft danach
 weiter“ (`bindungBis`, Handy/Internet/Strom – Kosten laufen weiter, Wechsel-Wecker meldet sich 2 Monate vor Ende,
-Checkliste fragt bei typischen Monatsverträgen danach). `endetAm` und `bindungBis` schließen sich aus (`bereinigt`).
+Checkliste fragt bei Handy/Internet/Strom/Gas danach). `endetAm` und `bindungBis` schließen sich aus (`bereinigt`).
 Übersicht: **eine** Karte „Gerade wichtig“ (`GeradeWichtigKarte`, max. 3 sichtbar, nach Dringlichkeit:
 Girokonto-Engpass → Monatsabschluss → Umbuchung → Rücklagen-Lücke (nur ohne passenden Vorschlag) → offene Schlussrate →
 Wechsel-Check/Kündigung → Abo-Check → Vorschläge → Einrichtung). Neue Hinweise dort einreihen, keine neuen Karten.
@@ -127,7 +127,10 @@ Vorschau-Zeile beim Tippen, Enter legt direkt an (`Store.legeAn`, ⌘Z), ohne Be
 Glattgezogen 31.10.2026: Menüleiste ohne Ring/„Morgen“-Zeile, Abschluss dort füllt das Tagesgeld **nicht** mit dem Plan-Wert
 vor (nur „Erwartet … Übernehmen“, sonst prüft der Rücklagen-Check sich selbst) und respektiert „Ausblenden“; Bereich heißt
 überall „Fälligkeiten“; „Betrag ändert sich ab …“ speichert vorher die Editor-Änderungen; Abhaken-Reste entfernt
-(`MonatsEintrag.bestaetigt` bleibt nur fürs Dateiformat).
+(`MonatsEintrag.bestaetigt` bleibt nur fürs Dateiformat). Zweite Runde (v2.0.29): toter Code raus (Szenario-Rechner,
+`zeigeBereich` …), Posten-Editor öffnet überall über `.bearbeitePosten`/`.neuerPosten` (ein Editor in `RootView`),
+Mindestlaufzeit-Frage nur bei Handy/Internet/Strom/Gas (`hatTypischeMindestlaufzeit`, nicht bei Versicherungen),
+Verlauf ohne „Abgeschlossen“-Schalter (Kontostand eintragen = abgeschlossen).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

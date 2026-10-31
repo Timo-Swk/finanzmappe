@@ -646,7 +646,7 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(Posten.self, from: alt).kuendigungsfrist)
     }
 
-    // MARK: Ziele & Szenario
+    // MARK: Ziele
 
     func testSparzielMonateBisZiel() {
         var k = Kennzahlen()
@@ -656,23 +656,8 @@ final class BerechnungenTests: XCTestCase {
         ziel.monatlich = 250
         XCTAssertEqual(ziel.ziel(bei: k), 3000)
         XCTAssertEqual(ziel.monateBisZiel(bei: k), 8)
-        XCTAssertEqual(ziel.monateBisZiel(bei: k, zusaetzlich: 250), 4)
         ziel.monatlich = 0
         XCTAssertNil(ziel.monateBisZiel(bei: k))
-    }
-
-    func testSzenarioLaesstPostenWegUndRechnetZusaetze() {
-        let gehalt = posten("Gehalt", .einnahme, 2000)
-        let abo = posten("Abo", .ausgabe, 20)
-        var s = Szenario()
-        s.weggelassen = [abo.id]
-        s.mehrEinkommen = 100
-        s.mehrSparen = 50
-        let k = s.kennzahlen(posten: [gehalt, abo])
-        XCTAssertEqual(k.einnahmen, 2100)
-        XCTAssertEqual(k.fixkosten, 0)
-        XCTAssertEqual(k.sparen, 50)
-        XCTAssertEqual(k.frei, 2050)
     }
 
     // MARK: Eingaben & Datenformat

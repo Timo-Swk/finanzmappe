@@ -5,19 +5,9 @@ import Charts
 struct PostenListeView: View {
     @Environment(Store.self) private var store
     @AppStorage("postenReiter") private var art: PostenArt = .ausgabe
-    @State private var blatt: ListenBlatt?
+    /// Nur für „Neuer Betrag ab …“; Bearbeiten und Anlegen laufen über den gemeinsamen Editor im Hauptfenster.
+    @State private var betragAendern: Posten?
     @State private var zeigeBeendet = false
-
-    private enum ListenBlatt: Identifiable {
-        case bearbeiten(Posten)
-        case betrag(Posten)
-        var id: String {
-            switch self {
-            case .bearbeiten(let p): return "b-\(p.id)"
-            case .betrag(let p): return "a-\(p.id)"
-            }
-        }
-    }
 
     private struct Gruppe: Identifiable {
         var id: Kategorie { kategorie }
@@ -47,7 +37,7 @@ struct PostenListeView: View {
         let k = store.kennzahlen
         Seite(kopf: "Posten", titel: art.titel) {
             Button("+ Posten") {
-                blatt = .bearbeiten(Posten.neu(art: art))
+                NotificationCenter.default.post(name: .neuerPosten, object: nil)
             }
             .buttonStyle(.akzent)
         } inhalt: {
@@ -141,19 +131,14 @@ struct PostenListeView: View {
                     .foregroundStyle(Theme.leise)
             }
         }
-        .sheet(item: $blatt) { b in
-            switch b {
-            case .bearbeiten(let p):
-                PostenEditor(posten: p, istNeu: !store.enthaelt(p.id))
-            case .betrag(let p):
-                BetragsaenderungView(posten: p)
-            }
+        .sheet(item: $betragAendern) { p in
+            BetragsaenderungView(posten: p)
         }
     }
 
     private func zeile(_ p: Posten) -> some View {
         Button {
-            blatt = .bearbeiten(p)
+            NotificationCenter.default.post(name: .bearbeitePosten, object: p.id)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -191,9 +176,9 @@ struct PostenListeView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("Bearbeiten") { blatt = .bearbeiten(p) }
+            Button("Bearbeiten") { NotificationCenter.default.post(name: .bearbeitePosten, object: p.id) }
             if !p.istEinmalig && !p.istAbgelaufenHeute {
-                Button("Neuer Betrag ab …") { blatt = .betrag(p) }
+                Button("Neuer Betrag ab …") { betragAendern = p }
             }
             Button("Duplizieren") { store.dupliziere(p) }
             Divider()

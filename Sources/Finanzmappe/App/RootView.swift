@@ -103,11 +103,6 @@ struct RootView: View {
             let t = Monate.ausIndex(index)
             abschluss = AbschlussAuftrag(jahr: t.jahr, monat: t.monat)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .zeigeBereich)) { n in
-            if let name = n.object as? String, let b = Bereich(rawValue: name) {
-                auswahl = b
-            }
-        }
         .alert("Hinweis", isPresented: meldungSichtbar) {
             Button("OK", role: .cancel) {}
         } message: {

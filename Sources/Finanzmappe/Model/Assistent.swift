@@ -477,6 +477,17 @@ extension Posten {
             .contains { n.contains($0) }
     }
 
+    /// Verträge mit typischer Mindestlaufzeit (Handy, Internet, Strom, Gas). Versicherungen verlängern sich jährlich –
+    /// bei ihnen fragt die Checkliste nicht nach einer Mindestlaufzeit.
+    var hatTypischeMindestlaufzeit: Bool {
+        guard art == .ausgabe, !istEinmalig, kategorie != .versicherungen else { return false }
+        if kategorie == .kommunikation || KategorieErkennung.istEnergie(name) || KategorieErkennung.istEnergie(anbieter) {
+            return true
+        }
+        let n = (name + " " + anbieter).lowercased()
+        return !n.contains("versicherung") && ["internet", "dsl", "handy", "mobilfunk"].contains { n.contains($0) }
+    }
+
     var bindungIndex: Int? { bindungBis.flatMap { Monate.index(schluessel: $0) } }
 
     var wechselWeckerAktiv: Bool {
@@ -679,7 +690,7 @@ extension Store {
                 ueberspringbar: true))
         }
 
-        for p in daten.posten where p.aktiv && p.istTypischWechselbar && p.rhythmus == .monatlich
+        for p in daten.posten where p.aktiv && p.hatTypischeMindestlaufzeit && p.rhythmus == .monatlich
             && p.bindungBis == nil && p.endetAm == nil && p.geprueftAm == nil {
             let id = "bindung-\(p.id.uuidString)"
             guard !uebersprungen.contains(id) else { continue }
@@ -735,7 +746,7 @@ extension Store {
     func wechselKandidaten(uebersprungen: Set<String> = []) -> [WechselKandidat] {
         let jetzt = Monate.aktuellerIndex()
         return daten.posten.compactMap { p in
-            let frageOffen = p.istTypischWechselbar && p.rhythmus == .monatlich && p.bindungBis == nil
+            let frageOffen = p.hatTypischeMindestlaufzeit && p.rhythmus == .monatlich && p.bindungBis == nil
                 && p.endetAm == nil && p.geprueftAm == nil && !uebersprungen.contains("bindung-\(p.id.uuidString)")
             guard !frageOffen else { return nil }
             return p.wechselGrund(jetzt: jetzt).map { WechselKandidat(posten: p, grund: $0) }

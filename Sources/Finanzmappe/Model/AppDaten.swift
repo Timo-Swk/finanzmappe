@@ -136,12 +136,11 @@ struct Sparziel: Identifiable, Codable, Hashable {
     }
 
     /// Monate bis zum Ziel bei gegebener Rate; `nil`, wenn ohne Rate nicht erreichbar.
-    func monateBisZiel(bei k: Kennzahlen, zusaetzlich: Double = 0) -> Int? {
+    func monateBisZiel(bei k: Kennzahlen) -> Int? {
         let rest = ziel(bei: k) - stand
         if rest <= 0 { return 0 }
-        let rate = monatlich + zusaetzlich
-        guard rate > 0 else { return nil }
-        return Int((rest / rate).rounded(.up))
+        guard monatlich > 0 else { return nil }
+        return Int((rest / monatlich).rounded(.up))
     }
 }
 

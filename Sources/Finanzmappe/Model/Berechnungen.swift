@@ -174,32 +174,6 @@ extension Array where Element == Posten {
             }
             .min { $0.abIndex < $1.abIndex }
     }
-
-    /// Einmalige Ausgaben, die noch bevorstehen, nach Datum sortiert.
-    var bevorstehendeEinmalige: [Posten] {
-        let jetzt = Monate.aktuellerIndex()
-        return self
-            .filter { $0.aktiv && $0.istEinmalig && $0.art != .einnahme && ($0.faelligIndex ?? -1) >= jetzt }
-            .sorted { ($0.faelligIndex ?? 0) < ($1.faelligIndex ?? 0) }
-    }
-}
-
-// MARK: - Szenario („Was wäre, wenn …?“)
-
-struct Szenario: Equatable {
-    /// Posten, die im Szenario wegfallen (z. B. gekündigter Vertrag).
-    var weggelassen: Set<UUID> = []
-    var mehrSparen: Double = 0
-    var mehrEinkommen: Double = 0
-
-    var istLeer: Bool { weggelassen.isEmpty && mehrSparen == 0 && mehrEinkommen == 0 }
-
-    func kennzahlen(posten: [Posten]) -> Kennzahlen {
-        var k = Kennzahlen(posten: posten.filter { !weggelassen.contains($0.id) })
-        k.einnahmen = Zahl.cent(k.einnahmen + mehrEinkommen)
-        k.sparen = Zahl.cent(k.sparen + mehrSparen)
-        return k
-    }
 }
 
 // MARK: - Rücklagenkonto (z. B. Tagesgeld)

@@ -29,7 +29,7 @@ struct VerlaufView: View {
                     Button {
                         bearbeiten = m
                     } label: {
-                        MonatsZeile(eintrag: m, istAktuell: m.id == aktuell)
+                        MonatsZeile(eintrag: m, istAktuell: m.id == aktuell, kontoName: kontoName)
                     }
                     .buttonStyle(.plain)
                 }
@@ -107,6 +107,7 @@ struct VerlaufView: View {
 private struct MonatsZeile: View {
     let eintrag: MonatsEintrag
     let istAktuell: Bool
+    let kontoName: String
 
     var body: some View {
         HStack(spacing: 12) {
@@ -145,7 +146,7 @@ private struct MonatsZeile: View {
                             Text(t.euro)
                                 .font(.system(size: 14, weight: .semibold))
                                 .monospacedDigit()
-                            Text("Rücklagen")
+                            Text(kontoName)
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.leise)
                         }
@@ -224,9 +225,10 @@ struct MonatEditor: View {
                     }
                     TextField("Notiz", text: $eintrag.notiz, prompt: Text("z. B. Urlaub oder Reparatur"), axis: .vertical)
                         .lineLimit(1...4)
-                    Toggle("Monat abgeschlossen", isOn: $eintrag.abgeschlossen)
                 } header: {
                     Text("Tatsächlich")
+                } footer: {
+                    Text("Kontostände vom Monatsende. Mit einem Kontostand gilt ein vergangener Monat als abgeschlossen.")
                 }
                 Section {
                     Button("Monat aus dem Verlauf löschen", role: .destructive) {
@@ -247,6 +249,11 @@ struct MonatEditor: View {
                         e.kontostand = Zahl.wert(kontostandText)
                         if ruecklagenkontoAn { e.tagesgeld = Zahl.wert(tagesgeldText) }
                         e.notiz = e.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
+                        // Nichts abzuhaken: Wer für einen vergangenen Monat einen Stand einträgt, hat ihn abgeschlossen.
+                        if e.id < MonatsEintrag.schluessel(fuer: Date()), e.kontostand != nil || e.tagesgeld != nil {
+                            e.abgeschlossen = true
+                            e.automatisch = false
+                        }
                         store.speichere(e)
                         dismiss()
                     }

@@ -5,7 +5,6 @@ struct KalenderView: View {
     @Environment(Store.self) private var store
     @State private var versatz = 0
     @State private var gewaehlterTag: Int?
-    @State private var bearbeiten: Posten?
 
     var body: some View {
         let ym = Monate.verschoben(um: versatz)
@@ -36,12 +35,9 @@ struct KalenderView: View {
                             buchungen: buchungen)
                     .frame(width: 320)
             }
-            Jahresvorschau(bearbeiten: $bearbeiten)
+            Jahresvorschau()
         }
         .onChange(of: versatz) { _, _ in gewaehlterTag = nil }
-        .sheet(item: $bearbeiten) { p in
-            PostenEditor(posten: p, istNeu: false)
-        }
     }
 
     /// Ausgewählter Tag – sonst der nächste Tag mit Buchungen.
@@ -231,6 +227,7 @@ private struct TagesDetail: View {
                             Spacer()
                             Text(b.betrag.euro).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                         }
+                        .oeffnetEditor(fuer: b.posten.id)
                     }
                 }
                 .padding(14)
@@ -244,7 +241,6 @@ private struct TagesDetail: View {
 
 private struct Jahresvorschau: View {
     @Environment(Store.self) private var store
-    @Binding var bearbeiten: Posten?
 
     var body: some View {
         let zahlungen = store.daten.posten.anstehendeJahreszahlungen()
@@ -305,7 +301,7 @@ private struct Jahresvorschau: View {
                 }
                 ForEach(fehlend) { p in
                     Button {
-                        bearbeiten = p
+                        NotificationCenter.default.post(name: .bearbeitePosten, object: p.id)
                     } label: {
                         Text("\(p.anzeigeName): Monat ergänzen")
                             .font(.system(size: 12, weight: .bold))

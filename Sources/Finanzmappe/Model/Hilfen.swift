@@ -163,10 +163,6 @@ extension Double {
         formatted(.currency(code: "EUR").precision(.fractionLength(0)).locale(Monate.deutsch))
     }
 
-    var euroMitVorzeichen: String {
-        (self > 0.004 ? "+" : (self < -0.004 ? "−" : "±")) + Swift.abs(self).euro
-    }
-
     var prozent: String {
         formatted(.percent.precision(.fractionLength(1)).locale(Monate.deutsch))
     }

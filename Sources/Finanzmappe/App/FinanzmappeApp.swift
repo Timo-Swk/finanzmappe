@@ -3,7 +3,6 @@ import AppKit
 
 extension Notification.Name {
     static let neuerPosten = Notification.Name("finanzmappe.neuerPosten")
-    static let zeigeBereich = Notification.Name("finanzmappe.zeigeBereich")
     /// Öffnet den Editor für einen Posten (object: UUID), egal von wo.
     static let bearbeitePosten = Notification.Name("finanzmappe.bearbeitePosten")
     /// Öffnet den Monatsabschluss (object: Monatsschlüssel „JJJJ-MM“ oder nil = Vormonat).
