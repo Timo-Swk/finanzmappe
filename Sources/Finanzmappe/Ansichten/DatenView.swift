@@ -31,6 +31,7 @@ struct DatenView: View {
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+    @AppStorage("dauerauftragRuecklagen") private var dauerauftrag = 0.0
 
     @State private var tokenText = ""
     @State private var zeigeImporter = false
@@ -46,6 +47,16 @@ struct DatenView: View {
                 Toggle("Rücklagen laufen über ein eigenes Konto", isOn: $ruecklagenkontoAn)
                 if ruecklagenkontoAn {
                     TextField("Name des Kontos", text: $kontoName, prompt: Text("Tagesgeld"))
+                    if dauerauftrag >= 0.01 {
+                        LabeledContent("Dauerauftrag") {
+                            HStack(spacing: 10) {
+                                Text("\(dauerauftrag.euro) zum 1.")
+                                    .monospacedDigit()
+                                Button("Vergessen") { dauerauftrag = 0 }
+                                    .help("Die App erinnert dich dann wieder jeden Monat ans Umbuchen.")
+                            }
+                        }
+                    }
                 }
             } header: {
                 Text("Rücklagenkonto")

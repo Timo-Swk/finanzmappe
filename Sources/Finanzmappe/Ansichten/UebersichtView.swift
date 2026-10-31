@@ -15,11 +15,8 @@ struct UebersichtView: View {
             .keyboardShortcut("n", modifiers: .command)
         } inhalt: {
             GeradeWichtigKarte(auswahl: $auswahl)
-            HeroKarte()
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
-                NaechsteKarte(auswahl: $auswahl)
-                HinweisSpalte()
-            }
+            HeroKarte(auswahl: $auswahl)
+            NaechsteKarte(auswahl: $auswahl)
         }
     }
 }
@@ -48,6 +45,8 @@ private struct GeradeWichtigKarte: View {
     private let autoAbschlussTage = Store.autoAbschlussTage
     @AppStorage("ausgeblendeterAbschlussHinweis") private var abschlussAusgeblendet = ""
     @AppStorage("umbuchungErledigt") private var umbuchungErledigt = ""
+    /// Betrag des Dauerauftrags aufs Rücklagenkonto, den Timo bestätigt hat (0 = keiner).
+    @AppStorage("dauerauftragRuecklagen") private var dauerauftrag = 0.0
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
@@ -155,15 +154,74 @@ private struct GeradeWichtigKarte: View {
             }
         }
 
-        // 3. Umbuchung zum Monatsanfang
+        // 3. Umbuchung zum Monatsanfang – mit Dauerauftrag nur, wenn wirklich etwas zu tun ist
         let monatsSchluessel = Monate.schluessel(jahr: heute.jahr, monat: heute.monat)
-        if ruecklagenkontoAn, heute.tag <= 10, umbuchungErledigt != monatsSchluessel,
-           let u = store.daten.posten.umbuchung(jahr: heute.jahr, monat: heute.monat) {
+        let monatJetzt = Monate.index(jahr: heute.jahr, monat: heute.monat)
+        if ruecklagenkontoAn,
+           let u = store.daten.posten.umbuchungsHinweis(jahr: heute.jahr, monat: heute.monat, tag: heute.tag,
+                                                         dauerauftrag: dauerauftrag),
+           u.monatIndex != monatJetzt || umbuchungErledigt != monatsSchluessel {
+            let fuerDiesenMonat = u.monatIndex == monatJetzt
+            let erledigt: () -> Void = { if fuerDiesenMonat { umbuchungErledigt = monatsSchluessel } }
+            var h: Hinweis
+            switch u.dauerauftrag {
+            case .einrichten(let betrag):
+                h = Hinweis(
+                    id: "umbuchung", symbol: "arrow.left.arrow.right", farbe: Theme.ruecklagen,
+                    titel: u.titel(kontoName: kontoName), text: u.text(kontoName: kontoName),
+                    knopf: "Läuft schon", aktion: { dauerauftrag = betrag },
+                    hilfe: "Die App merkt sich deinen Dauerauftrag über \(betrag.euro) und meldet sich nur noch, wenn Geld zurück aufs Girokonto muss oder sich der Betrag ändert.")
+                h.nebenKnopf = "Diesmal erledigt"
+                h.nebenAktion = erledigt
+            case .aendern(_, let auf):
+                let knopf = u.zurueck > 0 ? "Erledigt" : (auf < 0.01 ? "Gelöscht" : "Angepasst")
+                h = Hinweis(
+                    id: "umbuchung", symbol: "arrow.left.arrow.right", farbe: Theme.ruecklagen,
+                    titel: u.titel(kontoName: kontoName), text: u.text(kontoName: kontoName),
+                    knopf: knopf, aktion: { dauerauftrag = auf; if u.zurueck > 0 { erledigt() } },
+                    hilfe: "Hat sich bei deinen Rücklagen etwas geändert (neue Jahreszahlung, Sparposten), muss der Dauerauftrag mitziehen – sonst stimmt die Rechnung fürs \(kontoName) nicht mehr.")
+            case .passt:
+                h = Hinweis(
+                    id: "umbuchung", symbol: "arrow.left.arrow.right", farbe: Theme.ruecklagen,
+                    titel: u.titel(kontoName: kontoName), text: u.text(kontoName: kontoName),
+                    knopf: "Erledigt", aktion: erledigt,
+                    hilfe: "Blendet den Hinweis für diesen Monat aus. Nach dem 10. verschwindet er von selbst.")
+            }
+            liste.append(h)
+        }
+
+        // 3a. Rücklagenkonto reicht nicht – nur, wenn die App keine Extra-Rücklage vorschlagen kann
+        //     (sonst steht der Vorschlag weiter unten; „Nein danke“ dort gilt auch hier).
+        let jetztIndex = Monate.aktuellerIndex()
+        let vorschlaege = store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
+                                            uebersprungen: uebersprungen)
+        if ruecklagenkontoAn, let p = store.ruecklagenPrognose(),
+           let e = p.monate.first(where: { $0.stand < 0 && $0.index >= jetztIndex }),
+           !vorschlaege.contains(where: { $0.id.hasPrefix("vorschlag-ruecklage-") }),
+           !uebersprungen.contains("vorschlag-ruecklage-\(Monate.schluessel(index: e.index))") {
+            let mehr = Zahl.cent(-e.stand / Double(max(e.index - jetztIndex + 1, 1)))
             liste.append(Hinweis(
-                id: "umbuchung", symbol: "arrow.left.arrow.right", farbe: Theme.ruecklagen,
-                titel: "Umbuchen im \(Monate.name(heute.monat))", text: u.text(kontoName: kontoName),
-                knopf: "Erledigt", aktion: { umbuchungErledigt = monatsSchluessel },
-                hilfe: "Blendet den Hinweis für diesen Monat aus. Nach dem 10. verschwindet er von selbst."))
+                id: "ruecklagen-luecke", symbol: "banknote", farbe: Theme.ruecklagen,
+                titel: "\(kontoName) reicht im \(Monate.titel(index: e.index)) nicht",
+                text: "Es fehlen voraussichtlich \((-e.stand).euroGerundet). Leg ab jetzt \(mehr.euro) im Monat mehr zurück, dann reicht es.",
+                knopf: "Fälligkeiten", aktion: { auswahl = .kalender },
+                hilfe: "Gerechnet ab deinem letzten \(kontoName)-Stand mit allen Rücklagen und Jahreszahlungen."))
+        }
+
+        // 3b. Schlussrate einer Finanzierung noch nicht eingeplant
+        for p in store.daten.posten where p.aktiv && !p.istEinmalig && p.ersetztDurch == nil {
+            guard let sr = p.schlussrate, let ende = p.endeIndex, ende >= jetztIndex,
+                  store.schlussrateZahlung(p) == .offen else { continue }
+            let ansparen = p.schlussrateProMonat(ab: jetztIndex).map { " Ansparen hieße \($0.euro) im Monat." } ?? ""
+            var h = Hinweis(
+                id: "schlussrate-\(p.id.uuidString)", symbol: "flag.checkered", farbe: Theme.ruecklagen,
+                titel: "Schlussrate \(sr.euroGerundet) für „\(p.name)“ noch nicht eingeplant",
+                text: "Fällig im \(Monate.titel(index: ende + 1)).\(ansparen)",
+                knopf: "Ansparen", aktion: { store.schlussrateAnsparen(p) },
+                hilfe: "Legt einen Sparposten an, der die Schlussrate bis zur Fälligkeit über deine Rücklagen anspart. ⌘Z macht es rückgängig.")
+            h.nebenKnopf = "Anschluss"
+            h.nebenAktion = { store.anschlussEinplanen(p) }
+            liste.append(h)
         }
 
         // 4. Wechsel-Check und Kündigungstermine
@@ -193,9 +251,8 @@ private struct GeradeWichtigKarte: View {
         }
 
         // 5. Abo-Check, einmal im Jahr
-        let jetzt = Monate.aktuellerIndex()
-        let abos = store.daten.posten.laufendeAbos(jetzt: jetzt)
-        if AboCheck.faellig(letzterCheck: aboCheckAm.isEmpty ? nil : aboCheckAm, jetzt: jetzt, anzahlAbos: abos.count) {
+        let abos = store.daten.posten.laufendeAbos(jetzt: jetztIndex)
+        if AboCheck.faellig(letzterCheck: aboCheckAm.isEmpty ? nil : aboCheckAm, jetzt: jetztIndex, anzahlAbos: abos.count) {
             let summe = abos.reduce(0.0) { $0 + $1.jahresbetrag }
             var h = Hinweis(
                 id: "abocheck", symbol: "play.rectangle", farbe: Theme.abos,
@@ -209,8 +266,7 @@ private struct GeradeWichtigKarte: View {
         }
 
         // 6. Vorschläge mit Ein-Klick-Annahme
-        for v in store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
-                                   uebersprungen: uebersprungen) {
+        for v in vorschlaege {
             let bisher = uebersprungen
             let merken = { uebersprungenText = (Array(bisher) + [v.id]).joined(separator: ",") }
             var h = Hinweis(
@@ -266,80 +322,11 @@ private struct GeradeWichtigKarte: View {
     }
 }
 
-// MARK: - Rücklagen-Check
-
-/// Prüft anhand des letzten Tagesgeld-Stands, ob die Rücklagen für alle Jahreszahlungen reichen.
-private struct RuecklagenKarte: View {
-    @Environment(Store.self) private var store
-    @AppStorage("ruecklagenkontoAn") private var an = true
-    @AppStorage("ruecklagenkontoName") private var name = "Tagesgeld"
-    let zumAbschluss: () -> Void
-
-    var body: some View {
-        if an {
-            if let p = store.ruecklagenPrognose() {
-                let jetzt = Monate.aktuellerIndex()
-                Karte(polsterung: 18) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text("Rücklagen-Check · \(name)")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.gedaempft)
-                            Spacer()
-                            Image(systemName: p.ersterEngpass == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                .foregroundStyle(p.ersterEngpass == nil ? Theme.akzentText : Theme.ruecklagen)
-                        }
-                        if let e = p.ersterEngpass {
-                            Text("Im \(Monate.titel(index: e.index)) fehlen voraussichtlich \((-e.stand).euroGerundet)")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Theme.ruecklagen)
-                            if let mehr = p.mehrProMonat(abIndex: jetzt) {
-                                Text("Leg ab jetzt \(mehr.euro) im Monat mehr zurück, dann reicht es.")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.gedaempft)
-                            }
-                        } else {
-                            Text("Reicht für alle Jahreszahlungen")
-                                .font(.system(size: 14, weight: .semibold))
-                            if let t = p.tiefster {
-                                Text("Tiefster Stand: \(t.stand.euroGerundet) im \(Monate.titel(index: t.index))")
-                                    .font(.system(size: 12))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Theme.gedaempft)
-                            }
-                        }
-                        if let stand = p.stand(amEndeVon: jetzt) {
-                            Text("Ende \(Monate.name(Monate.heute().monat)) voraussichtlich \(stand.euroGerundet)")
-                                .font(.system(size: 12))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.leise)
-                        }
-                    }
-                }
-            } else {
-                Karte(polsterung: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Rücklagen-Check · \(name)")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.gedaempft)
-                        Text("Trag beim Monatsabschluss einmal deinen \(name)-Stand ein. Dann prüft die App, ob deine Rücklagen für alle Jahreszahlungen reichen.")
-                            .font(.system(size: 13))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button("Zum Monatsabschluss →", action: zumAbschluss)
-                            .buttonStyle(.plain)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Theme.akzentText)
-                    }
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Hero
 
 private struct HeroKarte: View {
     @Environment(Store.self) private var store
+    @Binding var auswahl: Bereich
 
     var body: some View {
         let k = store.kennzahlen
@@ -387,7 +374,91 @@ private struct HeroKarte: View {
                 Chip(text: "Sparen \(k.sparen.euro)", farbe: Theme.sparen)
                 Chip(text: "Frei \(max(k.frei, 0).euro)", farbe: Theme.akzent)
             }
+            AusblickZeilen(auswahl: $auswahl)
         }
+    }
+}
+
+// MARK: - Ausblick
+
+/// Ruhige Zeilen unter dem Hero: was in den nächsten Monaten kommt. Wo etwas zu tun ist,
+/// steht der Hinweis zusätzlich in „Gerade wichtig“ – hier nur der Stand auf einen Blick.
+private struct AusblickZeilen: View {
+    @Environment(Store.self) private var store
+    @Binding var auswahl: Bereich
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
+    @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+
+    var body: some View {
+        let jetzt = Monate.aktuellerIndex()
+        let prognose = ruecklagenkontoAn ? store.ruecklagenPrognose() : nil
+        let ende = store.daten.posten.naechstesLaufzeitende()
+        let grosse = store.daten.posten.anstehendeJahreszahlungen().max { $0.betrag < $1.betrag }
+        if prognose != nil || ende != nil || grosse != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                Divider()
+                    .padding(.vertical, 4)
+                if let p = prognose {
+                    if let e = p.monate.first(where: { $0.stand < 0 && $0.index >= jetzt }) {
+                        zeile(symbol: "exclamationmark.triangle.fill", farbe: Theme.ruecklagen,
+                              text: "\(kontoName) reicht im \(Monate.titel(index: e.index)) nicht",
+                              wert: "\((-e.stand).euroGerundet) fehlen",
+                              hilfe: "Gerechnet ab deinem letzten \(kontoName)-Stand mit allen Rücklagen und Jahreszahlungen.") {
+                            auswahl = .kalender
+                        }
+                    } else {
+                        zeile(symbol: "checkmark.circle.fill", farbe: Theme.akzentText,
+                              text: "\(kontoName) reicht für alle Jahreszahlungen",
+                              wert: p.stand(amEndeVon: jetzt).map { "Ende \(Monate.name(Monate.heute().monat)) ≈ \($0.euroGerundet)" },
+                              hilfe: "Gerechnet ab deinem letzten \(kontoName)-Stand mit allen Rücklagen und Jahreszahlungen.") {
+                            auswahl = .kalender
+                        }
+                    }
+                }
+                if let ende {
+                    zeile(symbol: "arrow.up.forward.circle", farbe: Theme.akzentText,
+                          text: "Ab \(Monate.titel(index: ende.abIndex)) mehr frei · \(ende.posten.name) endet",
+                          wert: "+\(ende.posten.monatsbetrag.euroGerundet)/Mon.",
+                          hilfe: "Zum Bearbeiten klicken") {
+                        NotificationCenter.default.post(name: .bearbeitePosten, object: ende.posten.id)
+                    }
+                }
+                if let g = grosse {
+                    zeile(symbol: "calendar", farbe: Theme.ruecklagen,
+                          text: "Nächste große Zahlung · \(g.posten.name) am \(g.datumText)",
+                          wert: g.betrag.euroGerundet,
+                          hilfe: "Kommt aus deinen Rücklagen.") {
+                        NotificationCenter.default.post(name: .bearbeitePosten, object: g.posten.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private func zeile(symbol: String, farbe: Color, text: String, wert: String?, hilfe: String,
+                       aktion: @escaping () -> Void) -> some View {
+        Button(action: aktion) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(farbe)
+                    .frame(width: 16)
+                Text(text)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.gedaempft)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                if let wert {
+                    Text(wert)
+                        .font(.system(size: 13, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.text)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(hilfe)
     }
 }
 
@@ -508,88 +579,6 @@ private struct NaechsteKarte: View {
         case 0: return "heute"
         case 1: return "morgen · \(b.kurzText)"
         default: return b.kurzText
-        }
-    }
-}
-
-// MARK: - Hinweise
-
-private struct HinweisSpalte: View {
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        let grosse = store.daten.posten.anstehendeJahreszahlungen().max { $0.betrag < $1.betrag }
-        VStack(spacing: 12) {
-            RuecklagenKarte { NotificationCenter.default.post(name: .monatAbschliessen, object: nil) }
-            if let ende = store.daten.posten.naechstesLaufzeitende() {
-                Karte(polsterung: 18) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Bald mehr frei")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.gedaempft)
-                        Text("Ab \(Monate.titel(index: ende.abIndex))")
-                            .font(.system(size: 15, weight: .semibold))
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(ende.posten.name) endet")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.gedaempft)
-                                .lineLimit(1)
-                            Spacer()
-                            Text("+\(ende.posten.monatsbetrag.euroGerundet)/Mon.")
-                                .font(.zahl(20))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.akzentText)
-                        }
-                        if let sr = ende.posten.schlussrate {
-                            Divider().padding(.vertical, 4)
-                            if store.spartSchlussrateAn(ende.posten) {
-                                Text("Schlussrate \(sr.euroGerundet) im \(Monate.titel(index: ende.abIndex)) – wird angespart.")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.gedaempft)
-                            } else {
-                                Text("Achtung: Schlussrate \(sr.euroGerundet) im \(Monate.titel(index: ende.abIndex)) ist noch nicht eingeplant.")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Theme.ruecklagen)
-                                HStack {
-                                    if let pm = ende.posten.schlussrateProMonat(ab: Monate.aktuellerIndex()) {
-                                        Text("Ansparen: \(pm.euro)/Monat")
-                                            .font(.system(size: 12))
-                                            .monospacedDigit()
-                                            .foregroundStyle(Theme.gedaempft)
-                                    }
-                                    Spacer()
-                                    Button("Anschluss") { store.anschlussEinplanen(ende.posten) }
-                                        .buttonStyle(.leise)
-                                        .help("Schlussrate weiterfinanzieren: Die Rate läuft danach weiter, es wird nichts frei.")
-                                    Button("Ansparen") { store.schlussrateAnsparen(ende.posten) }
-                                        .buttonStyle(.akzent)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if let g = grosse {
-                Karte(polsterung: 18) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Nächste große Zahlung")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.gedaempft)
-                        Text(g.posten.name)
-                            .font(.system(size: 15, weight: .semibold))
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(g.datumText)
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.gedaempft)
-                            Spacer()
-                            Text(g.betrag.euroGerundet)
-                                .font(.zahl(20))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.ruecklagen)
-                        }
-                    }
-                }
-            }
         }
     }
 }

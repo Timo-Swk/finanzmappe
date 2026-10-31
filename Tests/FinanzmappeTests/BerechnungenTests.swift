@@ -233,6 +233,43 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(ohne[14] - ohne[13], -600 - alltag, accuracy: 0.02)
     }
 
+    func testUmbuchungMitDauerauftrag() {
+        let miete = posten("Miete", .ausgabe, 1000, tag: 1)
+        let jahres = posten("Versicherung", .ausgabe, 600, rhythmus: .jaehrlich, tag: 15, monat: 3)
+        let liste = [miete, jahres]
+
+        // Noch kein Dauerauftrag: App schlägt ihn vor, im März zusätzlich Rückholung.
+        let maerz = liste.umbuchungsHinweis(jahr: 2027, monat: 3, tag: 2, dauerauftrag: 0)
+        XCTAssertEqual(maerz?.dauerauftrag, .einrichten(50))
+        XCTAssertEqual(maerz?.zurueck, 600)
+        XCTAssertEqual(maerz?.neuerDauerauftrag, 50)
+
+        // Dauerauftrag läuft und passt: im April nichts zu tun, im März nur zurückholen.
+        XCTAssertNil(liste.umbuchungsHinweis(jahr: 2027, monat: 4, tag: 2, dauerauftrag: 50))
+        let nurZurueck = liste.umbuchungsHinweis(jahr: 2027, monat: 3, tag: 2, dauerauftrag: 50)
+        XCTAssertEqual(nurZurueck?.dauerauftrag, .passt)
+        XCTAssertEqual(nurZurueck?.zurueck, 600)
+        XCTAssertNil(nurZurueck?.neuerDauerauftrag)
+
+        // Betrag passt nicht mehr.
+        XCTAssertEqual(liste.umbuchungsHinweis(jahr: 2027, monat: 4, tag: 2, dauerauftrag: 40)?.dauerauftrag,
+                       .aendern(von: 40, auf: 50))
+
+        // Nach dem 10.: nur noch Änderungen zum nächsten Monatsersten – ohne Dauerauftrag gar nichts.
+        let neu = posten("Beitrag", .ausgabe, 120, rhythmus: .jaehrlich, tag: 1, monat: 9, seit: "2027-05")
+        let mitNeu = liste + [neu]
+        XCTAssertNil(mitNeu.umbuchungsHinweis(jahr: 2027, monat: 4, tag: 15, dauerauftrag: 0))
+        let spaeter = mitNeu.umbuchungsHinweis(jahr: 2027, monat: 4, tag: 15, dauerauftrag: 50)
+        XCTAssertEqual(spaeter?.dauerauftrag, .aendern(von: 50, auf: 60))
+        XCTAssertEqual(spaeter?.monatIndex, Monate.index(jahr: 2027, monat: 5))
+        XCTAssertNil(mitNeu.umbuchungsHinweis(jahr: 2027, monat: 4, tag: 15, dauerauftrag: 60))
+
+        // Nichts fließt mehr aufs Rücklagenkonto: Dauerauftrag löschen.
+        XCTAssertEqual([miete].umbuchungsHinweis(jahr: 2027, monat: 4, tag: 2, dauerauftrag: 50)?.dauerauftrag,
+                       .aendern(von: 50, auf: 0))
+        XCTAssertNil([miete].umbuchungsHinweis(jahr: 2027, monat: 4, tag: 2, dauerauftrag: 0))
+    }
+
     func testAlleZweiJahre() {
         let tuev = posten("Prüfung", .ausgabe, 240, rhythmus: .zweijaehrlich, tag: 10, monat: 5, jahr: 2027)
         XCTAssertEqual(tuev.monatsbetrag, 10)

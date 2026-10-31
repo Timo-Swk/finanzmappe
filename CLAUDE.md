@@ -82,8 +82,13 @@ Laufzeit-Arten im Editor: „Unbefristet“ / „Zahlung endet“ (`endetAm`, Fi
 weiter“ (`bindungBis`, Handy/Internet/Strom – Kosten laufen weiter, Wechsel-Wecker meldet sich 2 Monate vor Ende,
 Checkliste fragt bei typischen Monatsverträgen danach). `endetAm` und `bindungBis` schließen sich aus (`bereinigt`).
 Übersicht: **eine** Karte „Gerade wichtig“ (`GeradeWichtigKarte`, max. 3 sichtbar, nach Dringlichkeit:
-Girokonto-Engpass → Monatsabschluss → Umbuchung → Wechsel-Check/Kündigung → Abo-Check → Vorschläge → Einrichtung). Neue Hinweise dort einreihen,
-keine neuen Karten. Umbuchung (`umbuchung(jahr:monat:)`, 1.–10. des Monats + in der Mitteilung am 1.),
+Girokonto-Engpass → Monatsabschluss → Umbuchung → Rücklagen-Lücke (nur ohne passenden Vorschlag) → offene Schlussrate →
+Wechsel-Check/Kündigung → Abo-Check → Vorschläge → Einrichtung). Neue Hinweise dort einreihen, keine neuen Karten.
+Übersicht sonst nur: Gerade wichtig, Hero (darunter `AusblickZeilen`: Rücklagen-Check, „Bald mehr frei“, nächste große
+Zahlung als ruhige Zeilen – frühere Einzelkarten bewusst entfernt, 31.10.2026), „Als Nächstes“.
+Umbuchung mit Dauerauftrag (`umbuchungsHinweis`, `@AppStorage("dauerauftragRuecklagen")`, 0 = keiner): App schlägt
+einmal den Dauerauftrag vor („Läuft schon“), meldet sich danach nur bei Rückholung für Jahreszahlungen oder wenn der Betrag
+nicht mehr passt (nach dem 10. für den nächsten Monatsersten). Anzeigen/Vergessen in Einstellungen → Rücklagenkonto. Umbuchung (`umbuchung(jahr:monat:)`, 1.–10. des Monats + in der Mitteilung am 1.),
 Girokonto-Vorschau (`girokontoVerlauf`, `Store.girokontoEngpass`: ab letztem Kontostand, freies Geld gleichmäßig
 ausgegeben, meldet nur Minus).
 Sparziele schreiben sich fort (`Sparziel.postenID`/`standAm`, `aktualisiert(posten:jetzt:)`, `Store.aktuell`),
@@ -125,6 +130,7 @@ Ziel erreicht → Rate aufs nächste offene Ziel umleiten (erreichtes Ziel wird 
   1. Kontoauszug-PDF reinziehen → lokal auslesen, Abweichungen + unbekannte wiederkehrende Abbuchungen melden,
      Endstand übernehmen (größter Brocken; braucht anonymisiertes Beispiel-PDF seiner Bank).
   2. Kontostand vorschlagen statt eintippen (für Tagesgeld schon umgesetzt: „Erwartet laut Plan … Übernehmen“).
+     Fürs Girokonto am 31.10.2026 von Timo abgelehnt (zu ungenau, da Alltagsausgaben unbekannt).
   3. Rechnung/Vertrag als PDF/Foto reinziehen → Posten-Vorschlag (Betrag, Datum, Anbieter).
   4. ~~Mitdenkende Vorschläge mit Ein-Klick-Annahme~~ (erledigt, siehe oben).
   5. Fälligkeiten im Apple-Kalender (Achtung: Kalender-Erlaubnis evtl. nach jedem Update neu wegen Ad-hoc-Signatur).

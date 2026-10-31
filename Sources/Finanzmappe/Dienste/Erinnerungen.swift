@@ -10,9 +10,10 @@ enum Erinnerungen {
         Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil
     }
 
-    /// `ruecklagenkonto`: Name des Rücklagenkontos, falls genutzt – dann steht die Umbuchung mit in der Mitteilung.
+    /// `ruecklagenkonto`: Name des Rücklagenkontos, falls genutzt – dann steht die Umbuchung mit in der Mitteilung
+    /// (mit `dauerauftrag` nur, wenn etwas zu tun ist).
     static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double, monatsabschluss: Bool = false,
-                              ruecklagenkonto: String? = nil) async {
+                              ruecklagenkonto: String? = nil, dauerauftrag: Double = 0) async {
         guard verfuegbar else { return }
         let center = UNUserNotificationCenter.current()
         let alte = await center.pendingNotificationRequests()
@@ -38,8 +39,9 @@ enum Erinnerungen {
                 inhalt.title = "\(name) abschließen"
                 inhalt.body = "Trag deine Kontostände vom Monatsende ein – dauert eine Minute."
                 if let konto = ruecklagenkonto,
-                   let u = posten.umbuchung(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start)) {
-                    inhalt.body += " Umbuchen: " + u.text(kontoName: konto) + "."
+                   let u = posten.umbuchungsHinweis(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start),
+                                                    tag: 1, dauerauftrag: dauerauftrag) {
+                    inhalt.body += " Umbuchen: " + u.kurztext(kontoName: konto) + "."
                 }
                 // Letzter Monat, in dem sich ein Vertrag noch kündigen lässt.
                 let i = Monate.index(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start))

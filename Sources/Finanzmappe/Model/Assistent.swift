@@ -385,6 +385,82 @@ struct Umbuchung {
     }
 }
 
+/// Hinweis zum Umbuchen, abgestimmt auf einen Dauerauftrag aufs Rücklagenkonto.
+struct UmbuchungsHinweis: Equatable {
+    enum Dauerauftrag: Equatable {
+        /// Läuft und passt (oder es fließt nichts aufs Rücklagenkonto).
+        case passt
+        /// Noch kein Dauerauftrag – die App schlägt einen vor.
+        case einrichten(Double)
+        /// Betrag hat sich geändert; `auf` 0 heißt: Dauerauftrag löschen.
+        case aendern(von: Double, auf: Double)
+    }
+
+    let monatIndex: Int
+    let dauerauftrag: Dauerauftrag
+    /// Fällige Jahres-/Quartals-/Einmalzahlungen, die zurück aufs Girokonto müssen.
+    let zurueck: Double
+    let zahlungen: [Buchung]
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.monatIndex == b.monatIndex && a.dauerauftrag == b.dauerauftrag && a.zurueck == b.zurueck
+    }
+
+    /// Betrag, den der Dauerauftrag nach „Erledigt“ hat (0 = keiner).
+    var neuerDauerauftrag: Double? {
+        switch dauerauftrag {
+        case .passt: return nil
+        case .einrichten(let b): return b
+        case .aendern(_, let auf): return auf
+        }
+    }
+
+    func titel(kontoName: String) -> String {
+        let monat = Monate.titel(index: monatIndex)
+        switch dauerauftrag {
+        case .einrichten: return "Umbuchen im \(Monate.name(Monate.ausIndex(monatIndex).monat))"
+        case .aendern(_, let auf) where auf < 0.01: return "Dauerauftrag aufs \(kontoName) löschen"
+        case .aendern: return "Dauerauftrag ab \(monat) anpassen"
+        case .passt: return "Vom \(kontoName) zurückholen"
+        }
+    }
+
+    func text(kontoName: String) -> String {
+        var teile: [String] = []
+        switch dauerauftrag {
+        case .einrichten(let b):
+            teile.append("\(b.euro) im Monat aufs \(kontoName) – am besten als Dauerauftrag zum 1. Läuft er schon mit genau diesem Betrag, sag „Läuft schon“: Dann meldet sich die App nur noch, wenn sich etwas ändert.")
+        case .aendern(let von, let auf) where auf < 0.01:
+            teile.append("Es fließt nichts mehr aufs \(kontoName) (bisher \(von.euro)).")
+        case .aendern(let von, let auf):
+            teile.append("Neu \(auf.euro) statt \(von.euro) im Monat aufs \(kontoName).")
+        case .passt:
+            break
+        }
+        if zurueck > 0 {
+            let namen = zahlungen.prefix(2)
+                .map { b in b.tag.map { "\(b.posten.name) am \($0)." } ?? b.posten.name }
+                .joined(separator: ", ")
+            let klammer = namen.isEmpty ? "" : " (\(namen)\(zahlungen.count > 2 ? " …" : ""))"
+            teile.append("\(zurueck.euro) zurück aufs Girokonto\(klammer).")
+        }
+        return teile.joined(separator: " ")
+    }
+
+    /// Kurzform für die Mitteilung am Monatsersten.
+    func kurztext(kontoName: String) -> String {
+        var teile: [String] = []
+        switch dauerauftrag {
+        case .einrichten(let b): teile.append("\(b.euro) aufs \(kontoName)")
+        case .aendern(_, let auf) where auf < 0.01: teile.append("Dauerauftrag aufs \(kontoName) löschen")
+        case .aendern(_, let auf): teile.append("Dauerauftrag auf \(auf.euro) ändern")
+        case .passt: break
+        }
+        if zurueck > 0 { teile.append("\(zurueck.euro) zurück aufs Girokonto") }
+        return teile.joined(separator: " · ")
+    }
+}
+
 extension Array where Element == Posten {
     func umbuchung(jahr: Int, monat: Int) -> Umbuchung? {
         let auf = ruecklagenZufluss(jahr: jahr, monat: monat)
@@ -393,6 +469,36 @@ extension Array where Element == Posten {
         let faellig = buchungen(jahr: jahr, monat: monat)
             .filter { $0.posten.art == .ausgabe && $0.posten.rhythmus != .monatlich }
         return Umbuchung(aufsRuecklagenkonto: auf, zurueck: zurueck, zahlungen: faellig)
+    }
+
+    /// Was beim Umbuchen wirklich zu tun ist. Läuft ein Dauerauftrag aufs Rücklagenkonto (`dauerauftrag` > 0),
+    /// meldet sich die App nur noch, wenn Geld zurück aufs Girokonto muss oder der Dauerauftrag nicht mehr passt.
+    /// Bis zum 10. geht es um diesen Monat, danach nur noch um eine Änderung zum nächsten Monatsersten.
+    func umbuchungsHinweis(jahr: Int, monat: Int, tag: Int, dauerauftrag: Double) -> UmbuchungsHinweis? {
+        let jetzt = Monate.index(jahr: jahr, monat: monat)
+        let laeuft = dauerauftrag >= 0.01
+        if tag > 10 {
+            guard laeuft else { return nil }
+            let n = Monate.ausIndex(jetzt + 1)
+            let neu = ruecklagenZufluss(jahr: n.jahr, monat: n.monat)
+            guard abs(neu - dauerauftrag) >= 0.01 else { return nil }
+            return UmbuchungsHinweis(monatIndex: jetzt + 1, dauerauftrag: .aendern(von: dauerauftrag, auf: neu),
+                                     zurueck: 0, zahlungen: [])
+        }
+        guard let u = umbuchung(jahr: jahr, monat: monat) else {
+            guard laeuft else { return nil }
+            return UmbuchungsHinweis(monatIndex: jetzt, dauerauftrag: .aendern(von: dauerauftrag, auf: 0),
+                                     zurueck: 0, zahlungen: [])
+        }
+        let auf = u.aufsRuecklagenkonto
+        let da: UmbuchungsHinweis.Dauerauftrag
+        if !laeuft {
+            da = auf > 0 ? .einrichten(auf) : .passt
+        } else {
+            da = abs(auf - dauerauftrag) < 0.01 ? .passt : .aendern(von: dauerauftrag, auf: auf)
+        }
+        if da == .passt && u.zurueck <= 0 { return nil }
+        return UmbuchungsHinweis(monatIndex: jetzt, dauerauftrag: da, zurueck: u.zurueck, zahlungen: u.zahlungen)
     }
 
     /// Voraussichtlicher Girokonto-Stand am Ende jedes Tages (Element 0 = Tag 1).
