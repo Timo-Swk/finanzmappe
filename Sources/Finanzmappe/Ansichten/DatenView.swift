@@ -52,7 +52,7 @@ struct DatenView: View {
             } header: {
                 Text("Girokonto")
             } footer: {
-                Text("So viel soll kurz vor dem Gehalt mindestens noch auf dem Girokonto sein. Die App warnt, wenn es darunter zu rutschen droht, und schlägt nach dem Monatsabschluss vor, was darüber liegt, in deine Ziele zu stecken. 0 € = kein Puffer.")
+                Text("So viel soll kurz vor dem Gehalt mindestens noch auf dem Girokonto sein. Was darüber liegt, verteilt die App ein paar Tage vor dem Gehalt auf deine Ziele. Liegt das Konto darunter, schlägt sie nicht vor, mehr zu sparen – gewarnt wird nur vor dem Minus. 0 € = kein Puffer.")
             }
             Section {
                 Toggle("Rücklagen laufen über ein eigenes Konto", isOn: $ruecklagenkontoAn)

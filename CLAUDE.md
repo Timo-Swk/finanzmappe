@@ -124,13 +124,15 @@ vor, die Sparrate ab nächstem Monat um den kleinsten Überschuss (auf 10 € ab
 Ziel-Autopilot (31.10.2026, `Model/ZielAutopilot.swift`): Ziele haben optional „Bis wann?“ (`Sparziel.bis`, im Editor
 „Bis zu einem Termin“, nicht beim Notgroschen). `noetigeRate` = Rest / Monate bis Termin, auf 5 € aufgerundet. `zielVerteilung`
 erhöht zu niedrige Raten ab nächstem Monat (ab 10 € Abweichung): zuerst aus dem Überschuss anderer Ziele mit Termin, dann aus
-freiem Geld (nicht, wenn das Girokonto knapp wird); reicht es nicht, wird es später („voll im …“). Ohne Sparposten legt der
+freiem Geld (nicht, solange das Girokonto unter dem Puffer liegt); reicht es nicht, wird es später („voll im …“). Ohne Sparposten legt der
 Vorschlag einen an und verknüpft ihn. Ziele ohne Termin rührt er nicht an. „Nein danke“ gilt fürs Quartal je Ziel+Termin.
 Extra-Geld (frei werdend, übrig geblieben, Rest vor dem Gehalt) verteilt **`verteileMehr`** als Wasserfall: Ziele mit Termin, die
 hinterherhängen → Notgroschen bis voll → Ziele ohne Termin + größter Sparposten ohne Ziel (z. B. Timos Geldanlage)
 **anteilig nach heutigen Raten** (Timo: keine Prozente einstellen, nicht alles in die Anlage). `offeneZiele` = Dringlichkeit.
 Girokonto-Puffer (`@AppStorage("girokontoPuffer")`, Einstellungen → Girokonto, 0 = aus): so viel soll kurz vor dem Gehalt
-noch drauf sein. Engpass-Warnung ab Puffer (`AppDaten.girokontoEngpass(…puffer:)`). **Rest vor dem Gehalt** (Timo: das Gehalt
+noch drauf sein. **Unter dem Puffer ist keine Gefahr** (Timo, 31.10.2026): gewarnt wird weiter nur vor dem Minus, aber solange
+das Konto laut Plan unter dem Puffer liegt (`AppDaten.unterPuffer`), kommen keine Mehr-Sparen-Vorschläge (frei werdendes Geld,
+übriges Geld, Autopilot nur Umschichten) und kein „Was ist übrig?“ – frei werdendes Geld füllt erst das Girokonto auf. **Rest vor dem Gehalt** (Timo: das Gehalt
 vom Monatsende ist fürs nächste Monat; was kurz vor dem nächsten Gehalt über dem Puffer liegt, wird verteilt – keine Vorhersage
 nach dem Abschluss): bis 4 Tage vor dem Gehaltstag (größte monatliche Einnahme, `vorDemGehalt`) Hinweis „Gehalt kommt am … – was
 ist übrig?“ → `RestVorGehaltBlatt`: echter Girokonto-Stand eintragen, minus feste Abbuchungen und Alltag bis dahin, minus Puffer

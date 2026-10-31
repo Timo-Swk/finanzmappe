@@ -30,12 +30,13 @@ extension AppDaten {
         if let start = ruecklagenStart, let v = ruecklageAuffuellen(jetzt: jetzt, start: start, kontoName: kontoName) {
             liste.append(v)
         }
-        // Wird das Girokonto knapp, nimmt der Autopilot kein zusätzliches freies Geld – er schichtet nur um.
-        let knapp = girokontoEngpass(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer) != nil
-        if let v = zielAutopilot(jetzt: jetzt, freiesGeld: !knapp) { liste.append(v) }
-        liste += freiwerdendesGeld(jetzt: jetzt)
+        // Liegt das Girokonto unter dem Puffer, schlägt die App nicht vor, mehr zu sparen – frei werdendes Geld füllt
+        // dann erst das Girokonto auf. Der Autopilot schichtet nur noch zwischen Zielen um.
+        let unter = unterPuffer(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer)
+        if let v = zielAutopilot(jetzt: jetzt, freiesGeld: !unter) { liste.append(v) }
+        if !unter { liste += freiwerdendesGeld(jetzt: jetzt) }
         liste += sparrateUmleiten(jetzt: jetzt)
-        if let v = uebrigesGeld(jetzt: jetzt, mitRuecklagenkonto: mitRuecklagenkonto) { liste.append(v) }
+        if !unter, let v = uebrigesGeld(jetzt: jetzt, mitRuecklagenkonto: mitRuecklagenkonto) { liste.append(v) }
         return liste.filter { !uebersprungen.contains($0.id) }
     }
 

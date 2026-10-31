@@ -89,10 +89,10 @@ struct GeradeWichtig: DynamicProperty {
         let kontoName = self.kontoName
 
         // 1. Girokonto wird knapp
-        if let e = store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn, puffer: puffer) {
+        if let e = store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn) {
             let tipp = ruecklagenkontoAn ? "Hol rechtzeitig etwas vom \(kontoName) zurück" : "Plane einen Puffer ein"
             liste.append(Hinweis(
-                id: "engpass", symbol: "exclamationmark.triangle", farbe: e.nurPuffer ? Theme.ruecklagen : Theme.fehler,
+                id: "engpass", symbol: "exclamationmark.triangle", farbe: Theme.fehler,
                 titel: e.titel,
                 text: "\(e.text) \(tipp) oder schieb eine Ausgabe.",
                 knopf: "Fälligkeiten", aktion: { gehe(.bereich(.kalender)) },
@@ -159,7 +159,9 @@ struct GeradeWichtig: DynamicProperty {
 
         // 3b. Kurz vor dem Gehalt: Was über dem Puffer liegt, in die Ziele
         let jetztIndex = Monate.aktuellerIndex()
+        // Liegt das Konto laut Plan unter dem Puffer, ist voraussichtlich nichts übrig – dann fragt die App nicht.
         if puffer > 0, let v = store.vorDemGehalt(mitRuecklagenkonto: ruecklagenkontoAn), restErledigt != v.schluessel,
+           !store.unterPuffer(mitRuecklagenkonto: ruecklagenkontoAn, puffer: puffer),
            !store.daten.verteileMehr(100, ab: jetztIndex + 1, jetzt: jetztIndex, einmalig: true).isEmpty {
             var h = Hinweis(
                 id: "rest-vor-gehalt", symbol: "arrow.down.to.line", farbe: Theme.sparen,

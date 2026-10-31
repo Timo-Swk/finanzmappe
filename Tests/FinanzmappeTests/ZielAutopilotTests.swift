@@ -131,15 +131,24 @@ final class ZielAutopilotTests: XCTestCase {
                         verlauf: [oktober], ziele: [ziel])
     }
 
-    func testPufferWarntVorDemMinus() throws {
-        let daten = pufferDaten(start: 2000)
-        // Tiefster Punkt im November: 2.000 − 1.100 − 27 × 30 = 90 €
+    func testUnterDemPufferKeineWarnungAberKeinMehrSparen() throws {
+        var daten = pufferDaten(start: 2000)
+        // Tiefster Punkt im November: 2.000 − 1.100 − 27 × 30 = 90 € – unter dem Puffer, aber kein Minus.
         XCTAssertNil(daten.girokontoEngpass(jetzt: november, tag: 5, mitRuecklagenkonto: true))
-        let e = try XCTUnwrap(daten.girokontoEngpass(jetzt: november, tag: 5, mitRuecklagenkonto: true, puffer: 500))
-        XCTAssertTrue(e.nurPuffer)
-        XCTAssertEqual(e.monat, 11)
+        let e = try XCTUnwrap(daten.girokontoEngpass(jetzt: november, tag: 5, mitRuecklagenkonto: true, grenze: 500))
         XCTAssertEqual(e.tag, 27)
         XCTAssertEqual(e.stand, 90, accuracy: 0.01)
+        XCTAssertTrue(daten.unterPuffer(jetzt: november, tag: 5, mitRuecklagenkonto: true, puffer: 500))
+        XCTAssertFalse(daten.unterPuffer(jetzt: november, tag: 5, mitRuecklagenkonto: true, puffer: 0))
+
+        // Frei werdendes Geld soll dann erst das Girokonto auffüllen.
+        daten.posten.append(Posten(name: "Kredit", art: .ausgabe, kategorie: .sonstiges, betrag: 250, tag: 1, endetAm: "2026-10"))
+        func ids(_ puffer: Double) -> [String] {
+            daten.vorschlaege(jetzt: november, ruecklagenStart: nil, kontoName: "Tagesgeld", uebersprungen: [],
+                              puffer: puffer, tag: 5).map { $0.id }
+        }
+        XCTAssertTrue(ids(0).contains { $0.hasPrefix("vorschlag-frei-") })
+        XCTAssertFalse(ids(500).contains { $0.hasPrefix("vorschlag-frei-") })
     }
 
     // MARK: Was vor dem Gehalt übrig ist

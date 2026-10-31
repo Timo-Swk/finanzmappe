@@ -882,23 +882,15 @@ extension Array where Element == Posten {
 }
 
 /// Voraussichtlicher Girokonto-Stand an einem Tag – auch der Tag, an dem das Konto laut Plan
-/// ins Minus bzw. unter den Puffer rutscht (tiefster Punkt in diesem Monat).
+/// ins Minus rutscht (tiefster Punkt in diesem Monat).
 struct GirokontoEngpass {
     let jahr: Int
     let monat: Int
     let tag: Int
     let stand: Double
-    /// Gewünschter Mindeststand am Monatsende (`@AppStorage("girokontoPuffer")`), 0 = keiner.
-    var puffer = 0.0
     var datumText: String { "\(tag). \(Monate.name(monat))" }
-    /// Bleibt noch etwas, nur nicht der ganze Puffer?
-    var nurPuffer: Bool { puffer > 0 && stand >= 0 }
-    var titel: String {
-        nurPuffer ? "Girokonto rutscht am \(datumText) unter deinen Puffer" : "Girokonto wird am \(datumText) knapp"
-    }
-    var text: String {
-        "Laut Plan voraussichtlich \(stand.euroGerundet)" + (puffer > 0 ? " (Puffer \(puffer.euroGerundet))." : ".")
-    }
+    var titel: String { "Girokonto wird am \(datumText) knapp" }
+    var text: String { "Laut Plan voraussichtlich \(stand.euroGerundet)." }
 }
 
 extension AppDaten {
@@ -929,23 +921,31 @@ extension AppDaten {
         return tage
     }
 
-    /// Erster Monat ab heute, in dem das Konto unter den Puffer (bzw. ins Minus) rutscht – mit dessen tiefstem Punkt.
-    func girokontoEngpass(jetzt: Int, tag: Int, mitRuecklagenkonto: Bool, puffer: Double = 0) -> GirokontoEngpass? {
+    /// Erster Monat ab heute, in dem das Konto unter `grenze` (Standard: ins Minus) rutscht – mit dessen tiefstem Punkt.
+    func girokontoEngpass(jetzt: Int, tag: Int, mitRuecklagenkonto: Bool, grenze: Double = 0) -> GirokontoEngpass? {
         let tage = girokontoTage(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto)
-        guard let erster = tage.first(where: { $0.stand < puffer }),
-              var tiefster = tage.filter({ $0.jahr == erster.jahr && $0.monat == erster.monat })
-                .min(by: { $0.stand < $1.stand }) else { return nil }
-        tiefster.puffer = puffer
-        return tiefster
+        guard let erster = tage.first(where: { $0.stand < grenze }) else { return nil }
+        return tage.filter { $0.jahr == erster.jahr && $0.monat == erster.monat }.min { $0.stand < $1.stand }
+    }
+
+    /// Liegt das Girokonto laut Plan ab heute bis Ende nächsten Monats irgendwann unter dem Puffer?
+    /// Dann ist das keine Gefahr, aber die App schlägt nicht vor, Geld vom Girokonto wegzusparen.
+    func unterPuffer(jetzt: Int, tag: Int, mitRuecklagenkonto: Bool, puffer: Double) -> Bool {
+        puffer > 0 && girokontoEngpass(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto, grenze: puffer) != nil
     }
 }
 
 extension Store {
     /// Rechnet vom letzten eingetragenen Girokonto-Stand bis Ende nächsten Monats vorwärts und meldet den
-    /// tiefsten Punkt, falls das Konto ab heute ins Minus bzw. unter den Puffer rutschen würde.
-    func girokontoEngpass(mitRuecklagenkonto: Bool, puffer: Double = 0) -> GirokontoEngpass? {
+    /// tiefsten Punkt, falls das Konto ab heute ins Minus rutschen würde. (Der Puffer ist keine Gefahr.)
+    func girokontoEngpass(mitRuecklagenkonto: Bool) -> GirokontoEngpass? {
         daten.girokontoEngpass(jetzt: Monate.aktuellerIndex(), tag: Monate.heute().tag,
-                               mitRuecklagenkonto: mitRuecklagenkonto, puffer: max(puffer, 0))
+                               mitRuecklagenkonto: mitRuecklagenkonto)
+    }
+
+    func unterPuffer(mitRuecklagenkonto: Bool, puffer: Double) -> Bool {
+        daten.unterPuffer(jetzt: Monate.aktuellerIndex(), tag: Monate.heute().tag,
+                          mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer)
     }
 }
 
