@@ -673,6 +673,15 @@ extension Posten {
         return e + 1
     }
 
+    /// Wie lange vor Fälligkeit die App an eine noch offene Schlussrate erinnert. Vorher steht nichts an:
+    /// Ob angespart oder anschlussfinanziert wird, entscheidet sich meist erst gegen Ende der Laufzeit.
+    static let schlussrateVorlaufMonate = 12
+
+    /// Ab diesem Monat erscheint „Schlussrate noch nicht eingeplant“ in „Gerade wichtig“ (und damit in der Menüleiste).
+    var schlussrateHinweisAb: Int? {
+        schlussrateIndex.map { $0 - Posten.schlussrateVorlaufMonate }
+    }
+
     /// Wie viel man ab `jetzt` monatlich zurücklegen müsste, um die Schlussrate pünktlich zu haben.
     func schlussrateProMonat(ab jetzt: Int) -> Double? {
         guard let betrag = schlussrate, let f = schlussrateIndex else { return nil }

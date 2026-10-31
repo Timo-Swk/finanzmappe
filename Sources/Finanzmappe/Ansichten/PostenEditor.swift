@@ -345,10 +345,11 @@ struct PostenEditor: View {
                                     Text("Ansparen").tag(SchlussrateZahlung.ansparen)
                                     Text("Anschlussfinanzierung").tag(SchlussrateZahlung.anschluss)
                                 }
-                                let faellig = Monate.titel(index: Monate.index(jahr: endeJahr, monat: endeMonat) + 1)
+                                let faelligIndex = Monate.index(jahr: endeJahr, monat: endeMonat) + 1
+                                let faellig = Monate.titel(index: faelligIndex)
                                 switch schlussrateZahlung {
                                 case .offen:
-                                    Text("Die Übersicht erinnert dich, bis du dich entschieden hast.")
+                                    Text("Kein Druck: Ab \(Monate.titel(index: faelligIndex - Posten.schlussrateVorlaufMonate)) erinnert dich die Übersicht, bis du dich entschieden hast.")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 case .ansparen:

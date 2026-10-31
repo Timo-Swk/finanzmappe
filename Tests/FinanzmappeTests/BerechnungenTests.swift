@@ -191,6 +191,14 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(Kennzahlen(posten: liste, jahr: 2027, monat: 5).ausgaben, 0)
     }
 
+    func testOffeneSchlussrateMeldetSichErstEinJahrVorher() {
+        var kredit = posten("Autofinanzierung", .ausgabe, 300, endetAm: "2030-10")
+        XCTAssertNil(kredit.schlussrateHinweisAb)
+        kredit.schlussrate = 10000
+        // Fällig im November 2030 → Hinweis ab November 2029.
+        XCTAssertEqual(kredit.schlussrateHinweisAb, Monate.index(jahr: 2029, monat: 11))
+    }
+
     func testAnschlussfinanzierungLaeuftWeiterUndGibtNichtsFrei() {
         var kredit = posten("Kredit", .ausgabe, 300, endetAm: "2035-03")
         kredit.schlussrate = 6000

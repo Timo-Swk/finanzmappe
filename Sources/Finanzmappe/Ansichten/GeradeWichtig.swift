@@ -170,9 +170,10 @@ struct GeradeWichtig: DynamicProperty {
                 hilfe: "Gerechnet ab deinem letzten \(kontoName)-Stand mit allen Rücklagen und Jahreszahlungen."))
         }
 
-        // 3b. Schlussrate einer Finanzierung noch nicht eingeplant
+        // 3b. Schlussrate einer Finanzierung noch nicht eingeplant – erst ein Jahr vor Fälligkeit
         for p in store.daten.posten where p.aktiv && !p.istEinmalig && p.ersetztDurch == nil {
             guard let sr = p.schlussrate, let ende = p.endeIndex, ende >= jetztIndex,
+                  let ab = p.schlussrateHinweisAb, jetztIndex >= ab,
                   store.schlussrateZahlung(p) == .offen else { continue }
             let ansparen = p.schlussrateProMonat(ab: jetztIndex).map { " Ansparen hieße \($0.euro) im Monat." } ?? ""
             var h = Hinweis(
