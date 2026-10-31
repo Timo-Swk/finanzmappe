@@ -583,7 +583,8 @@ extension Store {
     func vorschlaege(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>) -> [Vorschlag] {
         daten.vorschlaege(jetzt: Monate.aktuellerIndex(),
                           ruecklagenStart: ruecklagenkontoAn ? letzterTagesgeldStand() : nil,
-                          kontoName: kontoName, uebersprungen: uebersprungen)
+                          kontoName: kontoName, uebersprungen: uebersprungen,
+                          mitRuecklagenkonto: ruecklagenkontoAn)
     }
 }
 

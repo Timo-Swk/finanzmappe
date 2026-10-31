@@ -1,7 +1,9 @@
 import Foundation
 import UserNotifications
 
-/// Mitteilungen am Vorabend von Abbuchungen und am Monatsersten zum Abschluss (mit Umbuchung und Kündigungsterminen).
+/// Mitteilungen nur, wenn es zählt: am Vorabend von Jahres-/Quartals-/Einmalzahlungen (monatliche Routine-Abbuchungen
+/// bewusst nicht), drei Tage bevor das Girokonto laut Plan knapp wird, und am Monatsersten zum Abschluss
+/// (mit Umbuchung und Kündigungsterminen).
 enum Erinnerungen {
     private static let praefix = "finanzmappe.erinnerung."
 
@@ -13,7 +15,8 @@ enum Erinnerungen {
     /// `ruecklagenkonto`: Name des Rücklagenkontos, falls genutzt – dann steht die Umbuchung mit in der Mitteilung
     /// (mit `dauerauftrag` nur, wenn etwas zu tun ist).
     static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double, monatsabschluss: Bool = false,
-                              ruecklagenkonto: String? = nil, dauerauftrag: Double = 0) async {
+                              ruecklagenkonto: String? = nil, dauerauftrag: Double = 0,
+                              engpass: GirokontoEngpass? = nil) async {
         guard verfuegbar else { return }
         let center = UNUserNotificationCenter.current()
         let alte = await center.pendingNotificationRequests()
@@ -57,9 +60,30 @@ enum Erinnerungen {
             }
         }
         guard an else { return }
-        // Gruppiert nach Tag: alle Abbuchungen der nächsten zwei Monate.
-        let nachTag = Dictionary(grouping: posten.naechsteBuchungen(monate: 2).filter { $0.betrag >= abBetrag },
-                                 by: { kal.startOfDay(for: $0.datum) })
+        // Girokonto wird knapp: drei Tage vorher um 10 Uhr (ist das schon vorbei, am Vorabend).
+        if let e = engpass {
+            let tag = Monate.datum(jahr: e.jahr, monat: e.monat, tag: e.tag)
+            let zeiten: [(tage: Int, stunde: Int)] = [(-3, 10), (-1, 18)]
+            let kandidaten: [Date] = zeiten.compactMap { z in
+                kal.date(byAdding: .day, value: z.tage, to: tag)
+                    .flatMap { kal.date(bySettingHour: z.stunde, minute: 0, second: 0, of: $0) }
+            }
+            if let zeitpunkt = kandidaten.first(where: { $0 > jetzt }) {
+                let inhalt = UNMutableNotificationContent()
+                inhalt.title = "Girokonto wird am \(e.datumText) knapp"
+                inhalt.body = "Laut Plan voraussichtlich \(e.stand.euroGerundet)."
+                    + (ruecklagenkonto.map { " Hol rechtzeitig etwas vom \($0) zurück." } ?? " Plane einen Puffer ein.")
+                inhalt.sound = .default
+                let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
+                let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)
+                try? await center.add(UNNotificationRequest(identifier: praefix + "engpass", content: inhalt, trigger: ausloeser))
+            }
+        }
+        // Gruppiert nach Tag: nur Jahres-, Quartals- und einmalige Zahlungen der nächsten zwei Monate –
+        // die monatlichen kennst du, die müssen nicht jedes Mal piepen.
+        let wichtig = posten.naechsteBuchungen(monate: 2)
+            .filter { $0.betrag >= abBetrag && $0.posten.rhythmus != .monatlich }
+        let nachTag = Dictionary(grouping: wichtig, by: { kal.startOfDay(for: $0.datum) })
         for (tag, buchungen) in nachTag {
             guard let vorabend = kal.date(byAdding: .day, value: -1, to: tag),
                   let zeitpunkt = kal.date(bySettingHour: 18, minute: 0, second: 0, of: vorabend),

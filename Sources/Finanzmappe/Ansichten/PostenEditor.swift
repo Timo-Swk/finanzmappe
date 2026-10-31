@@ -25,6 +25,7 @@ struct PostenEditor: View {
     @State private var schlussrateText: String
     @State private var schlussrateZahlung: SchlussrateZahlung = .offen
     @State private var anschlussRateText = ""
+    @State private var schnellText = ""
     let istNeu: Bool
 
     init(posten: Posten, istNeu: Bool) {
@@ -45,6 +46,15 @@ struct PostenEditor: View {
     }
 
     private var betrag: Double? { Zahl.wert(betragText) }
+
+    /// Übernimmt, was die Schnelleingabe verstanden hat, in die Felder.
+    private func uebernimm(_ p: Posten) {
+        var neu = p
+        neu.id = posten.id
+        posten = neu
+        betragText = p.betrag == 0 ? "" : Zahl.text(p.betrag)
+        kategorieManuell = false
+    }
 
     /// Wählbare Jahre: dieses Jahr bis +8, plus ein bereits gespeichertes.
     private func jahre(mit vorhanden: Int?) -> [Int] {
@@ -92,6 +102,18 @@ struct PostenEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                if istNeu {
+                    Section {
+                        SchnelleingabeFeld(text: $schnellText, fertig: { p in
+                            store.legeAn(p)
+                            dismiss()
+                        }, unvollstaendig: { p in
+                            uebernimm(p)
+                        })
+                    } footer: {
+                        Text("Eine Zeile reicht: Name, Betrag, Rhythmus und Tag. Ohne Rhythmus gilt „monatlich“, ein „+“ vorne macht eine Einnahme daraus. Oder unten alles einzeln ausfüllen.")
+                    }
+                }
                 Section {
                     TextField("Bezeichnung", text: $posten.name, prompt: Text("z. B. Handyvertrag"))
                     Picker("Art", selection: $posten.art) {

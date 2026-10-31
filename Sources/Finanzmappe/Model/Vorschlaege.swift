@@ -22,13 +22,14 @@ extension AppDaten {
     /// Alle Vorschläge, die gerade passen – nach Dringlichkeit.
     /// `ruecklagenStart`: letzter bekannter Stand des Rücklagenkontos (`nil` = Rücklagenkonto aus oder unbekannt).
     func vorschlaege(jetzt: Int, ruecklagenStart: (index: Int, stand: Double)?, kontoName: String,
-                     uebersprungen: Set<String>) -> [Vorschlag] {
+                     uebersprungen: Set<String>, mitRuecklagenkonto: Bool = true) -> [Vorschlag] {
         var liste: [Vorschlag] = []
         if let start = ruecklagenStart, let v = ruecklageAuffuellen(jetzt: jetzt, start: start, kontoName: kontoName) {
             liste.append(v)
         }
         liste += freiwerdendesGeld(jetzt: jetzt)
         liste += sparrateUmleiten(jetzt: jetzt)
+        if let v = uebrigesGeld(jetzt: jetzt, mitRuecklagenkonto: mitRuecklagenkonto) { liste.append(v) }
         return liste.filter { !uebersprungen.contains($0.id) }
     }
 
@@ -121,6 +122,66 @@ extension AppDaten {
                     return d
                 })
         }
+    }
+
+    // MARK: Übrig gebliebenes Geld
+
+    /// Wächst das Girokonto drei Monate hintereinander, obwohl laut Plan alles verplant ist, bleibt offenbar
+    /// regelmäßig Geld übrig. Dann schlägt die App vor, ab nächstem Monat entsprechend mehr zu sparen.
+    /// Grundlage sind die Kontostände vom Monatsabschluss. Gerechnet wird gegen den Plan, wie er ab nächstem
+    /// Monat gilt – eine schon eingeplante Erhöhung (auch ein übernommener Vorschlag) zählt also schon mit.
+    /// „Nein danke“ gilt für das laufende Quartal.
+    func uebrigesGeld(jetzt: Int, mitRuecklagenkonto: Bool) -> Vorschlag? {
+        var staende: [Int: Double] = [:]
+        for e in verlauf { if let k = e.kontostand { staende[e.index] = k } }
+        let ab = jetzt + 1
+        let t = Monate.ausIndex(ab)
+        let freiAb = Kennzahlen(posten: posten, jahr: t.jahr, monat: t.monat).frei
+        var uebrig: [Double] = []
+        for m in (jetzt - 3)...(jetzt - 1) {
+            guard let vorher = staende[m - 1], let nachher = staende[m] else { return nil }
+            let tm = Monate.ausIndex(m)
+            // Ohne Rücklagenkonto sammeln sich die Rücklagen fürs Jahr auf dem Girokonto – das ist kein Überschuss.
+            let erwartet = mitRuecklagenkonto ? 0
+                : posten.ruecklagenZufluss(jahr: tm.jahr, monat: tm.monat) - posten.ruecklagenAbfluss(jahr: tm.jahr, monat: tm.monat)
+            let freiDamals = Kennzahlen(posten: posten, jahr: tm.jahr, monat: tm.monat).frei
+            uebrig.append(nachher - vorher - erwartet - (freiDamals - freiAb))
+        }
+        guard let kleinster = uebrig.min() else { return nil }
+        let betrag = (kleinster / 10).rounded(.down) * 10
+        guard betrag >= AppDaten.vorschlagMindestbetrag, freiAb >= betrag else { return nil }
+
+        let id = "vorschlag-uebrig-\(t.jahr)-q\((t.monat - 1) / 3 + 1)"
+        let titel = "Dir bleiben jeden Monat rund \(betrag.euroGerundet) übrig"
+        let grund = "Dein Girokonto ist drei Monate in Folge gewachsen, obwohl alles verplant war."
+        let wann = "ab \(Monate.titel(index: ab))"
+        if let treffer = sparposten(fuerAb: ab, jetzt: jetzt) {
+            let (s, zielName) = treffer
+            let wozu = zielName.map { " – so bist du schneller bei „\($0)“" } ?? ""
+            return Vorschlag(
+                id: id, symbol: "chart.line.uptrend.xyaxis", titel: titel,
+                text: "\(grund) Vorschlag: „\(s.name)“ \(wann) um \(betrag.euroGerundet) erhöhen\(wozu). Den Dauerauftrag bei der Bank mit anpassen.",
+                knopf: "Mehr sparen",
+                erledigt: "„\(s.name)“ \(wann) um \(betrag.euroGerundet) erhöht",
+                anwenden: { d in
+                    var d = d
+                    d.erhoeheSparrate(s.id, um: betrag, abIndex: ab)
+                    return d
+                })
+        }
+        let neu = Posten(name: "Mehr sparen", art: .sparen, kategorie: .sparen, betrag: betrag, tag: 1,
+                         notiz: "Von der App vorgeschlagen: Geld, das laut Kontostand jeden Monat übrig blieb.",
+                         seit: Monate.schluessel(index: ab))
+        return Vorschlag(
+            id: id, symbol: "chart.line.uptrend.xyaxis", titel: titel,
+            text: "\(grund) Vorschlag: \(wann) \(betrag.euroGerundet) im Monat fest sparen.",
+            knopf: "Sparen",
+            erledigt: "Sparrate „\(neu.name)“ angelegt",
+            anwenden: { d in
+                var d = d
+                d.posten.append(neu)
+                return d
+            })
     }
 
     /// Wohin mehr Sparen fließen soll: zuerst der Sparposten eines noch nicht erreichten Ziels,

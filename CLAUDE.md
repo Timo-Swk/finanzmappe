@@ -104,6 +104,13 @@ Zahlung endet (letzter Monat + 2 Monate danach, ab 20 €, nicht bei offener Sch
 offenen Ziels bzw. größten Sparpostens per „Neuer Betrag ab …“ erhöhen (Ziel wird umgehängt), sonst neuer Sparposten;
 Ziel erreicht → Rate aufs nächste offene Ziel umleiten (erreichtes Ziel wird eingefroren). „Nein danke“ und
 Übernehmen merken die ID in `einrichtungUebersprungen` (keine neue Einstellung).
+Übrig gebliebenes Geld (`uebrigesGeld`, 31.10.2026): wächst das Girokonto laut Monatsabschluss drei Monate in Folge
+stärker als geplant (ohne Rücklagenkonto abzüglich der Rücklagen, gerechnet gegen den Plan ab nächstem Monat), schlägt die App
+vor, die Sparrate ab nächstem Monat um den kleinsten Überschuss (auf 10 € abgerundet) zu erhöhen; „Nein danke“ gilt fürs Quartal.
+Mitteilungen bewusst leise: nur Vorabend von nicht-monatlichen Zahlungen, Girokonto-Engpass (3 Tage vorher) und Monatserster.
+Schnelleingabe (`Model/Schnelleingabe.swift`, `SchnelleingabeFeld`): oben im „+ Posten“-Blatt und im Menüleisten-Fenster;
+Vorschau-Zeile beim Tippen, Enter legt direkt an (`Store.legeAn`, ⌘Z), ohne Betrag/Namen geht es vorausgefüllt in den Editor
+(`.neuerPosten` mit `Posten` als Objekt). Ohne Rhythmus = monatlich, „+“ = Einnahme.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
@@ -122,8 +129,8 @@ Ziel erreicht → Rate aufs nächste offene Ziel umleiten (erreichtes Ziel wird 
     Suche ⌘F / Schnelleingabe aus Menüleiste, Touch-ID-Sperre + verschlüsselte Datei.
   - Abgeraten: CSV-Kontoauszug-Import (Datenflut), Schreibtisch-Widgets (bräuchte bezahlten Developer-Account).
 
-- **Weitere Ideen vom 30.10.2026** (noch offen): ~~Rhythmus „alle 2 Jahre“~~ (erledigt), Schnelleingabe in einer
-  Zeile („Netflix 13,99 monatlich am 15.“, auch aus der Menüleiste), saisonale Vorschläge
+- **Weitere Ideen vom 30.10.2026** (noch offen): ~~Rhythmus „alle 2 Jahre“~~ (erledigt), ~~Schnelleingabe in einer
+  Zeile~~ (erledigt), saisonale Vorschläge
   („Weihnachtsgeschenke einplanen?“ → einmalige Ausgabe mit einem Klick). Timo wollte Screenshots schicken,
   damit Claude echte Stolperstellen in der Oberfläche findet.
 - **Ideen vom 30.10.2026 „App nimmt Arbeit ab“** (Timo fand die Richtung gut, noch nicht beauftragt):

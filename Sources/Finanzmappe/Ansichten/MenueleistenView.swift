@@ -10,6 +10,8 @@ struct MenueleistenView: View {
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @State private var giroText = ""
     @State private var tagesgeldText = ""
+    @State private var schnellText = ""
+    @State private var angelegt: String?
 
     /// Monat, der gerade abgeschlossen werden sollte: offener/unvollständiger Vormonat
     /// oder – am letzten Tag – der laufende Monat.
@@ -115,6 +117,36 @@ struct MenueleistenView: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.akzent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            SchnelleingabeFeld(text: $schnellText, kompakt: true, fertig: { p in
+                store.legeAn(p)
+                angelegt = "„\(p.name)“ angelegt"
+            }, unvollstaendig: { p in
+                oeffnen()
+                NotificationCenter.default.post(name: .neuerPosten, object: p)
+            })
+
+            if let a = angelegt {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Theme.akzentText)
+                    Text(a)
+                        .font(.system(size: 12))
+                        .lineLimit(1)
+                    Spacer()
+                    Button("Rückgängig") {
+                        store.rueckgaengig()
+                        angelegt = nil
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.akzentText)
+                }
+                .task(id: a) {
+                    try? await Task.sleep(for: .seconds(6))
+                    if angelegt == a { angelegt = nil }
+                }
             }
 
             HStack(spacing: 8) {

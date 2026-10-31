@@ -187,6 +187,13 @@ final class Store {
         geaendert()
     }
 
+    /// Legt einen Posten aus der Schnelleingabe an – mit Hinweisleiste und ⌘Z.
+    func legeAn(_ posten: Posten) {
+        merken("„\(posten.name)“ angelegt")
+        daten.posten.append(posten)
+        geaendert()
+    }
+
     /// Schlussrate per Klick ansparen (z. B. aus der Übersicht).
     func schlussrateAnsparen(_ posten: Posten) {
         merken("Schlussrate für „\(posten.name)“ wird angespart")

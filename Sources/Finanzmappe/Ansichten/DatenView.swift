@@ -69,7 +69,7 @@ struct DatenView: View {
             } header: {
                 Text("Menüleiste & Mitteilungen")
             } footer: {
-                Text("Mitteilungen: am Vorabend vor Abbuchungen (18 Uhr) und am Monatsersten zum Abschluss und Umbuchen (10 Uhr). Offene Monate schließt die App nach \(Store.autoAbschlussTage) Tagen selbst ab.")
+                Text("Mitteilungen nur, wenn es zählt: am Vorabend vor Jahres-, Quartals- und einmaligen Zahlungen (18 Uhr), wenn das Girokonto laut Plan knapp wird, und am Monatsersten zum Abschluss und Umbuchen (10 Uhr). Monatliche Abbuchungen kennst du – dafür kommt keine Mitteilung. Offene Monate schließt die App nach \(Store.autoAbschlussTage) Tagen selbst ab.")
             }
             Section {
                 LabeledContent("Ordner") {

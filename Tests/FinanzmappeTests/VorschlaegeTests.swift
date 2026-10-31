@@ -140,4 +140,52 @@ final class VorschlaegeTests: XCTestCase {
         XCTAssertTrue(daten.vorschlaege(jetzt: november, ruecklagenStart: nil, kontoName: "Tagesgeld",
                                         uebersprungen: ["vorschlag-frei-\(kredit.id.uuidString)"]).isEmpty)
     }
+
+    // MARK: Übrig gebliebenes Geld
+
+    private func eintrag(_ schluessel: String, giro: Double) -> MonatsEintrag {
+        var e = MonatsEintrag(id: schluessel)
+        e.kontostand = giro
+        e.abgeschlossen = true
+        return e
+    }
+
+    func testUebrigesGeldErhoehtSparrate() throws {
+        let sparplan = posten("Sparplan", .sparen, 100)
+        let liste = [posten("Gehalt", .einnahme, 3000), posten("Miete", .ausgabe, 1000), sparplan]
+        // Girokonto wächst jeden Monat um 120–180 €, obwohl alles verplant ist.
+        let verlauf = [eintrag("2026-07", giro: 500), eintrag("2026-08", giro: 680),
+                       eintrag("2026-09", giro: 800), eintrag("2026-10", giro: 950)]
+        let daten = AppDaten(posten: liste, verlauf: verlauf)
+
+        let v = try XCTUnwrap(daten.uebrigesGeld(jetzt: november, mitRuecklagenkonto: true))
+        XCTAssertEqual(v.id, "vorschlag-uebrig-2026-q4")
+        let neu = v.anwenden(daten)
+        let nachfolger = try XCTUnwrap(neu.posten.first { $0.id == neu.posten.first { $0.id == sparplan.id }?.ersetztDurch })
+        XCTAssertEqual(nachfolger.betrag, 220)   // + kleinster Überschuss (120), auf 10 € abgerundet
+        XCTAssertEqual(nachfolger.seit, "2026-12")
+
+        // Nach dem Übernehmen ist das Geld verplant – kein neuer Vorschlag.
+        XCTAssertNil(neu.uebrigesGeld(jetzt: november, mitRuecklagenkonto: true))
+    }
+
+    func testUebrigesGeldNurBeiDreiMonatenPlus() {
+        let liste = [posten("Gehalt", .einnahme, 3000), posten("Miete", .ausgabe, 1000)]
+        let einmalMinus = [eintrag("2026-07", giro: 500), eintrag("2026-08", giro: 680),
+                           eintrag("2026-09", giro: 650), eintrag("2026-10", giro: 900)]
+        XCTAssertNil(AppDaten(posten: liste, verlauf: einmalMinus).uebrigesGeld(jetzt: november, mitRuecklagenkonto: true))
+        let luecke = [eintrag("2026-08", giro: 680), eintrag("2026-09", giro: 800), eintrag("2026-10", giro: 950)]
+        XCTAssertNil(AppDaten(posten: liste, verlauf: luecke).uebrigesGeld(jetzt: november, mitRuecklagenkonto: true))
+    }
+
+    func testUebrigesGeldOhneRuecklagenkontoZiehtRuecklagenAb() {
+        // 1.200 € Jahreszahlung im März → 100 € Rücklage im Monat, die ohne Rücklagenkonto aufs Girokonto geht.
+        let liste = [posten("Gehalt", .einnahme, 3000), posten("Miete", .ausgabe, 1000),
+                     posten("Versicherung", .ausgabe, 1200, rhythmus: .jaehrlich, monat: 3)]
+        let verlauf = [eintrag("2026-07", giro: 500), eintrag("2026-08", giro: 610),
+                       eintrag("2026-09", giro: 720), eintrag("2026-10", giro: 830)]
+        let daten = AppDaten(posten: liste, verlauf: verlauf)
+        XCTAssertNil(daten.uebrigesGeld(jetzt: november, mitRuecklagenkonto: false))   // nur 10 € echter Überschuss
+        XCTAssertNotNil(daten.uebrigesGeld(jetzt: november, mitRuecklagenkonto: true)) // mit Rücklagenkonto wären es 110 €
+    }
 }

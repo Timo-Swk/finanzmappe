@@ -85,8 +85,10 @@ struct RootView: View {
         .sheet(item: $editor) { auftrag in
             PostenEditor(posten: auftrag.posten, istNeu: auftrag.istNeu)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .neuerPosten)) { _ in
-            editor = EditorAuftrag(posten: Posten.neu(art: auswahl == .posten ? postenReiter : .ausgabe), istNeu: true)
+        .onReceive(NotificationCenter.default.publisher(for: .neuerPosten)) { n in
+            // Aus der Schnelleingabe der Menüleiste kommt ein schon vorausgefüllter Posten mit.
+            let vorlage = (n.object as? Posten) ?? Posten.neu(art: auswahl == .posten ? postenReiter : .ausgabe)
+            editor = EditorAuftrag(posten: vorlage, istNeu: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .bearbeitePosten)) { n in
             if let id = n.object as? UUID, let p = store.daten.posten.first(where: { $0.id == id }) {
@@ -131,7 +133,8 @@ struct RootView: View {
             await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn,
                                              abBetrag: 0, monatsabschluss: erinnerungenAn,
                                              ruecklagenkonto: ruecklagenkontoAn ? ruecklagenkontoName : nil,
-                                             dauerauftrag: dauerauftrag)
+                                             dauerauftrag: dauerauftrag,
+                                             engpass: store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn))
         }
     }
 
