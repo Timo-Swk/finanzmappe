@@ -70,6 +70,8 @@ struct PostenEditor: View {
             posten.art = .ausgabe
         }
         kategorieManuell = true
+        // Finanzierung/Leasing: Laufzeit und Schlussrate gleich sichtbar machen.
+        if posten.deutetAufLaufzeit { withAnimation { weitereOptionen = true } }
     }
 
     /// Übernimmt, was die Schnelleingabe verstanden hat, in die Felder.

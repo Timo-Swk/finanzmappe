@@ -60,7 +60,8 @@ enum KategorieErkennung {
                        "motorrad", "=roller",
                        "=vw", "volkswagen", "=bmw", "mercedes", "=audi", "skoda", "=seat", "cupra", "opel",
                        "=ford", "toyota", "hyundai", "=kia", "tesla", "renault", "peugeot", "citroën",
-                       "dacia", "nissan", "mazda", "volvo", "porsche", "=fiat"]),
+                       "dacia", "nissan", "mazda", "volvo", "porsche", "=fiat", "stellantis", "mobilize", "ayvens",
+                       "leaseplan", "ald automotive", "bank11"]),
         (.gebuehren, ["gez", "rundfunk", "beitragsservice", "ard zdf", "*steuer", "steuerberat",
                       "steuervorauszahlung", "steuernachzahlung", "kontoführung", "gebühr", "kreditkarte",
                       "=visa", "mastercard", "=amex", "american express", "schufa", "=ihk", "anwalt",
@@ -228,6 +229,12 @@ enum ZweckErkennung {
         (["apple"], [z("iCloud", .abos), z("Apple One", .abos), z("Music", .abos), z("AppleCare", .versicherungen)]),
         (["google"], [z("Google One", .abos), z("YouTube Premium", .abos)]),
         (["microsoft"], [z("Microsoft 365", .abos), z("Xbox Game Pass", .abos)]),
+        // Automarken und ihre Banken („Toyota Financial Services“, „VW Bank“, „Mercedes-Benz Bank“ …)
+        (["volkswagen", "vw", "bmw", "mercedes", "audi", "skoda", "seat", "cupra", "opel", "ford", "toyota",
+          "hyundai", "kia", "tesla", "renault", "peugeot", "citroen", "dacia", "nissan", "mazda", "volvo",
+          "porsche", "fiat", "stellantis", "mobilize", "rci", "ayvens", "leaseplan", "ald automotive", "bank11"],
+         [z("Finanzierung", .mobilitaet), z("Leasing", .mobilitaet), z("Kfz-Versicherung", .mobilitaet),
+          z("Werkstatt", .mobilitaet)]),
         (["deutsche bahn", "db"], [z("BahnCard", .mobilitaet), z("Deutschlandticket", .mobilitaet)]),
         (["finanzamt", "hauptzollamt", "zoll"], [z("Einkommensteuer", .gebuehren), z("Kfz-Steuer", .mobilitaet)]),
         (["stadtkasse", "gemeinde", "stadtverwaltung"], [z("Grundsteuer", .gebuehren), z("Hundesteuer", .gebuehren),
@@ -238,7 +245,8 @@ enum ZweckErkennung {
 
     /// Wörter, die nichts über den Zweck verraten („Allianz Versicherung AG“).
     private static let fuellwoerter: Set<String> = ["ag", "se", "gmbh", "kg", "eg", "de", "online", "direkt",
-        "versicherung", "versicherungen", "versicherer", "bank", "gruppe", "group", "deutschland", "vertrag", "beitrag"]
+        "versicherung", "versicherungen", "versicherer", "bank", "gruppe", "group", "deutschland", "vertrag", "beitrag",
+        "financial", "services", "service", "finance", "capital", "benz", "automotive", "mobility"]
 
     /// Wörter, die schon sagen, wofür gezahlt wird („Hausratversicherung“, „Strom“, „Handyvertrag“).
     private static let zweckWoerter: [String] = ["kfz", "auto", "motorrad", "haftpflicht", "hausrat", "wohngebäude",
@@ -484,7 +492,7 @@ struct EinrichtungsPunkt: Identifiable {
 }
 
 extension Store {
-    static let laufzeitHinweise = ["finanz", "kredit", "leasing", "darlehen", "raten", "ratenkauf"]
+    static let laufzeitHinweise = ["finanz", "financ", "kredit", "leasing", "darlehen", "raten", "ratenkauf"]
 
     func einrichtungsPunkte(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>) -> [EinrichtungsPunkt] {
         var punkte: [EinrichtungsPunkt] = []
@@ -501,8 +509,7 @@ extension Store {
         }
 
         for p in daten.posten where p.aktiv && p.art == .ausgabe && p.endetAm == nil && !p.istEinmalig && p.gehoertZu == nil {
-            let n = p.name.lowercased()
-            guard Store.laufzeitHinweise.contains(where: { n.contains($0) }) else { continue }
+            guard p.deutetAufLaufzeit else { continue }
             let id = "laufzeit-\(p.id.uuidString)"
             guard !uebersprungen.contains(id) else { continue }
             punkte.append(EinrichtungsPunkt(
@@ -833,10 +840,10 @@ extension Store {
 }
 
 extension Posten {
-    /// Name klingt nach Finanzierung, Kredit oder Ratenkauf – dann ist die Laufzeit wichtig.
+    /// Name (oder „Wofür?“-Notiz) klingt nach Finanzierung, Kredit oder Ratenkauf – dann ist die Laufzeit wichtig.
     var deutetAufLaufzeit: Bool {
         guard art == .ausgabe else { return false }
-        let n = name.lowercased()
+        let n = (name + " " + notiz).lowercased()
         return Store.laufzeitHinweise.contains { n.contains($0) }
     }
 }

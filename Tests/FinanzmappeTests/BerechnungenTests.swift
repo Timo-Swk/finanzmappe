@@ -394,6 +394,19 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(p.anzeigeName, "Musterversicherer · Hausratversicherung")
     }
 
+    func testWofuerBeiAutobanken() {
+        for name in ["Toyota Financial Services", "VW Bank", "Mercedes-Benz Bank", "Toyota"] {
+            let z = ZweckErkennung.zwecke(fuer: name)
+            XCTAssertTrue(z.contains { $0.text == "Finanzierung" && $0.kategorie == .mobilitaet }, name)
+        }
+        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Toyota Leasing").isEmpty)
+        // „Finanzierung“ als Zweck → Laufzeit-Frage wie bei „Autofinanzierung“
+        var p = posten("Musterbank", .ausgabe, 250)
+        XCTAssertFalse(p.deutetAufLaufzeit)
+        p.notiz = "Finanzierung"
+        XCTAssertTrue(p.deutetAufLaufzeit)
+    }
+
     func testAnzeigeNameMitZweck() {
         var adac = posten("ADAC", .ausgabe, 10)
         XCTAssertEqual(adac.anzeigeName, "ADAC")
