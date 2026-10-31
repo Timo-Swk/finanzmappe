@@ -380,7 +380,7 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .sonstiges).isEmpty)
         // Nach Klick auf „Kfz-Versicherung“ (Kategorie Mobilität) bleibt die Zeile sichtbar.
         XCTAssertFalse(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .mobilitaet,
-                                             notiz: "Kfz-Versicherung").isEmpty)
+                                             gewaehlt: "Kfz-Versicherung").isEmpty)
         // Zweck steht im Namen → nicht fragen
         XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Hausratversicherung", kategorie: .versicherungen).isEmpty)
         XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Brillenversicherung", kategorie: .versicherungen).isEmpty)
@@ -388,10 +388,15 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertTrue(ZweckErkennung.nenntZweck("Hausratversicherung"))
         XCTAssertTrue(ZweckErkennung.nenntZweck("Strom"))
         XCTAssertFalse(ZweckErkennung.nenntZweck("Netflix"))
+        // Frühere Form (Zweck in der Notiz) wird zu Bezeichnung + Anbieter.
         var p = posten("Musterversicherer", .ausgabe, 5)
         p.kategorie = .versicherungen
         p.notiz = "Hausratversicherung"
-        XCTAssertEqual(p.anzeigeName, "Musterversicherer · Hausratversicherung")
+        let neu = p.mitAnbieterFeld
+        XCTAssertEqual(neu.name, "Hausratversicherung")
+        XCTAssertEqual(neu.anbieter, "Musterversicherer")
+        XCTAssertEqual(neu.notiz, "")
+        XCTAssertEqual(neu.anzeigeName, "Hausratversicherung · Musterversicherer")
     }
 
     func testWofuerBeiAutobanken() {
@@ -412,15 +417,73 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertTrue(p.deutetAufLaufzeit)
     }
 
-    func testAnzeigeNameMitZweck() {
-        var adac = posten("ADAC", .ausgabe, 10)
-        XCTAssertEqual(adac.anzeigeName, "ADAC")
-        adac.notiz = "Kfz-Versicherung"
-        XCTAssertEqual(adac.anzeigeName, "ADAC · Kfz-Versicherung")
-        // Bei eindeutigen Namen bleibt die Notiz eine Notiz.
+    func testAnzeigeNameMitAnbieter() {
+        var kfz = posten("Kfz-Versicherung", .ausgabe, 10)
+        XCTAssertEqual(kfz.anzeigeName, "Kfz-Versicherung")
+        kfz.anbieter = "ADAC"
+        XCTAssertEqual(kfz.anzeigeName, "Kfz-Versicherung · ADAC")
+        // Steht der Anbieter schon im Namen, nicht doppelt.
+        var strom = posten("E.ON Strom", .ausgabe, 80)
+        strom.anbieter = "E.ON"
+        XCTAssertEqual(strom.anzeigeName, "E.ON Strom")
+        // Notizen bleiben Notizen.
         var netflix = posten("Netflix", .ausgabe, 10)
         netflix.notiz = "mit Familie geteilt"
         XCTAssertEqual(netflix.anzeigeName, "Netflix")
+        XCTAssertEqual(netflix.mitAnbieterFeld, netflix)
+    }
+
+    func testUmstellungAufAnbieterFeld() {
+        var adac = posten("ADAC", .ausgabe, 120, rhythmus: .jaehrlich, monat: 3)
+        adac.notiz = "Kfz-Versicherung"
+        var lang = posten("ADAC", .ausgabe, 50)
+        lang.notiz = "Eine lange Notiz, die bestimmt kein Zweck ist und bleiben soll"
+        var finanzierung = posten("Musterbank", .ausgabe, 250, endetAm: "2028-05")
+        finanzierung.notiz = "Finanzierung"
+        finanzierung.schlussrate = 5000
+        let schlussrate = finanzierung.schlussratenPosten(seit: "2026-10")!
+        var d = AppDaten(posten: [adac, lang, finanzierung, schlussrate])
+        XCTAssertTrue(d.anbieterUmstellen())
+        XCTAssertEqual(d.posten[0].name, "Kfz-Versicherung")
+        XCTAssertEqual(d.posten[0].anbieter, "ADAC")
+        XCTAssertEqual(d.posten[1].name, "ADAC")
+        XCTAssertEqual(d.posten[2].anzeigeName, "Finanzierung · Musterbank")
+        // Verknüpfte Schlussrate zieht mit.
+        XCTAssertEqual(d.posten[3].name, "Schlussrate Finanzierung")
+        XCTAssertEqual(d.posten[3].anbieter, "Musterbank")
+        // Zweites Mal ändert sich nichts mehr.
+        XCTAssertFalse(d.anbieterUmstellen())
+    }
+
+    func testAnbieterUndZweckTrennen() {
+        XCTAssertEqual(ZweckErkennung.aufteilen("ADAC Kfz-Versicherung")?.zweck, "Kfz-Versicherung")
+        XCTAssertEqual(ZweckErkennung.aufteilen("ADAC Kfz-Versicherung")?.anbieter, "ADAC")
+        XCTAssertEqual(ZweckErkennung.aufteilen("Strom E.ON")?.anbieter, "E.ON")
+        XCTAssertEqual(ZweckErkennung.aufteilen("Telekom Internet")?.zweck, "Internet")
+        // Produktnamen und eindeutige Namen bleiben
+        for name in ["Amazon Prime", "Apple Music", "Netflix", "Stadtwerke Bonn", "Hausratversicherung"] {
+            XCTAssertNil(ZweckErkennung.aufteilen(name), name)
+        }
+    }
+
+    func testKeineRatenFrageBeiSteuerKreditkarteVersicherung() {
+        for name in ["Finanzamt", "Kreditkarte", "Kfz-Versicherung", "Kfz-Steuer", "Kontoführung"] {
+            XCTAssertFalse(posten(name, .ausgabe, 10).deutetAufLaufzeit, name)
+        }
+        for name in ["Autofinanzierung", "Kredit", "Leasing", "Toyota Financial Services"] {
+            XCTAssertTrue(posten(name, .ausgabe, 10).deutetAufLaufzeit, name)
+        }
+    }
+
+    func testEinnahmenUndSparenHabenFesteKategorie() {
+        var gehalt = posten("Gehalt", .einnahme, 3000)
+        gehalt.kategorie = .abos
+        gehalt.anbieter = "Firma"
+        XCTAssertEqual(gehalt.bereinigt.kategorie, .gehalt)
+        XCTAssertEqual(gehalt.bereinigt.anbieter, "")
+        var spar = posten("ETF", .sparen, 100)
+        spar.kategorie = .sonstiges
+        XCTAssertEqual(spar.bereinigt.kategorie, .sparen)
     }
 
     func testEnergieanbieterSindWechselbar() {

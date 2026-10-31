@@ -45,7 +45,7 @@ struct VerlaufView: View {
             Chart {
                 ForEach(e) { m in
                     LineMark(x: .value("Monat", m.datum, unit: .month), y: .value("Betrag", m.einnahmen))
-                        .foregroundStyle(by: .value("Reihe", "Einkünfte"))
+                        .foregroundStyle(by: .value("Reihe", "Einnahmen"))
                         .symbol(.circle)
                     LineMark(x: .value("Monat", m.datum, unit: .month), y: .value("Betrag", m.ausgaben))
                         .foregroundStyle(by: .value("Reihe", "Ausgaben"))
@@ -59,7 +59,7 @@ struct VerlaufView: View {
                 }
             }
             .chartForegroundStyleScale([
-                "Einkünfte": Theme.einnahmen,
+                "Einnahmen": Theme.einnahmen,
                 "Ausgaben": Theme.fixkosten,
                 "Sparen": Theme.sparen,
                 "Frei": Theme.akzentText,
@@ -203,7 +203,7 @@ struct MonatEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Einkünfte", value: eintrag.einnahmen.euro)
+                    LabeledContent("Einnahmen", value: eintrag.einnahmen.euro)
                     LabeledContent("Fixkosten", value: eintrag.fixkosten.euro)
                     LabeledContent("Rücklagen", value: eintrag.ruecklagen.euro)
                     LabeledContent("Sparen", value: eintrag.sparen.euro)

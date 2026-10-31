@@ -66,7 +66,9 @@ final class SchnelleingabeTests: XCTestCase {
         XCTAssertEqual(tuev.posten.jahr, 2027)
         XCTAssertEqual(tuev.posten.name, "Prüfung")
         let o2 = try verstehe("O2 19,99 zum 1.")
-        XCTAssertEqual(o2.posten.name, "O2")
+        // O2 hat mehrere Produkte: Anbieter-Feld, Bezeichnung fragt der Editor.
+        XCTAssertEqual(o2.posten.anbieter, "O2")
+        XCTAssertEqual(o2.posten.name, "")
         XCTAssertEqual(o2.posten.tag, 1)
         let ab = try verstehe("Sparplan 100 ab Januar")
         XCTAssertEqual(ab.posten.art, .sparen)
@@ -84,6 +86,10 @@ final class SchnelleingabeTests: XCTestCase {
         let e = try verstehe("ADAC 120 jährlich")
         XCTAssertTrue(e.fehltZweck)
         XCTAssertFalse(e.vollstaendig)
-        XCTAssertTrue(try verstehe("ADAC Kfz-Versicherung 120 jährlich").vollstaendig)
+        XCTAssertEqual(e.posten.anbieter, "ADAC")
+        let kfz = try verstehe("ADAC Kfz-Versicherung 120 jährlich")
+        XCTAssertTrue(kfz.vollstaendig)
+        XCTAssertEqual(kfz.posten.name, "Kfz-Versicherung")
+        XCTAssertEqual(kfz.posten.anbieter, "ADAC")
     }
 }

@@ -274,11 +274,11 @@ enum ZweckErkennung {
         }
     }
 
-    /// Passende Zwecke, wenn der Name nur aus einem mehrdeutigen Anbieter besteht – sonst leer.
-    /// „ADAC“ → Mitgliedschaft, Kfz-Versicherung …; „ADAC Kfz-Versicherung“ → leer (Zweck steht schon im Namen).
-    /// Unbekannte Versicherer („andsafe“) erkennt die App an der Kategorie Versicherungen – oder daran, dass
-    /// schon ein Versicherungs-Zweck in der Notiz steht (die Kfz-Versicherung zählt zur Mobilität).
-    static func zwecke(fuer name: String, kategorie: Kategorie? = nil, notiz: String = "") -> [Zweck] {
+    /// Passende Zwecke, wenn der Text nur aus einem mehrdeutigen Anbieter besteht – sonst leer.
+    /// „ADAC“ → Mitgliedschaft, Kfz-Versicherung …; „ADAC Kfz-Versicherung“ → leer (Zweck steht schon drin).
+    /// Unbekannte Versicherer („Musterversicherer“) erkennt die App an der Kategorie Versicherungen – oder daran,
+    /// dass schon ein Versicherungs-Zweck `gewaehlt` ist (die Kfz-Versicherung zählt zur Mobilität).
+    static func zwecke(fuer name: String, kategorie: Kategorie? = nil, gewaehlt: String = "") -> [Zweck] {
         let v = KategorieErkennung.vereinheitlicht(name)
         guard !v.isEmpty else { return [] }
         let gepolstert = " \(v) "
@@ -296,19 +296,87 @@ enum ZweckErkennung {
         let istBank = v.split(separator: " ").contains { $0.hasSuffix("bank") || $0.hasSuffix("sparkasse") }
         if istBank, !nenntZweck(name) { return bank }
         let istVersicherung = kategorie == .versicherungen
-            || versicherer.contains { $0.text == notiz.trimmingCharacters(in: .whitespaces) }
+            || versicherer.contains { $0.text == gewaehlt.trimmingCharacters(in: .whitespaces) }
         if istVersicherung, !nenntZweck(name) { return versicherer }
         return []
+    }
+
+    /// Der Text ist nur ein Anbietername, der mehrere Produkte hat („ADAC“, „Allianz“, „E.ON“).
+    static func istNurAnbieter(_ name: String, kategorie: Kategorie? = nil) -> Bool {
+        !zwecke(fuer: name, kategorie: kategorie).isEmpty
+    }
+
+    /// Trennt Anbieter und Zweck, wenn beides im Namen steht: „ADAC Kfz-Versicherung“ → („Kfz-Versicherung“, „ADAC“).
+    /// Nur bekannte mehrdeutige Anbieter und keine Abo-Produktnamen; sonst `nil`.
+    static func aufteilen(_ name: String) -> (zweck: String, anbieter: String)? {
+        let woerter = name.split(separator: " ").map(String.init)
+        // Produktnamen wie „Amazon Prime“ oder „Apple Music“ bleiben, wie sie sind.
+        guard woerter.count >= 2, KategorieErkennung.vorschlag(fuer: name) != .abos else { return nil }
+        let bekannte = Set(anbieter.flatMap { $0.0.map(KategorieErkennung.vereinheitlicht) })
+        // Anbieter steht vorne oder hinten (bis zu drei Wörter, z. B. „Alte Leipziger“).
+        for laenge in stride(from: min(3, woerter.count - 1), through: 1, by: -1) {
+            for vorne in [true, false] {
+                let teil = vorne ? Array(woerter.prefix(laenge)) : Array(woerter.suffix(laenge))
+                let rest = vorne ? Array(woerter.dropFirst(laenge)) : Array(woerter.dropLast(laenge))
+                let anbieterText = teil.joined(separator: " ")
+                guard bekannte.contains(KategorieErkennung.vereinheitlicht(anbieterText)) else { continue }
+                let zweck = rest.filter { !fuellwoerter.contains(KategorieErkennung.vereinheitlicht($0)) }
+                    .joined(separator: " ")
+                    .trimmingCharacters(in: CharacterSet(charactersIn: " ,;:-–·"))
+                guard !zweck.isEmpty, nenntZweck(zweck) || KategorieErkennung.vorschlag(fuer: zweck) != nil else { continue }
+                return (zweck, anbieterText)
+            }
+        }
+        return nil
     }
 }
 
 extension Posten {
-    /// Name mit Zweck, wo der Name allein mehrdeutig ist: „ADAC · Kfz-Versicherung“.
+    /// Name mit Anbieter: „Kfz-Versicherung · ADAC“. Steht der Anbieter schon im Namen, nur der Name.
     var anzeigeName: String {
+        let a = anbieter.trimmingCharacters(in: .whitespacesAndNewlines)
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !a.isEmpty else { return n }
+        guard !n.isEmpty else { return a }
+        let vn = KategorieErkennung.vereinheitlicht(n), va = KategorieErkennung.vereinheitlicht(a)
+        if " \(vn) ".contains(" \(va) ") { return n }
+        return "\(n) · \(a)"
+    }
+
+    /// Frühere Form (bis Version 2.0.26): Bezeichnung „ADAC“, Zweck in der Notiz („Kfz-Versicherung“).
+    /// Jetzt steht der Zweck in der Bezeichnung und der Anbieter in einem eigenen Feld.
+    var mitAnbieterFeld: Posten {
+        guard art == .ausgabe, anbieter.isEmpty, gehoertZu == nil else { return self }
         let zusatz = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !zusatz.isEmpty, zusatz.count <= 30, !zusatz.contains("\n"),
-              !ZweckErkennung.zwecke(fuer: name, kategorie: kategorie, notiz: zusatz).isEmpty else { return name }
-        return "\(name) · \(zusatz)"
+              !ZweckErkennung.zwecke(fuer: name, kategorie: kategorie, gewaehlt: zusatz).isEmpty else { return self }
+        var p = self
+        p.anbieter = name
+        p.name = zusatz
+        p.notiz = ""
+        return p
+    }
+}
+
+extension AppDaten {
+    /// Stellt Posten der früheren Form einmalig um (siehe `Posten.mitAnbieterFeld`). Gibt zurück, ob sich etwas geändert hat.
+    @discardableResult
+    mutating func anbieterUmstellen() -> Bool {
+        var geaendert = false
+        for i in posten.indices {
+            let alt = posten[i]
+            let neu = alt.mitAnbieterFeld
+            guard neu != alt else { continue }
+            posten[i] = neu
+            geaendert = true
+            // Automatisch verwaltete Posten (Schlussrate, Anschluss) heißen wie ihr Hauptposten.
+            for j in posten.indices where posten[j].gehoertZu == alt.id {
+                posten[j].name = posten[j].name.replacingOccurrences(of: alt.name, with: neu.name)
+                posten[j].notiz = posten[j].notiz.replacingOccurrences(of: "„\(alt.name)“", with: "„\(neu.name)“")
+                posten[j].anbieter = neu.anbieter
+            }
+        }
+        return geaendert
     }
 }
 
@@ -319,8 +387,8 @@ extension Posten {
     var istTypischWechselbar: Bool {
         guard art == .ausgabe, !istEinmalig else { return false }
         if kategorie == .kommunikation || kategorie == .versicherungen { return true }
-        if KategorieErkennung.istEnergie(name) { return true }
-        let n = name.lowercased()
+        if KategorieErkennung.istEnergie(name) || KategorieErkennung.istEnergie(anbieter) { return true }
+        let n = (name + " " + anbieter).lowercased()
         return ["internet", "dsl", "handy", "mobilfunk", "versicherung", "kfz-vers"]
             .contains { n.contains($0) }
     }
@@ -496,6 +564,9 @@ struct EinrichtungsPunkt: Identifiable {
 
 extension Store {
     static let laufzeitHinweise = ["finanz", "financ", "kredit", "leasing", "darlehen", "raten", "ratenkauf"]
+    /// Enthalten zwar „finanz“ oder „kredit“, haben aber keine letzte Rate.
+    static let keineLaufzeit = ["finanzamt", "kreditkarte", "versicherung", "steuer", "kontoführung"]
+        .map(KategorieErkennung.vereinheitlicht)
 
     func einrichtungsPunkte(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>) -> [EinrichtungsPunkt] {
         var punkte: [EinrichtungsPunkt] = []
@@ -505,7 +576,7 @@ extension Store {
             punkte.append(EinrichtungsPunkt(
                 id: "faelligkeit",
                 titel: ohneMonat.count == 1 ? "1 Zahlung ohne Fälligkeitsmonat" : "\(ohneMonat.count) Zahlungen ohne Fälligkeitsmonat",
-                text: "Als Nächstes: \(erster.name). Ohne Monat fehlen sie im Kalender und im Rücklagen-Check.",
+                text: "Als Nächstes: \(erster.anzeigeName). Ohne Monat fehlen sie bei den Fälligkeiten und im Rücklagen-Check.",
                 knopf: "Ergänzen",
                 aktion: .posten(erster.id),
                 ueberspringbar: false))
@@ -517,7 +588,7 @@ extension Store {
             guard !uebersprungen.contains(id) else { continue }
             punkte.append(EinrichtungsPunkt(
                 id: id,
-                titel: "„\(p.name)“: Wann ist die letzte Rate – und bleibt eine Schlussrate?",
+                titel: "„\(p.anzeigeName)“: Wann ist die letzte Rate – und bleibt eine Schlussrate?",
                 text: "Mit Enddatum und Schlussrate zeigt dir die App, was am Ende wirklich frei wird.",
                 knopf: "Eintragen",
                 aktion: .posten(p.id),
@@ -530,7 +601,7 @@ extension Store {
             guard !uebersprungen.contains(id) else { continue }
             punkte.append(EinrichtungsPunkt(
                 id: id,
-                titel: "„\(p.name)“: Gibt es eine Mindestlaufzeit?",
+                titel: "„\(p.anzeigeName)“: Gibt es eine Mindestlaufzeit?",
                 text: "Dann erinnert dich der Wechsel-Wecker rechtzeitig vor dem Ende. Keine Bindung? Einfach überspringen.",
                 knopf: "Eintragen",
                 aktion: .posten(p.id),
@@ -620,7 +691,7 @@ extension Posten {
         return Posten(name: "Schlussrate \(name)", art: .ausgabe, kategorie: kategorie, betrag: betrag,
                       rhythmus: .einmalig, tag: tag, monat: t.monat,
                       notiz: "Wird automatisch aus „\(name)“ verwaltet.",
-                      aktiv: aktiv, jahr: t.jahr, seit: seit, gehoertZu: id)
+                      aktiv: aktiv, jahr: t.jahr, seit: seit, gehoertZu: id, anbieter: anbieter)
     }
 
     /// Anschlussfinanzierung: ab dem Monat, in dem die Schlussrate fällig wäre, läuft eine neue Monatsrate.
@@ -631,7 +702,8 @@ extension Posten {
         return Posten(name: "Anschlussfinanzierung \(name)", art: .ausgabe, kategorie: kategorie, betrag: rate,
                       rhythmus: .monatlich, tag: tag,
                       notiz: "Wird automatisch aus „\(name)“ verwaltet. Sobald die Konditionen feststehen, Rate und letzte Zahlung hier eintragen.",
-                      aktiv: aktiv, seit: Monate.schluessel(jahr: t.jahr, monat: t.monat), gehoertZu: id)
+                      aktiv: aktiv, seit: Monate.schluessel(jahr: t.jahr, monat: t.monat), gehoertZu: id,
+                      anbieter: anbieter)
     }
 }
 
@@ -650,7 +722,7 @@ struct Umbuchung {
         if aufsRuecklagenkonto > 0 { teile.append("\(aufsRuecklagenkonto.euro) aufs \(kontoName)") }
         if zurueck > 0 {
             let namen = zahlungen.prefix(2)
-                .map { b in b.tag.map { "\(b.posten.name) am \($0)." } ?? b.posten.name }
+                .map { b in b.tag.map { "\(b.posten.anzeigeName) am \($0)." } ?? b.posten.anzeigeName }
                 .joined(separator: ", ")
             teile.append("\(zurueck.euro) zurück aufs Girokonto (\(namen)\(zahlungen.count > 2 ? " …" : ""))")
         }
@@ -712,7 +784,7 @@ struct UmbuchungsHinweis: Equatable {
         }
         if zurueck > 0 {
             let namen = zahlungen.prefix(2)
-                .map { b in b.tag.map { "\(b.posten.name) am \($0)." } ?? b.posten.name }
+                .map { b in b.tag.map { "\(b.posten.anzeigeName) am \($0)." } ?? b.posten.anzeigeName }
                 .joined(separator: ", ")
             let klammer = namen.isEmpty ? "" : " (\(namen)\(zahlungen.count > 2 ? " …" : ""))"
             teile.append("\(zurueck.euro) zurück aufs Girokonto\(klammer).")
@@ -843,10 +915,11 @@ extension Store {
 }
 
 extension Posten {
-    /// Name (oder „Wofür?“-Notiz) klingt nach Finanzierung, Kredit oder Ratenkauf – dann ist die Laufzeit wichtig.
+    /// Name (oder Notiz) klingt nach Finanzierung, Kredit oder Ratenkauf – dann ist die Laufzeit wichtig.
     var deutetAufLaufzeit: Bool {
         guard art == .ausgabe else { return false }
-        let n = (name + " " + notiz).lowercased()
+        let n = KategorieErkennung.vereinheitlicht(name + " " + notiz)
+        if Store.keineLaufzeit.contains(where: { n.contains($0) }) { return false }
         return Store.laufzeitHinweise.contains { n.contains($0) }
     }
 }

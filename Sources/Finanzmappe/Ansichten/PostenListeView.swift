@@ -157,7 +157,7 @@ struct PostenListeView: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name)
+                    Text(p.anzeigeName)
                         .font(.system(size: 14, weight: .medium))
                         .strikethrough(!p.aktiv)
                     Text(p.faelligkeitText)

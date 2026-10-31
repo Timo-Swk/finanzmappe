@@ -93,23 +93,23 @@ extension AppDaten {
             let wann = ab > jetzt ? "ab \(Monate.titel(index: ab))" : "ab sofort"
             let titel = ab > jetzt ? "Ab \(Monate.titel(index: ab)) sind \(betrag.euroGerundet) im Monat frei"
                                    : "\(betrag.euroGerundet) im Monat sind frei geworden"
-            let grund = "„\(p.name)“ \(ab > jetzt ? "endet" : "ist vorbei")."
+            let grund = "„\(p.anzeigeName)“ \(ab > jetzt ? "endet" : "ist vorbei")."
             let id = "vorschlag-frei-\(p.id.uuidString)"
             if let treffer = ziel {
                 let (s, zielName) = treffer
                 let wozu = zielName.map { " – so bist du schneller bei „\($0)“" } ?? ", statt es nebenbei auszugeben"
                 return Vorschlag(
                     id: id, symbol: "arrow.up.forward.circle", titel: titel,
-                    text: "\(grund) Vorschlag: „\(s.name)“ \(wann) um \(betrag.euroGerundet) erhöhen\(wozu).",
+                    text: "\(grund) Vorschlag: „\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöhen\(wozu).",
                     knopf: "Mehr sparen",
-                    erledigt: "„\(s.name)“ \(wann) um \(betrag.euroGerundet) erhöht",
+                    erledigt: "„\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöht",
                     anwenden: { d in
                         var d = d
                         d.erhoeheSparrate(s.id, um: betrag, abIndex: ab)
                         return d
                     })
             }
-            let neu = Posten(name: "Sparen statt \(p.name)", art: .sparen, kategorie: .sparen, betrag: betrag,
+            let neu = Posten(name: "Sparen statt \(p.anzeigeName)", art: .sparen, kategorie: .sparen, betrag: betrag,
                              tag: p.tag, seit: Monate.schluessel(jahr: t.jahr, monat: t.monat))
             return Vorschlag(
                 id: id, symbol: "arrow.up.forward.circle", titel: titel,
@@ -160,9 +160,9 @@ extension AppDaten {
             let wozu = zielName.map { " – so bist du schneller bei „\($0)“" } ?? ""
             return Vorschlag(
                 id: id, symbol: "chart.line.uptrend.xyaxis", titel: titel,
-                text: "\(grund) Vorschlag: „\(s.name)“ \(wann) um \(betrag.euroGerundet) erhöhen\(wozu). Den Dauerauftrag bei der Bank mit anpassen.",
+                text: "\(grund) Vorschlag: „\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöhen\(wozu). Den Dauerauftrag bei der Bank mit anpassen.",
                 knopf: "Mehr sparen",
-                erledigt: "„\(s.name)“ \(wann) um \(betrag.euroGerundet) erhöht",
+                erledigt: "„\(s.anzeigeName)“ \(wann) um \(betrag.euroGerundet) erhöht",
                 anwenden: { d in
                     var d = d
                     d.erhoeheSparrate(s.id, um: betrag, abIndex: ab)
@@ -229,7 +229,7 @@ extension AppDaten {
                       q.ersetztDurch == nil, q.zaehlt(jahr: naechster.jahr, monat: naechster.monat) else { return nil }
                 return Vorschlag(
                     id: "vorschlag-ziel-\(z.id.uuidString)", symbol: "flag.checkered", titel: titel,
-                    text: "Vorschlag: Die \(rate.euro) von „\(p.name)“ ab \(ab) zusätzlich in „\(offen.name)“ stecken.",
+                    text: "Vorschlag: Die \(rate.euro) von „\(p.anzeigeName)“ ab \(ab) zusätzlich in „\(offen.name)“ stecken.",
                     knopf: "Umleiten",
                     erledigt: "Sparrate auf „\(offen.name)“ umgeleitet",
                     anwenden: { d in
@@ -245,9 +245,9 @@ extension AppDaten {
             }
             return Vorschlag(
                 id: "vorschlag-ziel-\(z.id.uuidString)", symbol: "flag.checkered", titel: titel,
-                text: "Vorschlag: „\(p.name)“ (\(rate.euro) im Monat) ab \(ab) für „\(offen.name)“ sparen.",
+                text: "Vorschlag: „\(p.anzeigeName)“ (\(rate.euro) im Monat) ab \(ab) für „\(offen.name)“ sparen.",
                 knopf: "Umleiten",
-                erledigt: "„\(p.name)“ spart jetzt für „\(offen.name)“",
+                erledigt: "„\(p.anzeigeName)“ spart jetzt für „\(offen.name)“",
                 anwenden: { d in
                     var d = d
                     d.zielAbschliessen(z.id, jetzt: jetzt)

@@ -3,7 +3,10 @@ import Foundation
 /// Eine regelmäßige oder einmalige Einnahme, Ausgabe oder Sparrate.
 struct Posten: Identifiable, Codable, Hashable {
     var id: UUID
+    /// Wofür gezahlt wird („Kfz-Versicherung“, „Strom“) – bei eindeutigen Namen auch der Anbieter („Netflix“).
     var name: String
+    /// Vertragspartner, nur bei Ausgaben und optional („ADAC“, „E.ON“). Leer = keiner angegeben.
+    var anbieter: String
     var art: PostenArt
     var kategorie: Kategorie
     /// Betrag pro Zahlung (bei jährlichen Posten also der Jahresbetrag).
@@ -60,9 +63,11 @@ struct Posten: Identifiable, Codable, Hashable {
          schlussrate: Double? = nil,
          gehoertZu: UUID? = nil,
          bindungBis: String? = nil,
-         kuendigungsfrist: Int? = nil) {
+         kuendigungsfrist: Int? = nil,
+         anbieter: String = "") {
         self.id = id
         self.name = name
+        self.anbieter = anbieter
         self.art = art
         self.kategorie = kategorie
         self.betrag = betrag
@@ -86,7 +91,7 @@ struct Posten: Identifiable, Codable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm, aufRuecklagenkonto
-        case ersetztDurch, geprueftAm, wechselWecker, schlussrate, gehoertZu, bindungBis, kuendigungsfrist
+        case ersetztDurch, geprueftAm, wechselWecker, schlussrate, gehoertZu, bindungBis, kuendigungsfrist, anbieter
     }
 
     init(from decoder: Decoder) throws {
@@ -112,6 +117,7 @@ struct Posten: Identifiable, Codable, Hashable {
         gehoertZu = try c.decodeIfPresent(UUID.self, forKey: .gehoertZu)
         bindungBis = try c.decodeIfPresent(String.self, forKey: .bindungBis)
         kuendigungsfrist = try c.decodeIfPresent(Int.self, forKey: .kuendigungsfrist)
+        anbieter = try c.decodeIfPresent(String.self, forKey: .anbieter) ?? ""
     }
 
     static func neu(art: PostenArt) -> Posten {
@@ -259,6 +265,9 @@ struct Posten: Identifiable, Codable, Hashable {
         var p = self
         p.name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
         p.notiz = p.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
+        p.anbieter = p.art == .ausgabe ? p.anbieter.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        // Bei Einnahmen und Sparposten gibt es keine Auswahl – die Kategorie ergibt sich aus der Art.
+        if p.art != .ausgabe { p.kategorie = p.art.standardKategorie }
         if p.rhythmus == .monatlich { p.monat = nil }
         if p.art != .sparen { p.aufRuecklagenkonto = false }
         if p.endetAm == nil || p.istEinmalig { p.schlussrate = nil }

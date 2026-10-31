@@ -70,6 +70,12 @@ final class Store {
         } else {
             daten = AppDaten(geaendert: .distantPast)
         }
+        // Einmalig: Anbieter aus der Bezeichnung ins eigene Feld (vorher Sicherung des alten Stands).
+        let vorher = daten
+        if daten.anbieterUmstellen() {
+            sichern(vorher, anlass: "Anbieter")
+            speichernLokal()
+        }
         pruefen()
     }
 
@@ -132,8 +138,6 @@ final class Store {
         return daten.verlauf.first { $0.id == s }
     }
 
-    // MARK: Posten
-
     // MARK: Rückgängig
 
     /// Merkt sich den Stand vor einer Änderung durch den Nutzer.
@@ -189,21 +193,21 @@ final class Store {
 
     /// Legt einen Posten aus der Schnelleingabe an – mit Hinweisleiste und ⌘Z.
     func legeAn(_ posten: Posten) {
-        merken("„\(posten.name)“ angelegt")
+        merken("„\(posten.anzeigeName)“ angelegt")
         daten.posten.append(posten)
         geaendert()
     }
 
     /// Schlussrate per Klick ansparen (z. B. aus der Übersicht).
     func schlussrateAnsparen(_ posten: Posten) {
-        merken("Schlussrate für „\(posten.name)“ wird angespart")
+        merken("Schlussrate für „\(posten.anzeigeName)“ wird angespart")
         synchronisiereSchlussrate(fuer: posten, zahlung: .ansparen)
         geaendert()
     }
 
     /// Anschlussfinanzierung per Klick einplanen (z. B. aus der Übersicht); Rate vorerst wie bisher.
     func anschlussEinplanen(_ posten: Posten) {
-        merken("Anschlussfinanzierung für „\(posten.name)“ eingeplant")
+        merken("Anschlussfinanzierung für „\(posten.anzeigeName)“ eingeplant")
         synchronisiereSchlussrate(fuer: posten, zahlung: .anschluss)
         geaendert()
     }
@@ -245,6 +249,7 @@ final class Store {
         if let i = verknuepft, soll == bisher {
             // ID, Ansparbeginn bzw. ein selbst eingetragenes Ende bleiben, der Rest folgt der Finanzierung.
             daten.posten[i].name = neu.name
+            daten.posten[i].anbieter = neu.anbieter
             daten.posten[i].betrag = neu.betrag
             daten.posten[i].kategorie = neu.kategorie
             daten.posten[i].aktiv = neu.aktiv
@@ -262,14 +267,14 @@ final class Store {
     }
 
     func loesche(_ posten: Posten) {
-        merken("„\(posten.name)“ gelöscht")
+        merken("„\(posten.anzeigeName)“ gelöscht")
         daten.posten.removeAll { $0.id == posten.id || $0.gehoertZu == posten.id }
         geaendert()
     }
 
     /// „Neuer Betrag ab …“: alter Betrag bis zum Vormonat, neuer ab `abIndex`.
     func aendereBetrag(_ posten: Posten, auf neuerBetrag: Double, abIndex: Int) {
-        merken("Betrag von „\(posten.name)“ geändert")
+        merken("Betrag von „\(posten.anzeigeName)“ geändert")
         daten.posten = daten.posten.mitBetragsaenderung(posten.id, neuerBetrag: neuerBetrag, abIndex: abIndex)
         geaendert()
     }
@@ -285,7 +290,7 @@ final class Store {
 
     func wechselWeckerAus(_ posten: Posten) {
         guard let i = daten.posten.firstIndex(where: { $0.id == posten.id }) else { return }
-        merken("Keine Vergleichs-Erinnerung mehr für „\(posten.name)“")
+        merken("Keine Vergleichs-Erinnerung mehr für „\(posten.anzeigeName)“")
         daten.posten[i].wechselWecker = false
         geaendert()
     }
@@ -294,7 +299,7 @@ final class Store {
     func kuendige(_ liste: [Posten]) {
         guard !liste.isEmpty else { return }
         let jetzt = Monate.aktuellerIndex()
-        merken(liste.count == 1 ? "„\(liste[0].name)“ gekündigt" : "\(liste.count) Abos gekündigt")
+        merken(liste.count == 1 ? "„\(liste[0].anzeigeName)“ gekündigt" : "\(liste.count) Abos gekündigt")
         for p in liste {
             guard let i = daten.posten.firstIndex(where: { $0.id == p.id }) else { continue }
             let t = Monate.ausIndex(daten.posten[i].letzterMonatNachKuendigung(ab: jetzt))
@@ -333,25 +338,6 @@ final class Store {
             daten.verlauf.sort { $0.id < $1.id }
         }
         geaendert()
-    }
-
-    func istBestaetigt(_ postenID: UUID, jahr: Int, monat: Int) -> Bool {
-        eintrag(jahr: jahr, monat: monat)?.bestaetigt.contains(postenID) ?? false
-    }
-
-    func setzeBestaetigt(_ postenID: UUID, _ an: Bool, jahr: Int, monat: Int) {
-        mitEintrag(jahr: jahr, monat: monat) { e in
-            e.bestaetigt.removeAll { $0 == postenID }
-            if an { e.bestaetigt.append(postenID) }
-        }
-    }
-
-    func bestaetigeAlle(_ ids: [UUID], jahr: Int, monat: Int) {
-        mitEintrag(jahr: jahr, monat: monat) { e in
-            for id in ids where !e.bestaetigt.contains(id) {
-                e.bestaetigt.append(id)
-            }
-        }
     }
 
     func schliesseMonat(jahr: Int, monat: Int, kontostand: Double?, tagesgeld: Double? = nil, notiz: String) {
@@ -394,13 +380,12 @@ final class Store {
         }
     }
 
-    /// Schließt vergangene, offene Monate automatisch ab: den Vormonat erst, wenn
-    /// `nachTagen` Tage des neuen Monats vorbei sind, ältere Monate sofort.
-    /// Alle geplanten Buchungen gelten dann als erledigt; der Kontostand bleibt leer.
-    /// `nachTagen == 0` schaltet das ab.
     /// Nach so vielen Tagen im neuen Monat schließt die App den Vormonat selbst ab.
     static let autoAbschlussTage = 5
 
+    /// Schließt vergangene, offene Monate automatisch ab: den Vormonat erst, wenn
+    /// `nachTagen` Tage des neuen Monats vorbei sind, ältere Monate sofort.
+    /// Der Kontostand bleibt leer. `nachTagen == 0` schaltet das ab.
     @discardableResult
     func automatischAbschliessen(nachTagen: Int) -> [String] {
         guard nachTagen > 0, !istLeer else { return [] }
@@ -413,10 +398,6 @@ final class Store {
             let e = daten.verlauf[i]
             guard e.id < aktuell, !e.abgeschlossen else { continue }
             if e.id == vormonat && heute.tag <= nachTagen { continue }
-            for b in daten.posten.buchungen(jahr: e.jahr, monat: e.monat)
-            where !daten.verlauf[i].bestaetigt.contains(b.posten.id) {
-                daten.verlauf[i].bestaetigt.append(b.posten.id)
-            }
             daten.verlauf[i].abgeschlossen = true
             daten.verlauf[i].automatisch = true
             geschlossen.append(e.titel)
@@ -564,10 +545,11 @@ final class Store {
         }
     }
 
-    /// Legt vor Import oder Löschen eine Sicherung des bisherigen Stands an.
-    private func sichern(anlass: String) {
-        guard !istLeer || !daten.verlauf.isEmpty else { return }
-        guard let data = try? Store.encoder.encode(daten) else { return }
+    /// Legt vor Import, Löschen oder einer Umstellung eine Sicherung des bisherigen Stands an.
+    private func sichern(_ stand: AppDaten? = nil, anlass: String) {
+        let d = stand ?? daten
+        guard !d.posten.isEmpty || !d.verlauf.isEmpty else { return }
+        guard let data = try? Store.encoder.encode(d) else { return }
         try? FileManager.default.createDirectory(at: sicherungsOrdner, withIntermediateDirectories: true)
         let datei = sicherungsOrdner.appendingPathComponent("Finanzmappe-vor-\(anlass)-\(Store.zeitstempel()).json")
         try? data.write(to: datei, options: .atomic)
@@ -584,7 +566,8 @@ final class Store {
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            let neu = try Store.decoder.decode(AppDaten.self, from: data)
+            var neu = try Store.decoder.decode(AppDaten.self, from: data)
+            neu.anbieterUmstellen()
             sichern(anlass: "Import")
             merken("Sicherung importiert")
             daten = neu

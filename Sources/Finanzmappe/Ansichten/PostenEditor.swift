@@ -10,6 +10,10 @@ struct PostenEditor: View {
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @State private var kategorieManuell = false
+    /// Art selbst gewählt – dann stellt die Erkennung beim Tippen sie nicht mehr um.
+    @State private var artManuell = false
+    /// Art wurde beim Tippen automatisch umgestellt („Gehalt“ → Einnahme) und darf auch zurück.
+    @State private var artAutomatisch = false
     @State private var zeigeBetragsaenderung = false
     @State private var laufzeit: LaufzeitArt
     @State private var weitereOptionen: Bool
@@ -37,41 +41,86 @@ struct PostenEditor: View {
         _laufzeit = State(initialValue: posten.endetAm != nil ? .endet : (posten.bindungBis != nil ? .bindung : .unbefristet))
         // Aufgeklappt, wenn schon etwas eingetragen ist oder die Laufzeit hier typischerweise zählt.
         _weitereOptionen = State(initialValue: posten.endetAm != nil || posten.bindungBis != nil
-            || (!posten.notiz.isEmpty
-                && ZweckErkennung.zwecke(fuer: posten.name, kategorie: posten.kategorie, notiz: posten.notiz).isEmpty)
-            || !posten.aktiv || posten.deutetAufLaufzeit || posten.kuendigungsfrist != nil || posten.istTypischWechselbar)
+            || !posten.notiz.isEmpty || !posten.aktiv || posten.deutetAufLaufzeit || posten.kuendigungsfrist != nil || posten.istTypischWechselbar)
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
         _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
         _schlussrateText = State(initialValue: posten.schlussrate.map { Zahl.text($0) } ?? "")
         self.istNeu = istNeu
         alterName = posten.name
+        alteKategorie = posten.kategorie
+        // Kommt der Posten schon vorausgefüllt (z. B. aus der Schnelleingabe der Menüleiste), braucht es keine zweite.
+        zeigeSchnelleingabe = istNeu && posten.name.isEmpty && posten.anbieter.isEmpty && posten.betrag == 0
     }
 
-    /// Name beim Öffnen – wird beim Umbenennen („Hausratversicherung“ → „andsafe“) zum Zweck.
+    /// Name beim Öffnen – beim Umbenennen in einen Anbieter („Hausratversicherung“ → „andsafe“) bleibt er die Bezeichnung.
     private let alterName: String
-    @State private var notizAusAltemNamen = false
+    private let alteKategorie: Kategorie
+    private let zeigeSchnelleingabe: Bool
 
     private var betrag: Double? { Zahl.wert(betragText) }
 
-    /// Anbieter mit mehreren Produkten („ADAC“, „Allianz“ …) → Zeile „Wofür?“ direkt unter dem Namen.
-    private var zwecke: [ZweckErkennung.Zweck] {
-        ZweckErkennung.zwecke(fuer: posten.name, kategorie: posten.kategorie, notiz: posten.notiz)
+    private func ohneRand(_ t: String) -> String { t.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// In der Bezeichnung steht nur ein mehrdeutiger Anbieter („ADAC“) und das Anbieter-Feld ist leer.
+    private var nameIstAnbieter: Bool {
+        posten.art == .ausgabe && ohneRand(posten.anbieter).isEmpty
+            && ZweckErkennung.istNurAnbieter(posten.name, kategorie: posten.kategorie)
     }
 
-    /// Ein Klick auf „Wofür?“: Zweck in die Notiz, Kategorie (und bei Sparen die Art) passend setzen.
-    private func waehle(_ z: ZweckErkennung.Zweck) {
-        posten.notiz = z.text
-        notizAusAltemNamen = false
-        posten.kategorie = z.kategorie
-        if z.kategorie == .sparen, posten.art == .ausgabe {
-            posten.art = .sparen
-        } else if z.kategorie != .sparen, posten.art == .sparen {
-            posten.art = .ausgabe
+    /// Knöpfe „Wofür?“ bei Anbietern mit mehreren Produkten (ADAC, Allianz, Telekom …).
+    private var zwecke: [ZweckErkennung.Zweck] {
+        guard posten.art == .ausgabe else { return [] }
+        let name = ohneRand(posten.name)
+        var liste: [ZweckErkennung.Zweck]
+        if nameIstAnbieter {
+            liste = ZweckErkennung.zwecke(fuer: name, kategorie: posten.kategorie)
+        } else {
+            let anbieter = ohneRand(posten.anbieter)
+            guard !anbieter.isEmpty else { return [] }
+            liste = ZweckErkennung.zwecke(fuer: anbieter, kategorie: posten.kategorie, gewaehlt: name)
+            // Nur, solange noch nichts Eigenes in der Bezeichnung steht.
+            guard name.isEmpty || name == alterName || liste.contains(where: { $0.text == name }) else { return [] }
         }
+        guard !liste.isEmpty else { return [] }
+        // Umbenannt („Hausratversicherung“ → „andsafe“): Der alte Name ist der erste Knopf.
+        if !istNeu, ZweckErkennung.nenntZweck(alterName), !liste.contains(where: { $0.text == alterName }) {
+            liste.insert(ZweckErkennung.Zweck(text: alterName, kategorie: alteKategorie), at: 0)
+        }
+        return liste
+    }
+
+    /// Ein Klick auf „Wofür?“: Zweck wird die Bezeichnung, der Anbieter wandert in sein Feld, Kategorie passt sich an.
+    private func waehle(_ z: ZweckErkennung.Zweck) {
+        if nameIstAnbieter { posten.anbieter = ohneRand(posten.name) }
+        posten.name = z.text
+        posten.kategorie = z.kategorie
         kategorieManuell = true
         // Finanzierung/Leasing: Laufzeit und Schlussrate gleich sichtbar machen.
         if posten.deutetAufLaufzeit { withAnimation { weitereOptionen = true } }
+    }
+
+    /// Kategorie (und bei neuen Posten die Art) aus Bezeichnung und Anbieter erkennen.
+    private func erkenneKategorie() {
+        guard istNeu, !kategorieManuell else { return }
+        guard let v = KategorieErkennung.vorschlag(fuer: posten.name) ?? KategorieErkennung.vorschlag(fuer: posten.anbieter)
+        else { return }
+        let passendeArt: PostenArt = v == .gehalt ? .einnahme : (v == .sparen ? .sparen : .ausgabe)
+        if !artManuell, passendeArt != posten.art, posten.art == .ausgabe || artAutomatisch {
+            posten.art = passendeArt
+            artAutomatisch = passendeArt != .ausgabe
+        }
+        posten.kategorie = posten.art == .ausgabe ? (passendeArt == .ausgabe ? v : .sonstiges) : posten.art.standardKategorie
+    }
+
+    /// Nach einem Wechsel der Art: Einnahmen und Sparen haben ihre feste Kategorie.
+    private func passeKategorieAn() {
+        if posten.art != .ausgabe {
+            posten.kategorie = posten.art.standardKategorie
+        } else if posten.kategorie == .gehalt || posten.kategorie == .sparen {
+            let v = KategorieErkennung.vorschlag(fuer: posten.name)
+            posten.kategorie = v == nil || v == .gehalt || v == .sparen ? .sonstiges : v!
+        }
     }
 
     /// Übernimmt, was die Schnelleingabe verstanden hat, in die Felder.
@@ -89,6 +138,45 @@ struct PostenEditor: View {
         var liste = Array(h...(h + 8))
         if let v = vorhanden, !liste.contains(v) { liste.insert(v, at: 0) }
         return liste.sorted()
+    }
+
+    /// Posten genau so, wie „Sichern“ ihn speichern würde.
+    private func gebaut() -> Posten? {
+        guard let betrag else { return nil }
+        var p = posten
+        p.betrag = betrag
+        p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
+        p.bindungBis = laufzeit == .bindung && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
+        if !zeigtKuendigungsfrist { p.kuendigungsfrist = nil }
+        p.schlussrate = hatEnde && hatSchlussrate && !p.istEinmalig ? Zahl.wert(schlussrateText) : nil
+        if p.art == .ausgabe && ohneRand(p.anbieter).isEmpty {
+            if !istNeu, nameIstAnbieter, ZweckErkennung.nenntZweck(alterName) {
+                // Umbenannt in einen Anbieter: Der alte Name sagte, wofür – er bleibt die Bezeichnung.
+                p.anbieter = ohneRand(p.name)
+                p.name = alterName
+            } else if istNeu, let t = ZweckErkennung.aufteilen(ohneRand(p.name)) {
+                // „ADAC Kfz-Versicherung“ → Kfz-Versicherung · ADAC
+                p.name = t.zweck
+                p.anbieter = t.anbieter
+            }
+        }
+        return p.bereinigt
+    }
+
+    /// Wie die Schlussrate bezahlt wird – automatisch verwaltete Posten (Schlussrate, Anschluss) steuern das nicht selbst.
+    private func zahlung(fuer p: Posten) -> SchlussrateZahlung? {
+        p.gehoertZu != nil ? nil : (p.schlussrate != nil ? schlussrateZahlung : .offen)
+    }
+
+    /// Speichert, ohne den Editor zu schließen (z. B. bevor „Betrag ändert sich ab …“ übernommen wird).
+    /// Ohne Änderung passiert nichts – dann gibt es auch keinen leeren Rückgängig-Schritt.
+    private func speichern() {
+        guard kannSichern, let p = gebaut() else { return }
+        let vorher = store.daten.posten.first { $0.id == p.id }
+        if let vorher, vorher == p, store.schlussrateZahlung(vorher) == (zahlung(fuer: p) ?? store.schlussrateZahlung(vorher)) {
+            return
+        }
+        store.speichere(p, schlussrate: zahlung(fuer: p), anschlussRate: Zahl.wert(anschlussRateText) ?? p.betrag)
     }
 
     /// Posten so, wie er gespeichert würde – für die Vorschau der Umrechnung.
@@ -129,7 +217,7 @@ struct PostenEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                if istNeu {
+                if zeigeSchnelleingabe {
                     Section {
                         SchnelleingabeFeld(text: $schnellText, fertig: { p in
                             store.legeAn(p)
@@ -142,31 +230,44 @@ struct PostenEditor: View {
                     }
                 }
                 Section {
-                    TextField("Bezeichnung", text: $posten.name, prompt: Text("z. B. Handyvertrag"))
-                    if !zwecke.isEmpty {
-                        TextField("Wofür?", text: $posten.notiz, prompt: Text("z. B. \(zwecke[0].text)"))
-                        FlowZeilen(abstand: 6) {
-                            ForEach(zwecke, id: \.self) { z in
-                                Button {
-                                    waehle(z)
-                                } label: {
-                                    Chip(text: z.text, farbe: posten.notiz == z.text ? z.kategorie.farbe : nil,
-                                         betont: posten.notiz == z.text)
+                    TextField("Bezeichnung", text: $posten.name, prompt: Text(beispielName))
+                    if posten.art == .ausgabe {
+                        TextField("Anbieter", text: $posten.anbieter, prompt: Text("optional, z. B. HUK"))
+                    }
+                    let knoepfe = zwecke
+                    if !knoepfe.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(nameIstAnbieter ? "„\(ohneRand(posten.name))“ ist der Anbieter. Wofür zahlst du?" : "Wofür?")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            FlowZeilen(abstand: 6) {
+                                ForEach(knoepfe, id: \.self) { z in
+                                    let gewaehlt = !nameIstAnbieter && ohneRand(posten.name) == z.text
+                                    Button {
+                                        waehle(z)
+                                    } label: {
+                                        Chip(text: z.text, farbe: gewaehlt ? z.kategorie.farbe : nil, betont: gewaehlt)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                     }
-                    Picker("Art", selection: $posten.art) {
+                    Picker("Art", selection: Binding(
+                        get: { posten.art },
+                        set: { posten.art = $0; artManuell = true; passeKategorieAn() })) {
                         ForEach(PostenArt.allCases) { a in
                             Text(a.einzahl).tag(a)
                         }
                     }
-                    Picker("Kategorie", selection: Binding(
-                        get: { posten.kategorie },
-                        set: { posten.kategorie = $0; kategorieManuell = true })) {
-                        ForEach(Kategorie.allCases) { k in
-                            Label(k.titel, systemImage: k.symbol).tag(k)
+                    // Einnahmen und Sparposten haben ihre feste Kategorie – gewählt wird nur bei Ausgaben.
+                    if posten.art == .ausgabe {
+                        Picker("Kategorie", selection: Binding(
+                            get: { posten.kategorie },
+                            set: { posten.kategorie = $0; kategorieManuell = true })) {
+                            ForEach(Kategorie.allCases.filter { ($0 != .gehalt && $0 != .sparen) || $0 == posten.kategorie }) { k in
+                                Label(k.titel, systemImage: k.symbol).tag(k)
+                            }
                         }
                     }
                 }
@@ -202,7 +303,8 @@ struct PostenEditor: View {
                             }
                         }
                     }
-                    Picker(posten.rhythmus == .monatlich ? "Abbuchung am" : "Tag", selection: $posten.tag) {
+                    Picker(posten.rhythmus != .monatlich ? "Tag" : (posten.art == .einnahme ? "Eingang am" : "Abbuchung am"),
+                           selection: $posten.tag) {
                         Text("ohne festen Tag").tag(Int?.none)
                         ForEach(1...31, id: \.self) { d in
                             Text("\(String(d)).").tag(Int?.some(d))
@@ -341,10 +443,8 @@ struct PostenEditor: View {
                 if weitereOptionen {
                     Section {
                         Toggle("In Berechnung einbeziehen", isOn: $posten.aktiv)
-                        if zwecke.isEmpty {
-                            TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
-                                .lineLimit(1...4)
-                        }
+                        TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
+                            .lineLimit(1...4)
                     } footer: {
                         Text("Ausgeschaltete Posten (z. B. pausierte Abos) bleiben gespeichert, zählen aber nicht mit.")
                     }
@@ -383,27 +483,16 @@ struct PostenEditor: View {
                         .disabled(!kannSichern)
                 }
             }
-            .onChange(of: posten.name) { _, name in
-                // Umbenennen in einen Anbieter: Der alte Name sagte, wofür – er bleibt als „Wofür?“ erhalten.
-                if !istNeu {
-                    if posten.notiz.isEmpty, !zwecke.isEmpty, ZweckErkennung.nenntZweck(alterName) {
-                        posten.notiz = alterName
-                        notizAusAltemNamen = true
-                    } else if notizAusAltemNamen, zwecke.isEmpty, posten.notiz == alterName {
-                        posten.notiz = ""
-                        notizAusAltemNamen = false
-                    }
-                }
-                // Kategorie beim Tippen erkennen – nur bei neuen Posten und solange nicht selbst gewählt.
-                guard istNeu, !kategorieManuell, let vorschlag = KategorieErkennung.vorschlag(fuer: name) else { return }
-                posten.kategorie = vorschlag
-            }
+            // Kategorie beim Tippen erkennen – nur bei neuen Posten und solange nicht selbst gewählt.
+            .onChange(of: posten.name) { _, _ in erkenneKategorie() }
+            .onChange(of: posten.anbieter) { _, _ in erkenneKategorie() }
             .onAppear {
                 schlussrateZahlung = store.schlussrateZahlung(posten)
                 if let r = store.anschlussRate(posten) { anschlussRateText = Zahl.text(r) }
             }
             .sheet(isPresented: $zeigeBetragsaenderung) {
-                BetragsaenderungView(posten: posten) { dismiss() }
+                // Was im Editor schon geändert wurde, wird vorher gespeichert – sonst ginge es verloren.
+                BetragsaenderungView(posten: gebaut() ?? posten, vorher: { speichern() }) { dismiss() }
             }
             .onChange(of: posten.rhythmus) { _, neu in
                 let h = Monate.heute()
@@ -418,7 +507,7 @@ struct PostenEditor: View {
                     posten.jahr = h.jahr
                 }
             }
-            .confirmationDialog("„\(posten.name)“ löschen?",
+            .confirmationDialog("„\(posten.anzeigeName)“ löschen?",
                                 isPresented: $loeschenBestaetigen,
                                 titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
@@ -431,17 +520,17 @@ struct PostenEditor: View {
     }
 
     private func sichern() {
-        guard let betrag else { return }
-        var p = posten
-        p.betrag = betrag
-        p.endetAm = hatEnde && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
-        p.bindungBis = laufzeit == .bindung && !p.istEinmalig ? Monate.schluessel(jahr: endeJahr, monat: endeMonat) : nil
-        if !zeigtKuendigungsfrist { p.kuendigungsfrist = nil }
-        p.schlussrate = hatEnde && hatSchlussrate && !p.istEinmalig ? Zahl.wert(schlussrateText) : nil
-        // Automatisch verwaltete Posten (Schlussrate, Anschluss) haben selbst keine eigene Schlussrate-Steuerung.
-        let zahlung: SchlussrateZahlung? = p.gehoertZu != nil ? nil : (p.schlussrate != nil ? schlussrateZahlung : .offen)
-        store.speichere(p.bereinigt, schlussrate: zahlung, anschlussRate: Zahl.wert(anschlussRateText) ?? betrag)
+        guard let p = gebaut() else { return }
+        store.speichere(p, schlussrate: zahlung(fuer: p), anschlussRate: Zahl.wert(anschlussRateText) ?? p.betrag)
         dismiss()
+    }
+
+    private var beispielName: String {
+        switch posten.art {
+        case .ausgabe: return "z. B. Kfz-Versicherung"
+        case .einnahme: return "z. B. Gehalt"
+        case .sparen: return "z. B. ETF-Sparplan"
+        }
     }
 }
 
@@ -454,6 +543,8 @@ struct BetragsaenderungView: View {
     @Environment(\.dismiss) private var dismiss
 
     let posten: Posten
+    /// Wird vor dem Übernehmen aufgerufen (z. B. um Änderungen im Editor zu speichern).
+    var vorher: (() -> Void)? = nil
     /// Wird nach dem Übernehmen aufgerufen (z. B. um auch den Editor zu schließen).
     var danach: (() -> Void)? = nil
 
@@ -461,8 +552,9 @@ struct BetragsaenderungView: View {
     @State private var monat: Int
     @State private var jahr: Int
 
-    init(posten: Posten, danach: (() -> Void)? = nil) {
+    init(posten: Posten, vorher: (() -> Void)? = nil, danach: (() -> Void)? = nil) {
         self.posten = posten
+        self.vorher = vorher
         self.danach = danach
         let naechster = Monate.ausIndex(Monate.aktuellerIndex() + 1)
         _monat = State(initialValue: naechster.monat)
@@ -497,7 +589,7 @@ struct BetragsaenderungView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("„\(posten.name)“: neuer Betrag")
+            .navigationTitle("„\(posten.anzeigeName)“: neuer Betrag")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { dismiss() }
@@ -506,6 +598,7 @@ struct BetragsaenderungView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") {
                         guard let neu else { return }
+                        vorher?()
                         store.aendereBetrag(posten, auf: neu, abIndex: abIndex)
                         dismiss()
                         danach?()

@@ -10,15 +10,16 @@ enum Schnelleingabe {
         var posten: Posten
         /// Ein Betrag wurde gefunden.
         var betragErkannt: Bool
+        /// Nur ein mehrdeutiger Anbieter („ADAC 120 jährlich“): Er steht im Anbieter-Feld, der Editor fragt noch „Wofür?“.
+        var fehltZweck: Bool { posten.name.isEmpty && !posten.anbieter.isEmpty }
         /// Name und Betrag sind da – Enter kann direkt speichern.
-        /// Nur ein mehrdeutiger Anbieter („ADAC 120 jährlich“) – dann fragt der Editor noch „Wofür?“.
-        var fehltZweck: Bool { !ZweckErkennung.zwecke(fuer: posten.name, kategorie: posten.kategorie).isEmpty }
-        var vollstaendig: Bool { betragErkannt && !posten.name.isEmpty && !fehltZweck }
+        var vollstaendig: Bool { betragErkannt && !posten.name.isEmpty }
 
         /// Was die App verstanden hat, z. B. „Ausgabe · Abos · 13,99 € monatlich am 15.“
         var beschreibung: String {
             let p = posten
             var teile = [p.art.einzahl, p.kategorie.titel]
+            if !p.anbieter.isEmpty { teile.append("Anbieter \(p.anbieter)") }
             guard betragErkannt else {
                 teile.append("Betrag fehlt")
                 return teile.joined(separator: " · ")
@@ -154,6 +155,16 @@ enum Schnelleingabe {
 
         let r = rhythmus ?? .monatlich
         var p = Posten(name: name, art: art, kategorie: kategorie, betrag: betrag ?? 0, rhythmus: r, tag: tag)
+        // Anbieter gehört ins eigene Feld: „ADAC Kfz-Versicherung“ → Kfz-Versicherung · ADAC; „ADAC“ allein → Wofür?
+        if art == .ausgabe {
+            if let t = ZweckErkennung.aufteilen(name) {
+                p.name = t.zweck
+                p.anbieter = t.anbieter
+            } else if ZweckErkennung.istNurAnbieter(name, kategorie: kategorie) {
+                p.anbieter = name
+                p.name = ""
+            }
+        }
         let jetzt = Monate.index(jahr: heute.jahr, monat: heute.monat)
         switch r {
         case .monatlich:

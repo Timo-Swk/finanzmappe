@@ -13,7 +13,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     /// Stand des Rücklagenkontos (z. B. Tagesgeld) am Monatsende.
     var tagesgeld: Double? = nil
     var notiz = ""
-    /// Posten, deren Buchung in diesem Monat bestätigt (abgehakt) wurde.
+    /// Früher abgehakte Buchungen (Abhaken gibt es nicht mehr) – bleibt nur für ältere Dateien erhalten.
     var bestaetigt: [UUID] = []
     var abgeschlossen = false
     /// Von der App automatisch abgeschlossen (nicht von Hand).

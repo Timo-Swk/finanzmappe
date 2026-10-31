@@ -14,7 +14,7 @@ enum Erinnerungen {
 
     /// `ruecklagenkonto`: Name des Rücklagenkontos, falls genutzt – dann steht die Umbuchung mit in der Mitteilung
     /// (mit `dauerauftrag` nur, wenn etwas zu tun ist).
-    static func aktualisieren(posten: [Posten], an: Bool, abBetrag: Double, monatsabschluss: Bool = false,
+    static func aktualisieren(posten: [Posten], an: Bool,
                               ruecklagenkonto: String? = nil, dauerauftrag: Double = 0,
                               engpass: GirokontoEngpass? = nil) async {
         guard verfuegbar else { return }
@@ -23,7 +23,7 @@ enum Erinnerungen {
             .map(\.identifier)
             .filter { $0.hasPrefix(praefix) }
         center.removePendingNotificationRequests(withIdentifiers: alte)
-        guard an || monatsabschluss else { return }
+        guard an else { return }
 
         let erlaubt = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         guard erlaubt else { return }
@@ -31,35 +31,32 @@ enum Erinnerungen {
         let kal = Monate.kalender
         let jetzt = Date()
 
-        if monatsabschluss {
-            // Am 1. der nächsten zwei Monate um 10 Uhr.
-            for start in Monate.naechsteMonate(3).dropFirst() {
-                guard let zeitpunkt = kal.date(bySettingHour: 10, minute: 0, second: 0, of: start),
-                      zeitpunkt > jetzt,
-                      let vormonat = kal.date(byAdding: .month, value: -1, to: start) else { continue }
-                let name = Monate.name(kal.component(.month, from: vormonat))
-                let inhalt = UNMutableNotificationContent()
-                inhalt.title = "\(name) abschließen"
-                inhalt.body = "Trag deine Kontostände vom Monatsende ein – dauert eine Minute."
-                if let konto = ruecklagenkonto,
-                   let u = posten.umbuchungsHinweis(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start),
-                                                    tag: 1, dauerauftrag: dauerauftrag) {
-                    inhalt.body += " Umbuchen: " + u.kurztext(kontoName: konto) + "."
-                }
-                // Letzter Monat, in dem sich ein Vertrag noch kündigen lässt.
-                let i = Monate.index(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start))
-                let letzteChance = posten.filter { $0.kuendigungsTermin(ab: i)?.stichtag == i && $0.wechselGrund(jetzt: i) != nil }
-                if !letzteChance.isEmpty {
-                    inhalt.body += " Nur noch diesen Monat kündbar: " + letzteChance.map(\.name).joined(separator: ", ") + "."
-                }
-                inhalt.sound = .default
-                let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
-                let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)
-                let id = praefix + "abschluss." + String(Int(start.timeIntervalSince1970))
-                try? await center.add(UNNotificationRequest(identifier: id, content: inhalt, trigger: ausloeser))
+        // Am 1. der nächsten zwei Monate um 10 Uhr.
+        for start in Monate.naechsteMonate(3).dropFirst() {
+            guard let zeitpunkt = kal.date(bySettingHour: 10, minute: 0, second: 0, of: start),
+                  zeitpunkt > jetzt,
+                  let vormonat = kal.date(byAdding: .month, value: -1, to: start) else { continue }
+            let name = Monate.name(kal.component(.month, from: vormonat))
+            let inhalt = UNMutableNotificationContent()
+            inhalt.title = "\(name) abschließen"
+            inhalt.body = "Trag deine Kontostände vom Monatsende ein – dauert eine Minute."
+            if let konto = ruecklagenkonto,
+               let u = posten.umbuchungsHinweis(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start),
+                                                tag: 1, dauerauftrag: dauerauftrag) {
+                inhalt.body += " Umbuchen: " + u.kurztext(kontoName: konto) + "."
             }
+            // Letzter Monat, in dem sich ein Vertrag noch kündigen lässt.
+            let i = Monate.index(jahr: kal.component(.year, from: start), monat: kal.component(.month, from: start))
+            let letzteChance = posten.filter { $0.kuendigungsTermin(ab: i)?.stichtag == i && $0.wechselGrund(jetzt: i) != nil }
+            if !letzteChance.isEmpty {
+                inhalt.body += " Nur noch diesen Monat kündbar: " + letzteChance.map(\.anzeigeName).joined(separator: ", ") + "."
+            }
+            inhalt.sound = .default
+            let teile = kal.dateComponents([.year, .month, .day, .hour, .minute], from: zeitpunkt)
+            let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)
+            let id = praefix + "abschluss." + String(Int(start.timeIntervalSince1970))
+            try? await center.add(UNNotificationRequest(identifier: id, content: inhalt, trigger: ausloeser))
         }
-        guard an else { return }
         // Girokonto wird knapp: drei Tage vorher um 10 Uhr (ist das schon vorbei, am Vorabend).
         if let e = engpass {
             let tag = Monate.datum(jahr: e.jahr, monat: e.monat, tag: e.tag)
@@ -82,7 +79,7 @@ enum Erinnerungen {
         // Gruppiert nach Tag: nur Jahres-, Quartals- und einmalige Zahlungen der nächsten zwei Monate –
         // die monatlichen kennst du, die müssen nicht jedes Mal piepen.
         let wichtig = posten.naechsteBuchungen(monate: 2)
-            .filter { $0.betrag >= abBetrag && $0.posten.rhythmus != .monatlich }
+            .filter { $0.posten.rhythmus != .monatlich }
         let nachTag = Dictionary(grouping: wichtig, by: { kal.startOfDay(for: $0.datum) })
         for (tag, buchungen) in nachTag {
             guard let vorabend = kal.date(byAdding: .day, value: -1, to: tag),
@@ -92,9 +89,9 @@ enum Erinnerungen {
             let inhalt = UNMutableNotificationContent()
             inhalt.title = "Morgen wird abgebucht"
             if buchungen.count == 1, let b = buchungen.first {
-                inhalt.body = "\(b.posten.name) · \(b.betrag.euro)"
+                inhalt.body = "\(b.posten.anzeigeName) · \(b.betrag.euro)"
             } else {
-                let namen = buchungen.prefix(3).map(\.posten.name).joined(separator: ", ")
+                let namen = buchungen.prefix(3).map(\.posten.anzeigeName).joined(separator: ", ")
                 inhalt.body = "\(buchungen.count) Zahlungen · \(summe.euro) (\(namen)\(buchungen.count > 3 ? " …" : ""))"
             }
             inhalt.sound = .default

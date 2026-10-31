@@ -6,6 +6,8 @@ struct SchnelleingabeFeld: View {
     @Binding var text: String
     /// Kleine Variante fürs Menüleisten-Fenster.
     var kompakt = false
+    /// Cursor beim Öffnen gleich ins Feld setzen.
+    var autofokus = true
     /// Name und Betrag erkannt: direkt anlegen.
     let fertig: (Posten) -> Void
     /// Etwas fehlt: im Editor weitermachen.
@@ -27,7 +29,7 @@ struct SchnelleingabeFeld: View {
                 .foregroundStyle(e.vollstaendig ? Theme.akzentText : Theme.gedaempft)
             }
         }
-        .onAppear { fokus = true }
+        .onAppear { if autofokus { fokus = true } }
     }
 
     @ViewBuilder private var feld: some View {

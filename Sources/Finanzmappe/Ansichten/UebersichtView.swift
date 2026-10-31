@@ -12,7 +12,7 @@ struct UebersichtView: View {
                 NotificationCenter.default.post(name: .neuerPosten, object: nil)
             }
             .buttonStyle(.akzent)
-            .keyboardShortcut("n", modifiers: .command)
+            .help("Neuer Posten (⌘N)")
         } inhalt: {
             GeradeWichtigKarte(auswahl: $auswahl)
             HeroKarte(auswahl: $auswahl)
@@ -128,7 +128,7 @@ private struct GeradeWichtigKarte: View {
                 id: "engpass", symbol: "exclamationmark.triangle", farbe: Theme.fehler,
                 titel: "Girokonto wird am \(e.datumText) knapp",
                 text: "Laut Plan voraussichtlich \(e.stand.euroGerundet). \(tipp) oder schieb eine Ausgabe.",
-                knopf: "Kalender", aktion: { auswahl = .kalender },
+                knopf: "Fälligkeiten", aktion: { auswahl = .kalender },
                 hilfe: "Gerechnet ab deinem letzten Kontostand, mit allen geplanten Zahlungen – und als ob du dein frei verfügbares Geld gleichmäßig ausgibst."))
         }
 
@@ -215,7 +215,7 @@ private struct GeradeWichtigKarte: View {
             let ansparen = p.schlussrateProMonat(ab: jetztIndex).map { " Ansparen hieße \($0.euro) im Monat." } ?? ""
             var h = Hinweis(
                 id: "schlussrate-\(p.id.uuidString)", symbol: "flag.checkered", farbe: Theme.ruecklagen,
-                titel: "Schlussrate \(sr.euroGerundet) für „\(p.name)“ noch nicht eingeplant",
+                titel: "Schlussrate \(sr.euroGerundet) für „\(p.anzeigeName)“ noch nicht eingeplant",
                 text: "Fällig im \(Monate.titel(index: ende + 1)).\(ansparen)",
                 knopf: "Ansparen", aktion: { store.schlussrateAnsparen(p) },
                 hilfe: "Legt einen Sparposten an, der die Schlussrate bis zur Fälligkeit über deine Rücklagen anspart. ⌘Z macht es rückgängig.")
@@ -425,9 +425,9 @@ private struct AusblickZeilen: View {
                 }
                 if let g = grosse {
                     zeile(symbol: "calendar", farbe: Theme.ruecklagen,
-                          text: "Nächste große Zahlung · \(g.posten.anzeigeName) am \(g.datumText)",
+                          text: "Größte Jahreszahlung · \(g.posten.anzeigeName) am \(g.datumText)",
                           wert: g.betrag.euroGerundet,
-                          hilfe: "Kommt aus deinen Rücklagen.") {
+                          hilfe: "Die größte Zahlung der nächsten 12 Monate – kommt aus deinen Rücklagen.") {
                         NotificationCenter.default.post(name: .bearbeitePosten, object: g.posten.id)
                     }
                 }
@@ -464,7 +464,7 @@ private struct AusblickZeilen: View {
 
 // MARK: - Monatsfortschritt
 
-/// Werte für den laufenden Monat: was planmäßig schon abgebucht ist und was noch kommt.
+/// Werte für den laufenden Monat: was planmäßig schon abgebucht ist (Tag vorbei) und was noch kommt.
 struct MonatsStand {
     let geplant: Double
     let abgebucht: Double
@@ -477,10 +477,7 @@ struct MonatsStand {
         var g = 0.0, a = 0.0
         for b in buchungen {
             g += b.betrag
-            let vergangen = (b.tag ?? 99) < h.tag
-            if vergangen || store.istBestaetigt(b.posten.id, jahr: h.jahr, monat: h.monat) {
-                a += b.betrag
-            }
+            if (b.tag ?? 99) < h.tag { a += b.betrag }
         }
         geplant = Zahl.cent(g)
         abgebucht = Zahl.cent(a)
@@ -502,7 +499,7 @@ private struct NaechsteKarte: View {
                 Text("Als Nächstes")
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Button("Kalender →") { auswahl = .kalender }
+                Button("Fälligkeiten →") { auswahl = .kalender }
                     .buttonStyle(.plain)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.akzentText)

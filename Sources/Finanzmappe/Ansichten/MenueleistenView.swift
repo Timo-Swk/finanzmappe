@@ -8,6 +8,8 @@ struct MenueleistenView: View {
     private let autoAbschlussTage = Store.autoAbschlussTage
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+    /// Wie in der Übersicht: „Ausblenden“ beim automatischen Abschluss gilt auch hier.
+    @AppStorage("ausgeblendeterAbschlussHinweis") private var abschlussAusgeblendet = ""
     @State private var giroText = ""
     @State private var tagesgeldText = ""
     @State private var schnellText = ""
@@ -19,7 +21,7 @@ struct MenueleistenView: View {
         if let h = store.abschlussHinweis(nachTagen: autoAbschlussTage) {
             switch h {
             case .offen(let e, _): return e
-            case .automatisch(let e): return e
+            case .automatisch(let e): return abschlussAusgeblendet == e.id ? nil : e
             }
         }
         let heute = Monate.heute()
@@ -34,10 +36,9 @@ struct MenueleistenView: View {
 
     var body: some View {
         let k = store.kennzahlen
-        let stand = MonatsStand(store: store)
         let heute = Monate.heute()
         let naechste = store.daten.posten.naechsteBuchungen()
-        let morgen = naechste.filter { tageBis($0.datum) == 1 }
+        let ziel = abschlussZiel
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -50,30 +51,20 @@ struct MenueleistenView: View {
                     .foregroundStyle(Theme.leise)
             }
 
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Frei verfügbar")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.gedaempft)
-                    Text(k.frei.euro)
-                        .font(.zahl(32))
-                        .monospacedDigit()
-                        .foregroundStyle(k.frei >= 0 ? Theme.akzentText : Theme.fehler)
-                    Text("≈ \((k.frei / Double(Monate.anzahlTage(jahr: heute.jahr, monat: heute.monat))).euro) pro Tag")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.gedaempft)
-                }
-                Spacer()
-                ZStack {
-                    Fortschrittsring(anteil: stand.anteil, farbe: Theme.fixkosten, linie: 8)
-                    Text(stand.anteil.prozentGerundet)
-                        .font(.system(size: 13, weight: .bold))
-                        .monospacedDigit()
-                }
-                .frame(width: 64, height: 64)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Frei verfügbar")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.gedaempft)
+                Text(k.frei.euro)
+                    .font(.zahl(32))
+                    .monospacedDigit()
+                    .foregroundStyle(k.frei >= 0 ? Theme.akzentText : Theme.fehler)
+                Text("≈ \((k.frei / Double(Monate.anzahlTage(jahr: heute.jahr, monat: heute.monat))).euro) pro Tag")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.gedaempft)
             }
 
-            if let ziel = abschlussZiel {
+            if let ziel {
                 abschlussBereich(ziel)
             }
 
@@ -109,19 +100,10 @@ struct MenueleistenView: View {
                 }
             }
 
-            if !morgen.isEmpty {
-                let summe = morgen.reduce(0.0) { $0 + $1.betrag }
-                Text("Morgen werden \(summe.euro) abgebucht.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.akzentText)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.akzent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-
-            SchnelleingabeFeld(text: $schnellText, kompakt: true, fertig: { p in
+            // Steht ein Abschluss an, bekommt der den Cursor – sonst die Schnelleingabe.
+            SchnelleingabeFeld(text: $schnellText, kompakt: true, autofokus: ziel == nil, fertig: { p in
                 store.legeAn(p)
-                angelegt = "„\(p.name)“ angelegt"
+                angelegt = "„\(p.anzeigeName)“ angelegt"
             }, unvollstaendig: { p in
                 oeffnen()
                 NotificationCenter.default.post(name: .neuerPosten, object: p)
@@ -178,6 +160,20 @@ struct MenueleistenView: View {
             feld("Girokonto", text: $giroText)
             if ruecklagenkontoAn {
                 feld(kontoName, text: $tagesgeldText)
+                // Plan-Wert nur anbieten, nicht vorausfüllen – sonst prüft der Rücklagen-Check sich selbst.
+                if tagesgeldText.isEmpty, let erwartet = store.erwartetesTagesgeld(jahr: e.jahr, monat: e.monat) {
+                    HStack(spacing: 6) {
+                        Spacer().frame(width: 80)
+                        Text("Erwartet \(erwartet.euro)")
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.gedaempft)
+                        Button("Übernehmen") { tagesgeldText = Zahl.text(erwartet) }
+                            .buttonStyle(.plain)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Theme.akzentText)
+                    }
+                    .font(.system(size: 11))
+                }
             }
             Button {
                 abschliessen(e)
@@ -191,11 +187,7 @@ struct MenueleistenView: View {
         .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .task(id: e.id) {
             giroText = e.kontostand.map { Zahl.text($0) } ?? ""
-            if let t = e.tagesgeld {
-                tagesgeldText = Zahl.text(t)
-            } else if let erwartet = store.erwartetesTagesgeld(jahr: e.jahr, monat: e.monat) {
-                tagesgeldText = Zahl.text(erwartet)
-            }
+            tagesgeldText = e.tagesgeld.map { Zahl.text($0) } ?? ""
         }
     }
 

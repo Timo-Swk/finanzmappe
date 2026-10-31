@@ -76,14 +76,18 @@ Felder `geprueftAm`/`wechselWecker`), Kategorie-Erkennung beim Tippen (`Kategori
 → Abos, Energieanbieter → Wohnen; Schreibweisen vereinheitlicht: Umlaute, „E.ON“ = „eon“, „+“ = „plus“; kurze Begriffe
 und „=wort“ nur als ganzes Wort, „*wort“ = Wortende; erster Treffer gewinnt, Vorrang-Regeln oben; **keine neuen
 Kategorien** – Timo will es übersichtlich, 31.10.2026; Energieanbieter aktivieren auch den Wechsel-Wecker).
-„Wofür?“ (`ZweckErkennung`, 31.10.2026): Besteht der Name nur aus einem mehrdeutigen Anbieter (ADAC, Allianz, Telekom,
-Stadtwerke, Sparkasse …), zeigt der Editor unter dem Namen „Wofür?“ mit Knöpfen; die Antwort steht in der vorhandenen
-`notiz` (kein neues Feld) und setzt die Kategorie. `Posten.anzeigeName` = „ADAC · Kfz-Versicherung“ in Kalender,
-Übersicht, Menüleiste, Abo-Check. Schnelleingabe mit nur Anbieter + Betrag öffnet den Editor statt direkt zu speichern. Unbekannte Versicherer:
-„Wofür?“ auch bei Kategorie Versicherungen ohne Zweck im Namen. Umbenennen („Hausratversicherung“ → Anbietername):
-alter Name wird automatisch zur Notiz (`ZweckErkennung.nenntZweck`). Telefon-Knöpfe: Mobilfunk / Internet / TV. Automarken/Auto-Banken
+Bezeichnung + Anbieter (Timo, 31.10.2026, ab v2.0.27): **Bezeichnung = wofür** („Kfz-Versicherung“), optionales Feld
+`Posten.anbieter` (nur Ausgaben) = Vertragspartner („ADAC“). Steht nur ein mehrdeutiger Anbieter (ADAC, Allianz, Telekom,
+Stadtwerke, Sparkasse …, `ZweckErkennung.istNurAnbieter`) in der Bezeichnung, schlägt der Editor „Wofür zahlst du?“ mit
+Knöpfen vor; ein Klick schiebt den Anbieter ins eigene Feld. „ADAC Kfz-Versicherung“ wird beim Anlegen getrennt
+(`ZweckErkennung.aufteilen`, nicht bei Abo-Produktnamen wie „Amazon Prime“). `Posten.anzeigeName` = „Kfz-Versicherung · ADAC“
+überall (Listen, Hinweise, Mitteilungen, Rückgängig-Texte). Alte Form (Name = Anbieter, Zweck in `notiz`) stellt
+`AppDaten.anbieterUmstellen` beim Laden/Import einmalig um (Sicherung „vor-Anbieter“ vorher). Schnelleingabe: nur Anbieter
++ Betrag → Anbieter-Feld, Editor fragt nach dem Zweck. Unbekannte Versicherer: Knöpfe bei Kategorie Versicherungen.
+Umbenennen in einen Anbieter („Hausratversicherung“ → „andsafe“): alter Name bleibt Bezeichnung, neuer wird Anbieter.
+Einnahmen/Sparen haben keine Kategorie-Auswahl (fest `standardKategorie`, `bereinigt`). Telefon-Knöpfe: Mobilfunk / Internet / TV. Automarken/Auto-Banken
 („Toyota Financial Services“, „VW Bank“): Finanzierung / Leasing / Kfz-Versicherung / Werkstatt; `deutetAufLaufzeit` prüft
-Name **und** Notiz (Laufzeit-Frage in der Checkliste). Banken (auch unbekannte: Wort endet auf „bank“/„sparkasse“): Kredit /
+Name **und** Notiz (Laufzeit-Frage in der Checkliste), aber nicht bei Finanzamt/Kreditkarte/Versicherung/Steuer (`keineLaufzeit`). Banken (auch unbekannte: Wort endet auf „bank“/„sparkasse“): Kredit /
 Finanzierung / Kontoführung / Kreditkarte. Höchstens 4–5 Knöpfe je Anbieter, Rest tippt man selbst (Timo: nicht
 überkomplizieren). Kfz-Steuer bleibt bei Mobilität (Timo, 31.10.2026: Autokosten zusammen). Logik dazu in `Model/Assistent.swift`.
 Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
@@ -123,6 +127,10 @@ Mitteilungen bewusst leise: nur Vorabend von nicht-monatlichen Zahlungen, Giroko
 Schnelleingabe (`Model/Schnelleingabe.swift`, `SchnelleingabeFeld`): oben im „+ Posten“-Blatt und im Menüleisten-Fenster;
 Vorschau-Zeile beim Tippen, Enter legt direkt an (`Store.legeAn`, ⌘Z), ohne Betrag/Namen geht es vorausgefüllt in den Editor
 (`.neuerPosten` mit `Posten` als Objekt). Ohne Rhythmus = monatlich, „+“ = Einnahme.
+Glattgezogen 31.10.2026: Menüleiste ohne Ring/„Morgen“-Zeile, Abschluss dort füllt das Tagesgeld **nicht** mit dem Plan-Wert
+vor (nur „Erwartet … Übernehmen“, sonst prüft der Rücklagen-Check sich selbst) und respektiert „Ausblenden“; Bereich heißt
+überall „Fälligkeiten“; „Betrag ändert sich ab …“ speichert vorher die Editor-Änderungen; Abhaken-Reste entfernt
+(`MonatsEintrag.bestaetigt` bleibt nur fürs Dateiformat).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

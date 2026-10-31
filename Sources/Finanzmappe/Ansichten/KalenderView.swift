@@ -164,7 +164,7 @@ private struct Monatsraster: View {
                         .foregroundStyle(st == .erledigt ? Theme.gedaempft : Theme.akzentText)
                         .background(st == .erledigt ? Theme.spur : Theme.akzent.opacity(0.18),
                                     in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    Text(posten.count == 1 ? posten[0].posten.name : "\(posten.count) Zahlungen")
+                    Text(posten.count == 1 ? posten[0].posten.anzeigeName : "\(posten.count) Zahlungen")
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.leise)
                         .lineLimit(1)
@@ -307,7 +307,7 @@ private struct Jahresvorschau: View {
                     Button {
                         bearbeiten = p
                     } label: {
-                        Text("\(p.name): Monat ergänzen")
+                        Text("\(p.anzeigeName): Monat ergänzen")
                             .font(.system(size: 12, weight: .bold))
                             .padding(.horizontal, 11)
                             .padding(.vertical, 6)

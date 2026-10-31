@@ -131,7 +131,6 @@ struct RootView: View {
         }
         .task(id: erinnerungsSchluessel) {
             await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn,
-                                             abBetrag: 0, monatsabschluss: erinnerungenAn,
                                              ruecklagenkonto: ruecklagenkontoAn ? ruecklagenkontoName : nil,
                                              dauerauftrag: dauerauftrag,
                                              engpass: store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn))

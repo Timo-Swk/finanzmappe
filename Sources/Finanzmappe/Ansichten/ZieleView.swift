@@ -185,7 +185,7 @@ struct ZielEditor: View {
                     Picker("Sparrate", selection: $ziel.postenID) {
                         Text("Selbst eintragen").tag(UUID?.none)
                         ForEach(sparposten) { p in
-                            Text("\(p.name) · \(p.monatsbetrag.euro)/Monat").tag(UUID?.some(p.id))
+                            Text("\(p.anzeigeName) · \(p.monatsbetrag.euro)/Monat").tag(UUID?.some(p.id))
                         }
                     }
                     if ziel.postenID == nil {
