@@ -381,25 +381,31 @@ private struct HeroKarte: View {
 
 // MARK: - Ausblick
 
-/// Ruhige Zeilen unter dem Hero: was in den nächsten Monaten kommt. Wo etwas zu tun ist,
-/// steht der Hinweis zusätzlich in „Gerade wichtig“ – hier nur der Stand auf einen Blick.
+/// Ruhige Zeilen unter dem Hero: was in den nächsten Monaten kommt. Wo etwas zu tun ist, steht der Hinweis
+/// in „Gerade wichtig“ – hier nicht noch einmal (nur, wenn er dort mit „Nein danke“ ausgeblendet wurde).
 private struct AusblickZeilen: View {
     @Environment(Store.self) private var store
     @Binding var auswahl: Bereich
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+    @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
 
     var body: some View {
         let jetzt = Monate.aktuellerIndex()
         let prognose = ruecklagenkontoAn ? store.ruecklagenPrognose() : nil
+        let minus = prognose?.monate.first(where: { $0.stand < 0 && $0.index >= jetzt })
+        // Die Warnung steht schon in „Gerade wichtig“ (als Vorschlag oder Hinweis) – außer nach „Nein danke“.
+        let obenSichtbar = minus.map { e in
+            !uebersprungenText.split(separator: ",").contains { $0 == "vorschlag-ruecklage-\(Monate.schluessel(index: e.index))" }
+        } ?? false
         let ende = store.daten.posten.naechstesLaufzeitende()
         let grosse = store.daten.posten.anstehendeJahreszahlungen().max { $0.betrag < $1.betrag }
-        if prognose != nil || ende != nil || grosse != nil {
+        if (prognose != nil && !obenSichtbar) || ende != nil || grosse != nil {
             VStack(alignment: .leading, spacing: 8) {
                 Divider()
                     .padding(.vertical, 4)
-                if let p = prognose {
-                    if let e = p.monate.first(where: { $0.stand < 0 && $0.index >= jetzt }) {
+                if let p = prognose, !obenSichtbar {
+                    if let e = minus {
                         zeile(symbol: "exclamationmark.triangle.fill", farbe: Theme.ruecklagen,
                               text: "\(kontoName) reicht im \(Monate.titel(index: e.index)) nicht",
                               wert: "\((-e.stand).euroGerundet) fehlen",

@@ -360,57 +360,11 @@ final class BerechnungenTests: XCTestCase {
         }
     }
 
-    func testWofuerBeiMehrdeutigenAnbietern() {
-        // Nur der Anbieter → fragen
-        for name in ["ADAC", "Allianz", "Allianz Versicherung AG", "HUK-Coburg", "R+V", "Telekom", "E.ON",
-                     "Stadtwerke München", "Amazon", "Sparkasse", "Finanzamt"] {
-            XCTAssertFalse(ZweckErkennung.zwecke(fuer: name).isEmpty, name)
-        }
-        // Zweck steht schon im Namen oder Name ist eindeutig → nicht fragen
-        for name in ["ADAC Kfz-Versicherung", "Allianz Haftpflicht", "Telekom Internet", "E.ON Strom",
-                     "Amazon Prime", "Netflix", "Zollstock"] {
-            XCTAssertTrue(ZweckErkennung.zwecke(fuer: name).isEmpty, name)
-        }
-        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "ADAC").contains { $0.text == "Kfz-Versicherung" && $0.kategorie == .mobilitaet })
-    }
-
-    func testWofuerBeiUnbekanntemVersicherer() {
-        // Unbekannter Name, aber Kategorie Versicherungen → fragen
-        XCTAssertFalse(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .versicherungen).isEmpty)
-        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .sonstiges).isEmpty)
-        // Nach Klick auf „Kfz-Versicherung“ (Kategorie Mobilität) bleibt die Zeile sichtbar.
-        XCTAssertFalse(ZweckErkennung.zwecke(fuer: "Musterversicherer", kategorie: .mobilitaet,
-                                             gewaehlt: "Kfz-Versicherung").isEmpty)
-        // Zweck steht im Namen → nicht fragen
-        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Hausratversicherung", kategorie: .versicherungen).isEmpty)
-        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Brillenversicherung", kategorie: .versicherungen).isEmpty)
-        // Alter Name als Zweck beim Umbenennen
+    func testZweckImNamen() {
         XCTAssertTrue(ZweckErkennung.nenntZweck("Hausratversicherung"))
         XCTAssertTrue(ZweckErkennung.nenntZweck("Strom"))
         XCTAssertFalse(ZweckErkennung.nenntZweck("Netflix"))
-        // Frühere Form (Zweck in der Notiz) wird zu Bezeichnung + Anbieter.
-        var p = posten("Musterversicherer", .ausgabe, 5)
-        p.kategorie = .versicherungen
-        p.notiz = "Hausratversicherung"
-        let neu = p.mitAnbieterFeld
-        XCTAssertEqual(neu.name, "Hausratversicherung")
-        XCTAssertEqual(neu.anbieter, "Musterversicherer")
-        XCTAssertEqual(neu.notiz, "")
-        XCTAssertEqual(neu.anzeigeName, "Hausratversicherung · Musterversicherer")
-    }
-
-    func testWofuerBeiAutobanken() {
-        for name in ["Toyota Financial Services", "VW Bank", "Mercedes-Benz Bank", "Toyota"] {
-            let z = ZweckErkennung.zwecke(fuer: name)
-            XCTAssertTrue(z.contains { $0.text == "Finanzierung" && $0.kategorie == .mobilitaet }, name)
-        }
-        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Toyota Leasing").isEmpty)
-        // Jede Bank, auch unbekannte, bietet Kredit und Finanzierung an
-        for name in ["Musterbank", "Sparda-Bank", "Kreissparkasse Musterstadt", "Sparkasse"] {
-            XCTAssertTrue(ZweckErkennung.zwecke(fuer: name).contains { $0.text == "Kredit" }, name)
-        }
-        XCTAssertTrue(ZweckErkennung.zwecke(fuer: "Musterbank Kredit").isEmpty)
-        // „Finanzierung“ als Zweck → Laufzeit-Frage wie bei „Autofinanzierung“
+        // „Finanzierung“ in der Notiz → Laufzeit-Frage wie bei „Autofinanzierung“
         var p = posten("Musterbank", .ausgabe, 250)
         XCTAssertFalse(p.deutetAufLaufzeit)
         p.notiz = "Finanzierung"
@@ -430,29 +384,6 @@ final class BerechnungenTests: XCTestCase {
         var netflix = posten("Netflix", .ausgabe, 10)
         netflix.notiz = "mit Familie geteilt"
         XCTAssertEqual(netflix.anzeigeName, "Netflix")
-        XCTAssertEqual(netflix.mitAnbieterFeld, netflix)
-    }
-
-    func testUmstellungAufAnbieterFeld() {
-        var adac = posten("ADAC", .ausgabe, 120, rhythmus: .jaehrlich, monat: 3)
-        adac.notiz = "Kfz-Versicherung"
-        var lang = posten("ADAC", .ausgabe, 50)
-        lang.notiz = "Eine lange Notiz, die bestimmt kein Zweck ist und bleiben soll"
-        var finanzierung = posten("Musterbank", .ausgabe, 250, endetAm: "2028-05")
-        finanzierung.notiz = "Finanzierung"
-        finanzierung.schlussrate = 5000
-        let schlussrate = finanzierung.schlussratenPosten(seit: "2026-10")!
-        var d = AppDaten(posten: [adac, lang, finanzierung, schlussrate])
-        XCTAssertTrue(d.anbieterUmstellen())
-        XCTAssertEqual(d.posten[0].name, "Kfz-Versicherung")
-        XCTAssertEqual(d.posten[0].anbieter, "ADAC")
-        XCTAssertEqual(d.posten[1].name, "ADAC")
-        XCTAssertEqual(d.posten[2].anzeigeName, "Finanzierung · Musterbank")
-        // Verknüpfte Schlussrate zieht mit.
-        XCTAssertEqual(d.posten[3].name, "Schlussrate Finanzierung")
-        XCTAssertEqual(d.posten[3].anbieter, "Musterbank")
-        // Zweites Mal ändert sich nichts mehr.
-        XCTAssertFalse(d.anbieterUmstellen())
     }
 
     func testAnbieterUndZweckTrennen() {
@@ -484,6 +415,19 @@ final class BerechnungenTests: XCTestCase {
         let k = AnbieterVorschlag.knoepfe(name: "Hausrat", kategorie: .versicherungen, eingabe: "", posten: [eigene])
         XCTAssertEqual(k.first, "Musterversicherer")
         XCTAssertEqual(k.count, 5)
+        // Andere Art Vertrag → eigener Anbieter erscheint nicht (Vermieter nicht beim Strom).
+        XCTAssertFalse(AnbieterVorschlag.knoepfe(name: "Kfz-Versicherung", kategorie: .mobilitaet, eingabe: "",
+                                                 posten: [eigene]).contains("Musterversicherer"))
+        var miete = posten("Miete", .ausgabe, 5)
+        miete.kategorie = .wohnen
+        miete.anbieter = "Mustervermieter"
+        XCTAssertFalse(AnbieterVorschlag.knoepfe(name: "Strom", kategorie: .wohnen, eingabe: "",
+                                                 posten: [miete]).contains("Mustervermieter"))
+        var strom = posten("Strom", .ausgabe, 5)
+        strom.kategorie = .wohnen
+        strom.anbieter = "Musterwerke"
+        XCTAssertEqual(AnbieterVorschlag.knoepfe(name: "Ökostrom", kategorie: .wohnen, eingabe: "",
+                                                 posten: [strom]).first, "Musterwerke")
         // Beim Tippen filtern, fertig eingetragen → keine Knöpfe mehr
         XCTAssertEqual(AnbieterVorschlag.knoepfe(name: "Strom", kategorie: .wohnen, eingabe: "vat", posten: []), ["Vattenfall"])
         XCTAssertEqual(AnbieterVorschlag.knoepfe(name: "Strom", kategorie: .wohnen, eingabe: "e.on", posten: []), [])

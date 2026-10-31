@@ -82,9 +82,9 @@ Knöpfe vor (`AnbieterVorschlag`: „Strom“ → E.ON, Vattenfall …; eigene A
 gefiltert, max. 5). **Kein „Wofür?“ mehr** (Timo: die Richtung ist Zweck → Anbieter, nicht umgekehrt) – steht nur ein
 Anbieter in der Bezeichnung, bleibt das ohne Rückfrage so. „ADAC Kfz-Versicherung“ wird beim Anlegen still getrennt
 (`ZweckErkennung.aufteilen`, nicht bei Abo-Produktnamen wie „Amazon Prime“). `Posten.anzeigeName` = „Kfz-Versicherung · ADAC“
-überall (Listen, Hinweise, Mitteilungen, Rückgängig-Texte). Alte Form (Name = Anbieter, Zweck in `notiz`, aus v2.0.23–26)
-stellt `AppDaten.anbieterUmstellen` beim Laden/Import einmalig um (Sicherung „vor-Anbieter“ vorher); dafür bleibt
-`ZweckErkennung.zwecke` erhalten. Einnahmen/Sparen haben keine Kategorie-Auswahl (fest `standardKategorie`, `bereinigt`).
+überall (Listen, Hinweise, Mitteilungen, Rückgängig-Texte). Die einmalige Umstellung der alten Form (Name = Anbieter,
+Zweck in `notiz`, v2.0.23–26) samt „Wofür?“-Listen ist seit v2.0.30 entfernt (Timo einziger Nutzer, schon umgestellt).
+Eigene Anbieter als Knöpfe nur bei gleicher Art Vertrag (gleiche `AnbieterVorschlag`-Gruppe, sonst gleiche Kategorie). Einnahmen/Sparen haben keine Kategorie-Auswahl (fest `standardKategorie`, `bereinigt`).
 `deutetAufLaufzeit` prüft Name **und** Notiz (Laufzeit-Frage in der Checkliste), aber nicht bei
 Finanzamt/Kreditkarte/Versicherung/Steuer (`keineLaufzeit`). Kfz-Steuer bleibt bei Mobilität (Timo, 31.10.2026: Autokosten zusammen). Logik dazu in `Model/Assistent.swift`.
 Schlussrate bei Finanzierungen (`schlussrate` am Posten mit `endetAm`; optional ansparen → verknüpfter einmaliger
@@ -130,7 +130,10 @@ vor (nur „Erwartet … Übernehmen“, sonst prüft der Rücklagen-Check sich 
 (`MonatsEintrag.bestaetigt` bleibt nur fürs Dateiformat). Zweite Runde (v2.0.29): toter Code raus (Szenario-Rechner,
 `zeigeBereich` …), Posten-Editor öffnet überall über `.bearbeitePosten`/`.neuerPosten` (ein Editor in `RootView`),
 Mindestlaufzeit-Frage nur bei Handy/Internet/Strom/Gas (`hatTypischeMindestlaufzeit`, nicht bei Versicherungen),
-Verlauf ohne „Abgeschlossen“-Schalter (Kontostand eintragen = abgeschlossen).
+Verlauf ohne „Abgeschlossen“-Schalter (Kontostand eintragen = abgeschlossen). Dritte Runde (v2.0.30): Wechsel-Wecker
+bei monatlichen Verträgen ohne Mindestlaufzeit (Versicherungen …) startet die Jahresfrist beim Anlegen
+(`Store.vergleichsFristStarten` setzt `geprueftAm`), Rücklagen-Warnung im Ausblick nur, wenn sie nicht schon in
+„Gerade wichtig“ steht, Einstellungen ohne „Info“-Abschnitt.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

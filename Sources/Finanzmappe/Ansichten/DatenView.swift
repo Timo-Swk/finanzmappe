@@ -111,13 +111,6 @@ struct DatenView: View {
             } footer: {
                 Text("Die App legt jeden Tag automatisch eine Kopie im Unterordner „Sicherungen“ an und behält die letzten 30 – zusätzlich vor jedem Import oder Löschen.")
             }
-            Section("Info") {
-                LabeledContent("Posten", value: String(store.daten.posten.count))
-                LabeledContent("Monate im Verlauf", value: String(store.daten.verlauf.count))
-                LabeledContent("Sparziele", value: String(store.daten.ziele.count))
-                LabeledContent("Zuletzt geändert",
-                               value: store.daten.geaendert.formatted(.dateTime.day().month().year().hour().minute().locale(Monate.deutsch)))
-            }
             Section {
                 Button("Alle Daten löschen …", role: .destructive) {
                     loeschenBestaetigen = true

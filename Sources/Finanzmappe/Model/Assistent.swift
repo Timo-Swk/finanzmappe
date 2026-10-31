@@ -193,57 +193,11 @@ enum KategorieErkennung {
     }
 }
 
-// MARK: - Anbieter mit mehreren Produkten
+// MARK: - Anbieter und Zweck trennen
 
-/// Anbieter wie „ADAC“ oder „Allianz“ verkaufen mehreres. Gebraucht wird das noch, um „ADAC Kfz-Versicherung“ in
-/// Bezeichnung + Anbieter zu trennen und um Posten der früheren Form (Zweck in der Notiz) umzustellen.
-/// Die Rückfrage „Wofür?“ im Editor gibt es seit v2.0.28 nicht mehr (Timo: Bezeichnung kommt zuerst).
+/// „ADAC Kfz-Versicherung“ → Bezeichnung „Kfz-Versicherung“, Anbieter „ADAC“ (beim Anlegen, ohne Rückfrage).
+/// Bekannte Anbieter kommen aus `AnbieterVorschlag`.
 enum ZweckErkennung {
-    struct Zweck: Hashable {
-        let text: String
-        let kategorie: Kategorie
-    }
-
-    private static func z(_ text: String, _ k: Kategorie) -> Zweck { Zweck(text: text, kategorie: k) }
-
-    private static let versicherer: [Zweck] = [z("Kfz-Versicherung", .mobilitaet), z("Haftpflicht", .versicherungen),
-        z("Hausrat", .versicherungen), z("Rechtsschutz", .versicherungen), z("Zahnzusatz", .versicherungen)]
-    private static let energie: [Zweck] = [z("Strom", .wohnen), z("Gas", .wohnen)]
-    private static let telefon: [Zweck] = [z("Mobilfunk", .kommunikation), z("Internet", .kommunikation),
-        z("TV", .abos)]
-    private static let bank: [Zweck] = [z("Kredit", .sonstiges), z("Finanzierung", .sonstiges),
-        z("Kontoführung", .gebuehren), z("Kreditkarte", .gebuehren)]
-
-    /// Längere Namen zuerst („huk coburg“ vor „huk“). Allgemeine Firmennamen, keine persönlichen Daten.
-    private static let anbieter: [([String], [Zweck])] = [
-        (["adac"], [z("Mitgliedschaft", .mobilitaet), z("Kfz-Versicherung", .mobilitaet),
-                    z("Rechtsschutz", .versicherungen), z("Auslandskrankenschutz", .versicherungen)]),
-        (["huk coburg", "huk24", "huk", "allianz", "axa", "ergo", "generali", "devk", "r+v", "vhv", "lvm", "wgv",
-          "gothaer", "zurich", "provinzial", "wurttembergische", "signal iduna", "debeka", "barmenia",
-          "continentale", "hansemerkur", "arag", "cosmosdirekt", "nurnberger", "alte leipziger", "hallesche",
-          "concordia", "helvetia", "baloise", "itzehoer", "verti", "da direkt", "allsecur", "getsafe", "andsafe",
-          "wefox", "interrisk", "janitos", "rhion", "deurag", "ammerlander"], versicherer),
-        (["stadtwerke", "swm", "enbw", "eon", "e on", "vattenfall", "rwe", "ewe", "yello", "entega", "mainova"],
-         energie + [z("Wasser", .wohnen), z("Internet", .kommunikation)]),
-        (["telekom", "vodafone", "o2", "telefonica", "1&1", "1und1"], telefon),
-        (["amazon"], [z("Prime", .abos), z("Music", .abos), z("Kindle", .abos)]),
-        (["apple"], [z("iCloud", .abos), z("Apple One", .abos), z("Music", .abos), z("AppleCare", .versicherungen)]),
-        (["google"], [z("Google One", .abos), z("YouTube Premium", .abos)]),
-        (["microsoft"], [z("Microsoft 365", .abos), z("Xbox Game Pass", .abos)]),
-        // Automarken und ihre Banken („Toyota Financial Services“, „VW Bank“, „Mercedes-Benz Bank“ …)
-        (["volkswagen", "vw", "bmw", "mercedes", "audi", "skoda", "seat", "cupra", "opel", "ford", "toyota",
-          "hyundai", "kia", "tesla", "renault", "peugeot", "citroen", "dacia", "nissan", "mazda", "volvo",
-          "porsche", "fiat", "stellantis", "mobilize", "rci", "ayvens", "leaseplan", "ald automotive", "bank11"],
-         [z("Finanzierung", .mobilitaet), z("Leasing", .mobilitaet), z("Kfz-Versicherung", .mobilitaet),
-          z("Werkstatt", .mobilitaet)]),
-        (["deutsche bahn", "db"], [z("BahnCard", .mobilitaet), z("Deutschlandticket", .mobilitaet)]),
-        (["finanzamt", "hauptzollamt", "zoll"], [z("Einkommensteuer", .gebuehren), z("Kfz-Steuer", .mobilitaet)]),
-        (["stadtkasse", "gemeinde", "stadtverwaltung"], [z("Grundsteuer", .gebuehren), z("Hundesteuer", .gebuehren),
-                                                          z("Müllgebühren", .wohnen)]),
-        (["sparkasse", "volksbank", "raiffeisenbank", "ing", "dkb", "comdirect", "commerzbank", "deutsche bank",
-          "postbank", "n26", "consorsbank", "targobank", "hypovereinsbank", "santander"], bank),
-    ]
-
     /// Wörter, die nichts über den Zweck verraten („Allianz Versicherung AG“).
     private static let fuellwoerter: Set<String> = ["ag", "se", "gmbh", "kg", "eg", "de", "online", "direkt",
         "versicherung", "versicherungen", "versicherer", "bank", "gruppe", "group", "deutschland", "vertrag", "beitrag",
@@ -254,8 +208,8 @@ enum ZweckErkennung {
         "gebäude", "rechtsschutz", "zahn", "kranken", "pflege", "unfall", "berufsunf", "=bu", "leben", "risiko",
         "reise", "ausland", "tier", "hund", "pferd", "handy", "glas", "fahrrad", "e-bike", "elektronik", "cyber",
         "sterbegeld", "rente", "bauherren", "photovoltaik", "schutzbrief", "strom", "=gas", "wasser", "internet",
-        "dsl", "telefon", "mobilfunk", "festnetz", "mitglied", "konto", "kreditkarte", "kredit", "sparplan", "steuer"]
-        + anbieter.flatMap { $0.1.map(\.text) }
+        "dsl", "telefon", "mobilfunk", "festnetz", "=tv", "mitglied", "konto", "kreditkarte", "kredit", "finanzierung",
+        "leasing", "werkstatt", "sparplan", "steuer", "bahncard", "deutschlandticket", "müll"]
 
     /// Vorbereitet: (nur als ganzes Wort?, vereinheitlichter Begriff).
     private static let zweckVorbereitet: [(Bool, String)] = zweckWoerter.map { w in
@@ -264,8 +218,8 @@ enum ZweckErkennung {
         return wort || b.count <= 3 ? (true, b) : (false, b.replacingOccurrences(of: " ", with: ""))
     }
 
-    /// Der Name nennt schon einen Zweck – dann braucht es kein „Wofür?“.
-    /// Auch jedes zusammengesetzte Wort auf „-versicherung“ („Brillenversicherung“) zählt als Zweck.
+    /// Der Text nennt einen Zweck („Kfz-Versicherung“, „Strom“). Auch jedes zusammengesetzte Wort auf
+    /// „-versicherung“ („Brillenversicherung“) zählt.
     static func nenntZweck(_ name: String) -> Bool {
         let v = KategorieErkennung.vereinheitlicht(name)
         let gepolstert = " \(v) ", zusammen = v.replacingOccurrences(of: " ", with: "")
@@ -275,47 +229,21 @@ enum ZweckErkennung {
         }
     }
 
-    /// Passende Zwecke, wenn der Text nur aus einem mehrdeutigen Anbieter besteht – sonst leer.
-    /// „ADAC“ → Mitgliedschaft, Kfz-Versicherung …; „ADAC Kfz-Versicherung“ → leer (Zweck steht schon drin).
-    /// Unbekannte Versicherer („Musterversicherer“) erkennt die App an der Kategorie Versicherungen – oder daran,
-    /// dass schon ein Versicherungs-Zweck `gewaehlt` ist (die Kfz-Versicherung zählt zur Mobilität).
-    static func zwecke(fuer name: String, kategorie: Kategorie? = nil, gewaehlt: String = "") -> [Zweck] {
-        let v = KategorieErkennung.vereinheitlicht(name)
-        guard !v.isEmpty else { return [] }
-        let gepolstert = " \(v) "
-        for (namen, zwecke) in anbieter {
-            guard let treffer = namen.map(KategorieErkennung.vereinheitlicht)
-                .first(where: { gepolstert.contains(" \($0) ") }) else { continue }
-            let rest = gepolstert.replacingOccurrences(of: " \(treffer) ", with: " ")
-                .split(separator: " ").map(String.init)
-                .filter { !fuellwoerter.contains($0) && $0.count > 1 }
-            // Zweck schon genannt („Telekom Internet“) → nicht fragen; Ortsname o. Ä. („Stadtwerke Bonn“) → fragen.
-            if !rest.isEmpty, KategorieErkennung.vorschlag(fuer: rest.joined(separator: " ")) != nil { return [] }
-            return zwecke
-        }
-        // Unbekannte Bank („Sparda-Bank“, „Kreissparkasse …“) → Bank-Knöpfe
-        let istBank = v.split(separator: " ").contains { $0.hasSuffix("bank") || $0.hasSuffix("sparkasse") }
-        if istBank, !nenntZweck(name) { return bank }
-        let istVersicherung = kategorie == .versicherungen
-            || versicherer.contains { $0.text == gewaehlt.trimmingCharacters(in: .whitespaces) }
-        if istVersicherung, !nenntZweck(name) { return versicherer }
-        return []
-    }
+    private static let bekannteAnbieter = Set(AnbieterVorschlag.alle.map(KategorieErkennung.vereinheitlicht))
 
     /// Trennt Anbieter und Zweck, wenn beides im Namen steht: „ADAC Kfz-Versicherung“ → („Kfz-Versicherung“, „ADAC“).
-    /// Nur bekannte mehrdeutige Anbieter und keine Abo-Produktnamen; sonst `nil`.
+    /// Nur bekannte Anbieter und keine Abo-Produktnamen; sonst `nil`.
     static func aufteilen(_ name: String) -> (zweck: String, anbieter: String)? {
         let woerter = name.split(separator: " ").map(String.init)
         // Produktnamen wie „Amazon Prime“ oder „Apple Music“ bleiben, wie sie sind.
         guard woerter.count >= 2, KategorieErkennung.vorschlag(fuer: name) != .abos else { return nil }
-        let bekannte = Set(anbieter.flatMap { $0.0.map(KategorieErkennung.vereinheitlicht) })
         // Anbieter steht vorne oder hinten (bis zu drei Wörter, z. B. „Alte Leipziger“).
         for laenge in stride(from: min(3, woerter.count - 1), through: 1, by: -1) {
             for vorne in [true, false] {
                 let teil = vorne ? Array(woerter.prefix(laenge)) : Array(woerter.suffix(laenge))
                 let rest = vorne ? Array(woerter.dropFirst(laenge)) : Array(woerter.dropLast(laenge))
                 let anbieterText = teil.joined(separator: " ")
-                guard bekannte.contains(KategorieErkennung.vereinheitlicht(anbieterText)) else { continue }
+                guard bekannteAnbieter.contains(KategorieErkennung.vereinheitlicht(anbieterText)) else { continue }
                 let zweck = rest.filter { !fuellwoerter.contains(KategorieErkennung.vereinheitlicht($0)) }
                     .joined(separator: " ")
                     .trimmingCharacters(in: CharacterSet(charactersIn: " ,;:-–·"))
@@ -337,42 +265,6 @@ extension Posten {
         let vn = KategorieErkennung.vereinheitlicht(n), va = KategorieErkennung.vereinheitlicht(a)
         if " \(vn) ".contains(" \(va) ") { return n }
         return "\(n) · \(a)"
-    }
-
-    /// Frühere Form (bis Version 2.0.26): Bezeichnung „ADAC“, Zweck in der Notiz („Kfz-Versicherung“).
-    /// Jetzt steht der Zweck in der Bezeichnung und der Anbieter in einem eigenen Feld.
-    var mitAnbieterFeld: Posten {
-        guard art == .ausgabe, anbieter.isEmpty, gehoertZu == nil else { return self }
-        let zusatz = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !zusatz.isEmpty, zusatz.count <= 30, !zusatz.contains("\n"),
-              !ZweckErkennung.zwecke(fuer: name, kategorie: kategorie, gewaehlt: zusatz).isEmpty else { return self }
-        var p = self
-        p.anbieter = name
-        p.name = zusatz
-        p.notiz = ""
-        return p
-    }
-}
-
-extension AppDaten {
-    /// Stellt Posten der früheren Form einmalig um (siehe `Posten.mitAnbieterFeld`). Gibt zurück, ob sich etwas geändert hat.
-    @discardableResult
-    mutating func anbieterUmstellen() -> Bool {
-        var geaendert = false
-        for i in posten.indices {
-            let alt = posten[i]
-            let neu = alt.mitAnbieterFeld
-            guard neu != alt else { continue }
-            posten[i] = neu
-            geaendert = true
-            // Automatisch verwaltete Posten (Schlussrate, Anschluss) heißen wie ihr Hauptposten.
-            for j in posten.indices where posten[j].gehoertZu == alt.id {
-                posten[j].name = posten[j].name.replacingOccurrences(of: alt.name, with: neu.name)
-                posten[j].notiz = posten[j].notiz.replacingOccurrences(of: "„\(alt.name)“", with: "„\(neu.name)“")
-                posten[j].anbieter = neu.anbieter
-            }
-        }
-        return geaendert
     }
 }
 
@@ -398,6 +290,9 @@ enum AnbieterVorschlag {
         "Postbank", "N26", "Consorsbank", "Targobank", "Santander", "HypoVereinsbank", "C24"]
     private static let autobanken = ["VW Bank", "BMW Bank", "Mercedes-Benz Bank", "Toyota Financial Services",
         "Santander", "Bank11", "Audi Bank", "Ayvens", "Hyundai Capital", "Renault Bank"]
+    /// Alle bekannten Anbieter (auch fürs Trennen von „ADAC Kfz-Versicherung“).
+    static var alle: [String] { gruppen.flatMap { $0.1 } }
+
     private static let fitness = ["FitX", "McFit", "clever fit", "Urban Sports Club", "EGYM Wellpass", "John Reed",
         "Fitness First", "Kieser"]
 
@@ -438,8 +333,13 @@ enum AnbieterVorschlag {
         let eigene = posten
             .filter { $0.id != id && !$0.anbieter.isEmpty && $0.art == .ausgabe }
             .filter { p in
-                let a = KategorieErkennung.vereinheitlicht(p.anbieter)
-                return (p.kategorie == kategorie && kategorie != .sonstiges) || bekannt.contains { KategorieErkennung.vereinheitlicht($0) == a }
+                // Gleiche Art Vertrag: Strom zu Strom, Versicherung zu Versicherung – nicht der Vermieter zum Strom,
+                // nur weil beides „Wohnen“ ist. Ohne bekannte Art zählt die Kategorie.
+                guard bekannt.isEmpty else {
+                    let a = KategorieErkennung.vereinheitlicht(p.anbieter)
+                    return bekannte(fuer: p.name) == bekannt || bekannt.contains { KategorieErkennung.vereinheitlicht($0) == a }
+                }
+                return p.kategorie == kategorie && kategorie != .sonstiges
             }
             .map(\.anbieter)
         var liste: [String] = []

@@ -70,12 +70,7 @@ final class Store {
         } else {
             daten = AppDaten(geaendert: .distantPast)
         }
-        // Einmalig: Anbieter aus der Bezeichnung ins eigene Feld (vorher Sicherung des alten Stands).
-        let vorher = daten
-        if daten.anbieterUmstellen() {
-            sichern(vorher, anlass: "Anbieter")
-            speichernLokal()
-        }
+        if vergleichsFristStarten() { speichernLokal() }
         pruefen()
     }
 
@@ -452,6 +447,24 @@ final class Store {
 
     // MARK: Regelmäßige Prüfung
 
+    /// Wechsel-Wecker bei monatlichen Verträgen ohne Mindestlaufzeit (z. B. Versicherungen): Die Jahresfrist bis zum
+    /// ersten „Vergleichen“ beginnt beim Anlegen – nicht sofort „Noch nie verglichen“ für jeden neuen Vertrag.
+    /// Handy/Internet/Strom bleiben außen vor, dort fragt erst die Checkliste nach der Mindestlaufzeit.
+    @discardableResult
+    private func vergleichsFristStarten() -> Bool {
+        let h = Monate.heute()
+        let jetzt = Monate.schluessel(jahr: h.jahr, monat: h.monat)
+        var geaendert = false
+        for i in daten.posten.indices {
+            let p = daten.posten[i]
+            guard p.geprueftAm == nil, p.wechselWeckerAktiv, !p.hatTypischeMindestlaufzeit, p.rhythmus == .monatlich,
+                  p.bindungBis == nil, p.kuendigungsfrist == nil else { continue }
+            daten.posten[i].geprueftAm = jetzt
+            geaendert = true
+        }
+        return geaendert
+    }
+
     /// Hält den aktuellen Monat im Verlauf fest (z. B. nach einem Monatswechsel).
     func pruefen() {
         guard !istLeer else { return }
@@ -461,6 +474,7 @@ final class Store {
     private func geaendert() {
         daten.geaendert = Date()
         daten.version = 2
+        vergleichsFristStarten()
         verlaufAktualisieren()
         speichernLokal()
     }
@@ -530,11 +544,10 @@ final class Store {
         }
     }
 
-    /// Legt vor Import, Löschen oder einer Umstellung eine Sicherung des bisherigen Stands an.
-    private func sichern(_ stand: AppDaten? = nil, anlass: String) {
-        let d = stand ?? daten
-        guard !d.posten.isEmpty || !d.verlauf.isEmpty else { return }
-        guard let data = try? Store.encoder.encode(d) else { return }
+    /// Legt vor Import oder Löschen eine Sicherung des bisherigen Stands an.
+    private func sichern(anlass: String) {
+        guard !istLeer || !daten.verlauf.isEmpty else { return }
+        guard let data = try? Store.encoder.encode(daten) else { return }
         try? FileManager.default.createDirectory(at: sicherungsOrdner, withIntermediateDirectories: true)
         let datei = sicherungsOrdner.appendingPathComponent("Finanzmappe-vor-\(anlass)-\(Store.zeitstempel()).json")
         try? data.write(to: datei, options: .atomic)
@@ -551,8 +564,7 @@ final class Store {
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            var neu = try Store.decoder.decode(AppDaten.self, from: data)
-            neu.anbieterUmstellen()
+            let neu = try Store.decoder.decode(AppDaten.self, from: data)
             sichern(anlass: "Import")
             merken("Sicherung importiert")
             daten = neu
