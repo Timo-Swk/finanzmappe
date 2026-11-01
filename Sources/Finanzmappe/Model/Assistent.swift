@@ -767,7 +767,7 @@ struct UmbuchungsHinweis: Equatable {
     func titel(kontoName: String) -> String {
         let monat = Monate.titel(index: monatIndex)
         switch dauerauftrag {
-        case .einrichten: return "Umbuchen im \(Monate.name(Monate.ausIndex(monatIndex).monat))"
+        case .einrichten: return "Rücklagen für \(Monate.name(Monate.ausIndex(monatIndex).monat)) aufs \(kontoName)"
         case .aendern(_, let auf) where auf < 0.01: return "Dauerauftrag aufs \(kontoName) löschen"
         case .aendern: return "Dauerauftrag ab \(monat) anpassen"
         case .passt: return "Vom \(kontoName) zurückholen"
@@ -778,7 +778,7 @@ struct UmbuchungsHinweis: Equatable {
         var teile: [String] = []
         switch dauerauftrag {
         case .einrichten(let b):
-            teile.append("\(b.euro) im Monat aufs \(kontoName) – am besten als Dauerauftrag zum 1. Läuft er schon mit genau diesem Betrag, sag „Läuft schon“: Dann meldet sich die App nur noch, wenn sich etwas ändert.")
+            teile.append("Die übliche Monats-Umbuchung: \(b.euro) aufs \(kontoName) für seltene Zahlungen (Jahres-, Quartals-, Einmalbeträge) und markierte Sparposten – am besten als Dauerauftrag zum 1. Läuft er schon mit genau diesem Betrag, sag „Läuft schon“: Dann meldet sich die App nur noch, wenn sich etwas ändert.")
         case .aendern(let von, let auf) where auf < 0.01:
             teile.append("Es fließt nichts mehr aufs \(kontoName) (bisher \(von.euro)).")
         case .aendern(let von, let auf):
