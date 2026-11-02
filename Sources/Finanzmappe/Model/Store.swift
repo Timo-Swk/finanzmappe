@@ -368,8 +368,8 @@ final class Store {
     /// Kurzer Bericht nach dem Einlesen.
     func zusammenfassung(_ a: Kontoauszug) -> String {
         let ids = Set(a.umsaetze.map(\.id))
-        let a = abgleich
-        let zugeordnet = a.zuordnung.keys.filter { ids.contains($0) }.count + a.umbuchungen.filter { ids.contains($0) }.count
+        let ab = abgleich
+        let zugeordnet = ab.zuordnung.keys.filter { ids.contains($0) }.count + ab.umbuchungen.filter { ids.contains($0) }.count
         var text = "\(a.umsaetze.count) Umsätze vom \(Tage.text(a.von, mitJahr: true)) bis \(Tage.text(a.bis, mitJahr: true)) eingelesen, \(zugeordnet) davon gehören zu deinen Posten."
         if a.vorgemerkt > 0 {
             text += " \(a.vorgemerkt) nur vorgemerkte kommen mit dem nächsten Auszug."
