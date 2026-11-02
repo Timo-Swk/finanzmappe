@@ -179,7 +179,7 @@ erneutes Einlesen ersetzt den Zeitraum (nichts doppelt). `abgleich()` ordnet Ums
 (gemerkter Zahlungspartner `Posten.umsatzKennung` = Mandat/IBAN/Name, PayPal → Händler aus dem Zweck; sonst Name/Anbieter im
 Umsatz; sonst genauer Betrag ±4 Tage; Datumsverschiebungen übers Wochenende/Monatsgrenze sind egal; lange Wörter auch als Wortanfang „Rücklagen“ → „Rücklagenbildung“;
 monatliche Ausgaben auch vor ihrem `seit`), `Store.abgleich` cached. Rücklagenkonto-Sparposten gelten als bezahlt, wenn die
-Umbuchung (Betrag = `ruecklagenZufluss` des Monats oder bestätigter Dauerauftrag, ~7 Tage vor bis 21. des Monats) gefunden wird.
+Umbuchung (Betrag = `ruecklagenZufluss` des Monats oder bestätigter Dauerauftrag, ~7 Tage vor bis 21. des Monats) gefunden wird; weitere Abgänge an dieselbe IBAN zählen auch als Umbuchung (Timo hat zwei Daueraufträge: Rücklagenbildung + Versicherungsrücklagen, 02.11.2026).
 Ergebnisse nur in „Gerade wichtig“: neuer Betrag (Vorschlag „Anpassen“ = `mitBetragsaenderung`; monatlich erst bei zwei gleichen
 neuen Beträgen oder sauberem Sprung, schwankende Rechnungen nie), nicht eingeplante regelmäßige Zahlung („Aufnehmen“, 3 Monate
 in Folge, bei Lastschrift/Dauerauftrag 2; eigene Umbuchungen/Bargeld/Rücklagen-Dauerauftrag ausgenommen) bzw. „Ist X dein
