@@ -557,6 +557,9 @@ extension AppDaten {
                     if kenn { wert += 100; ok = abw <= 1 }
                     if textTreffer && (abw <= 0.5 || gehalt) { wert += 60; ok = true }
                     if exakt && abstand <= 4 { ok = true }
+                    // Weit weg vom geplanten Tag nur mit (fast) genauem Betrag – sonst hakt z. B. ein anderer
+                    // Apple-Kauf Anfang des Monats schon das Abo vom 23. ab.
+                    if abstand > 10 && abw > 0.03 { ok = false }
                     guard ok else { continue }
                     if exakt { wert += 40 } else if abw <= 0.03 { wert += 30 } else if abw <= 0.15 { wert += 15 } else if abw <= 0.5 { wert += 5 }
                     wert -= Double(min(abstand, 20))

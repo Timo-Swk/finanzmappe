@@ -262,6 +262,18 @@ final class KontoauszugTests: XCTestCase {
         XCTAssertTrue(d.auszugVorschlaege(jetzt: november).isEmpty)
     }
 
+    func testAndererKaufBeimSelbenHaendlerHaktNichtAb() {
+        let abo = posten("Apple One - Familie", .ausgabe, 25.95, tag: 23)
+        var d = AppDaten(posten: [abo])
+        d.uebernimm(auszug([
+            u("2026-10-23", -25.95, "Apple Services", text: "FOLGELASTSCHRIFT"),
+            u("2026-11-01", -12.99, "Apple Services", text: "FOLGELASTSCHRIFT")
+        ]))
+        let a = d.abgleich()
+        XCTAssertNotNil(a.umsatz(fuer: abo.id, monat: Monate.index(jahr: 2026, monat: 10)))
+        XCTAssertNil(a.umsatz(fuer: abo.id, monat: november))
+    }
+
     func testZusammengesetzteBezeichnungWirdErkannt() {
         let ausgabe = posten("Rücklagenbildung", .ausgabe, 150, tag: 1)
         var d = AppDaten(posten: [ausgabe])
