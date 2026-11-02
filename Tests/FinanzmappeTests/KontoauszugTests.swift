@@ -210,6 +210,21 @@ final class KontoauszugTests: XCTestCase {
         XCTAssertTrue(danach[0].id.hasPrefix("auszug-betrag-"))
     }
 
+    func testPostenWirdAuchVorSeinemStartGefunden() throws {
+        // Erst im November eingetragen – das Abo lief aber schon vorher.
+        var abo = posten("Musikpaket - Familie", .ausgabe, 25.95, tag: 23)
+        abo.seit = "2026-11"
+        var d = AppDaten(posten: [abo])
+        d.uebernimm(auszug([
+            u("2026-08-25", -25.95, "PayPal Europe S.a.r.l. et Cie S.C.A", zweck: ". Musikpaket Services, Ihr Einkauf bei Musikpaket Services", mandat: "PP-1"),
+            u("2026-09-24", -25.95, "PayPal Europe S.a.r.l. et Cie S.C.A", zweck: ". Musikpaket Services, Ihr Einkauf bei Musikpaket Services", mandat: "PP-1"),
+            u("2026-10-23", -25.95, "PayPal Europe S.a.r.l. et Cie S.C.A", zweck: ". Musikpaket Services, Ihr Einkauf bei Musikpaket Services", mandat: "PP-1")
+        ]))
+        XCTAssertNotNil(d.abgleich().umsatz(fuer: abo.id, monat: Monate.index(jahr: 2026, monat: 10)))
+        XCTAssertTrue(d.auszugVorschlaege(jetzt: november).isEmpty)
+        XCTAssertEqual(Kennzahlen(posten: d.posten, jahr: 2026, monat: 10).fixkosten, 0)   // Planung bleibt, wie sie ist
+    }
+
     // MARK: Kontostand zurückrechnen
 
     func testGehaltWirdHerausgerechnet() throws {

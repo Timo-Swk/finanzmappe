@@ -497,6 +497,15 @@ extension AppDaten {
         guard !umsaetze.isEmpty else { return Abgleich() }
         let kandidaten = posten.filter { $0.aktiv && !($0.art == .sparen && $0.aufRuecklagenkonto) && $0.betrag > 0 }
         let woerter = kandidaten.map { AppDaten.suchwoerter($0) }
+        let mitVorgaenger = Set(posten.compactMap(\.ersetztDurch))
+        /// Fällig laut Planung – monatliche Ausgaben ohne Vorgänger auch vor `seit`: Meist lief der Vertrag schon,
+        /// bevor er in die Finanzmappe kam (sonst würde er im Auszug als „nicht eingeplant“ auftauchen).
+        func faellig(_ p: Posten, _ j: Int, _ m: Int) -> Bool {
+            if p.istFaellig(jahr: j, monat: m) { return true }
+            guard p.art == .ausgabe, p.rhythmus == .monatlich, p.gehoertZu == nil, !mitVorgaenger.contains(p.id),
+                  let s = p.seitIndex else { return false }
+            return Monate.index(jahr: j, monat: m) < s
+        }
         struct Paar { let wert: Double; let u: Int; let p: Int; let monat: Int; let lernbar: Bool }
         var paare: [Paar] = []
         for (ui, u) in umsaetze.enumerated() {
@@ -519,7 +528,7 @@ extension AppDaten {
                 let gehalt = p.art == .einnahme && textTreffer && betrag >= p.betrag * 0.5 && betrag <= p.betrag * 3
                 for k in monate {
                     let fm = Monate.ausIndex(k)
-                    guard p.istFaellig(jahr: fm.jahr, monat: fm.monat) else { continue }
+                    guard faellig(p, fm.jahr, fm.monat) else { continue }
                     let tage = Monate.anzahlTage(jahr: fm.jahr, monat: fm.monat)
                     let abstand: Int
                     if let tag = p.tag {
@@ -659,15 +668,15 @@ extension AppDaten {
         guard !umsaetze.isEmpty else { return [] }
         let a = vorhanden ?? abgleich()
         var liste = neueBetraege(a, jetzt: jetzt)
-        let gefundenePosten = Set(a.proPosten.keys)
         for z in neueRegelmaessige(a, jetzt: jetzt, eigenerName: eigenerName, ohneBetraege: ohneBetraege) {
             let betrag = abs(z.betrag)
             let ab = Monate.titel(index: z.monate.first ?? jetzt)
-            // Passt ein Posten, der im Auszug noch nie gefunden wurde? Dann zuordnen statt neu anlegen.
+            // Passt ein Posten, der in diesen Monaten nicht gefunden wurde? Dann zuordnen statt neu anlegen.
             let ohneTreffer = posten.filter { p in
                 p.aktiv && p.ersetztDurch == nil && !p.istEinmalig && p.rhythmus == .monatlich
                     && (p.art == .einnahme) == (z.betrag > 0) && !(p.art == .sparen && p.aufRuecklagenkonto)
-                    && !kette(p.id).contains(where: gefundenePosten.contains) && p.betrag > 0
+                    && p.betrag > 0
+                    && !z.monate.contains { k in kette(p.id).contains { id in a.umsatz(fuer: id, monat: k) != nil } }
                     && abs(p.betrag - betrag) / p.betrag <= 0.15
             }
             if let p = ohneTreffer.min(by: { abs($0.betrag - betrag) < abs($1.betrag - betrag) }) {
