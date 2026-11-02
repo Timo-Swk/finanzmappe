@@ -704,7 +704,7 @@ extension AppDaten {
                            uebersprungen: Set<String> = [], abgleich vorhanden: Abgleich? = nil) -> [Vorschlag] {
         guard !umsaetze.isEmpty else { return [] }
         let a = vorhanden ?? abgleich()
-        var liste = neueBetraege(a, jetzt: jetzt)
+        var liste = neueBetraege(a, jetzt: jetzt) + neueTage(a, jetzt: jetzt)
         for z in neueRegelmaessige(a, jetzt: jetzt, eigenerName: eigenerName, ohneBetraege: ohneBetraege) {
             let betrag = abs(z.betrag)
             let ab = Monate.titel(index: z.monate.first ?? jetzt)
@@ -761,6 +761,45 @@ extension AppDaten {
                 }))
         }
         return liste.filter { !uebersprungen.contains($0.id) }
+    }
+
+    /// Monatliche Posten, die laut Kontoauszug regelmäßig an einem ganz anderen Tag abgehen als eingetragen
+    /// (die letzten zwei, drei Buchungen alle mindestens 5 Tage daneben, untereinander höchstens 3 Tage auseinander).
+    /// Kleine Verschiebungen übers Wochenende lösen nichts aus.
+    func neueTage(_ a: Abgleich, jetzt: Int) -> [Vorschlag] {
+        var liste: [Vorschlag] = []
+        for p in posten where p.aktiv && p.rhythmus == .monatlich && p.ersetztDurch == nil && p.gehoertZu == nil
+            && !(p.art == .sparen && p.aufRuecklagenkonto) {
+            guard let tag = p.tag, let treffer = a.proPosten[p.id] else { continue }
+            let letzte = treffer.keys.sorted().suffix(3).filter { $0 >= jetzt - 3 }
+            guard letzte.count >= 2 else { continue }
+            var tage: [Int] = []
+            var daneben = true
+            for k in letzte {
+                guard let u = treffer[k] else { continue }
+                let m = Monate.ausIndex(k)
+                let geplant = Tage.nummer(m.jahr, m.monat, min(tag, Monate.anzahlTage(jahr: m.jahr, monat: m.monat)))
+                if abs(u.tagNummer - geplant) < 5 { daneben = false }
+                tage.append(u.teile.tag)
+            }
+            guard daneben, let min = tage.min(), let max = tage.max(), max - min <= 3 else { continue }
+            let neuerTag = tage.sorted()[tage.count / 2]
+            guard neuerTag != tag else { continue }
+            let pid = p.id
+            liste.append(Vorschlag(
+                id: "auszug-tag-\(p.id.uuidString)-\(neuerTag)", symbol: "calendar",
+                titel: "„\(p.anzeigeName)“ geht meist am \(neuerTag). ab, nicht am \(tag).",
+                text: "So steht es in den letzten Monaten im Kontoauszug. Mit dem richtigen Tag stimmen Fälligkeiten und Girokonto-Vorschau.",
+                knopf: "Tag ändern",
+                erledigt: "„\(p.anzeigeName)“ jetzt am \(neuerTag).",
+                hilfe: "Trägt den \(neuerTag). als Abbuchungstag ein. ⌘Z macht es rückgängig.",
+                anwenden: { d in
+                    var d = d
+                    if let i = d.posten.firstIndex(where: { $0.id == pid }) { d.posten[i].tag = neuerTag }
+                    return d
+                }))
+        }
+        return liste
     }
 
     /// Ausgaben, die laut Kontoauszug jetzt dauerhaft anders kosten: bei monatlichen zwei gleiche neue Beträge

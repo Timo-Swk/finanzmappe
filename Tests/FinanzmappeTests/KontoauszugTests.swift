@@ -251,6 +251,30 @@ final class KontoauszugTests: XCTestCase {
         XCTAssertNotNil(d.abgleich().umsatz(fuer: ausgabe.id, monat: Monate.index(jahr: 2026, monat: 10)))
     }
 
+    func testFalscherAbbuchungstagWirdKorrigiert() throws {
+        let festnetz = posten("Festnetz", .ausgabe, 39.95, tag: 1, anbieter: "Telefonfirma")
+        var d = AppDaten(posten: [festnetz])
+        d.uebernimm(auszug([
+            u("2026-08-24", -39.95, "Telefonfirma GmbH", text: "FOLGELASTSCHRIFT", mandat: "F-1"),
+            u("2026-09-24", -39.95, "Telefonfirma GmbH", text: "FOLGELASTSCHRIFT", mandat: "F-1"),
+            u("2026-10-23", -39.95, "Telefonfirma GmbH", text: "FOLGELASTSCHRIFT", mandat: "F-1")
+        ]))
+        let v = try XCTUnwrap(d.auszugVorschlaege(jetzt: november).first)
+        XCTAssertTrue(v.id.hasPrefix("auszug-tag-"))
+        let neu = v.anwenden(d)
+        XCTAssertEqual(neu.posten.first?.tag, 24)
+        XCTAssertTrue(neu.auszugVorschlaege(jetzt: november).isEmpty)
+        XCTAssertNotNil(neu.abgleich().umsatz(fuer: festnetz.id, monat: Monate.index(jahr: 2026, monat: 10)))
+
+        // Ein, zwei Tage daneben (Wochenende): kein Vorschlag.
+        var wochenende = AppDaten(posten: [posten("Festnetz", .ausgabe, 39.95, tag: 22, anbieter: "Telefonfirma")])
+        wochenende.uebernimm(auszug([
+            u("2026-09-24", -39.95, "Telefonfirma GmbH", text: "FOLGELASTSCHRIFT", mandat: "F-1"),
+            u("2026-10-23", -39.95, "Telefonfirma GmbH", text: "FOLGELASTSCHRIFT", mandat: "F-1")
+        ]))
+        XCTAssertTrue(wochenende.auszugVorschlaege(jetzt: november).isEmpty)
+    }
+
     // MARK: Kontostand zurückrechnen
 
     func testGehaltWirdHerausgerechnet() throws {

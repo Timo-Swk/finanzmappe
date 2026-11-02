@@ -184,7 +184,7 @@ Ergebnisse nur in „Gerade wichtig“: neuer Betrag (Vorschlag „Anpassen“ =
 neuen Beträgen oder sauberem Sprung, schwankende Rechnungen nie), nicht eingeplante regelmäßige Zahlung („Aufnehmen“, 3 Monate
 in Folge, bei Lastschrift/Dauerauftrag 2; eigene Umbuchungen/Bargeld/Rücklagen-Dauerauftrag ausgenommen) bzw. „Ist X dein
 Posten Y?“ (Zuordnen), fehlende Abbuchung (sonst jeden Monat da, ≥ 5 Tage über dem Tag; „Ist beendet“/„Passt so“).
-Fälligkeiten zeigen ✓ an gefundenen Buchungen. Einlesen: CSV ins Fenster ziehen, Ablage-Menü, Einstellungen → Kontoauszug
+Abbuchungstag falsch (letzte 2–3 Buchungen alle ≥ 5 Tage neben dem eingetragenen Tag, untereinander ≤ 3 Tage) → „Tag ändern“. Fälligkeiten zeigen ✓ an gefundenen Buchungen. Einlesen: CSV ins Fenster ziehen, Ablage-Menü, Einstellungen → Kontoauszug
 (dort auch löschen), vor allem **im Monatsabschluss und in „Was ist übrig?“** (`KontoauszugFeld`): Dann gibt Timo den Stand
 ein, den das Banking **jetzt** zeigt; `AuszugRueckrechnung` rechnet aufs Monatsende zurück und – ist das Gehalt schon da
 (`gehaltImAuszug`) – auf den Stand kurz davor (echtes Gehalt inkl. Zulagen heraus); mit Puffer wird der Rest darüber wie bei
