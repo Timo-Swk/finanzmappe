@@ -147,7 +147,8 @@ landen so automatisch in den Zielen; der umgerechnete Monatsend-Stand ist dadurc
 Mitteilungen bewusst leise: nur Vorabend von nicht-monatlichen Zahlungen, Girokonto-Engpass (3 Tage vorher) und Monatserster.
 Schnelleingabe (`Model/Schnelleingabe.swift`, `SchnelleingabeFeld`): oben im „+ Posten“-Blatt und im Menüleisten-Fenster;
 Vorschau-Zeile beim Tippen, Enter legt direkt an (`Store.legeAn`, ⌘Z), ohne Betrag/Namen geht es vorausgefüllt in den Editor
-(`.neuerPosten` mit `Posten` als Objekt). Ohne Rhythmus = monatlich, „+“ = Einnahme.
+(`.neuerPosten` mit `Posten` als Objekt). Ohne Rhythmus = monatlich, „+“ = Einnahme. Einmalig: Datum „02.11.26“/„2.11.2026“/„02.11.“/„heute“/„gestern“ gilt genau so, auch
+wenn es heute oder vorbei ist (ohne Jahr: nächstgelegenes Datum); „im Juli“ = nächster Juli; ganz ohne Datum = heute (2.11.2026).
 Glattgezogen 31.10.2026: Menüleiste ohne Ring/„Morgen“-Zeile, Abschluss dort füllt das Tagesgeld **nicht** mit dem Plan-Wert
 vor (nur „Erwartet … Übernehmen“, sonst prüft der Rücklagen-Check sich selbst) und respektiert „Ausblenden“; Bereich heißt
 überall „Fälligkeiten“; „Betrag ändert sich ab …“ speichert vorher die Editor-Änderungen; Abhaken-Reste entfernt

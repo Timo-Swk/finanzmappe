@@ -28,7 +28,11 @@ enum Schnelleingabe {
             case .monatlich:
                 break
             case .einmalig:
-                if let m = monatName { wann += " im \(m)" + (p.jahr.map { " \(String($0))" } ?? "") }
+                if let m = monatName {
+                    let jahrTeil = p.jahr.map { " \(String($0))" } ?? ""
+                    if let t = p.tag { return (teile + [wann + " am \(t). \(m)\(jahrTeil)"]).joined(separator: " · ") }
+                    wann += " im \(m)\(jahrTeil)"
+                }
             case .vierteljaehrlich, .halbjaehrlich:
                 if let m = monatName { wann += ", erstmals im \(m)" }
             case .jaehrlich:
@@ -66,6 +70,42 @@ enum Schnelleingabe {
         "einnahme", "ausgabe", "alle", "jahre", "monat", "jahr", "den", "dem", "der", "des",
     ]
 
+    /// Ein Datum wie „02.11.26“, „2.11.2026“, „02.11.“ oder „2026-11-02“ → (Tag, Monat, Jahr – falls genannt).
+    static func datum(_ wort: String) -> (tag: Int, monat: Int, jahr: Int?)? {
+        let teile: [Substring]
+        let tagZuerst: Bool
+        if wort.contains("-") {
+            teile = wort.split(separator: "-", omittingEmptySubsequences: false)
+            tagZuerst = false
+            guard teile.count == 3, teile[0].count == 4 else { return nil }
+        } else {
+            var w = Substring(wort)
+            if w.hasSuffix(".") { w = w.dropLast() }
+            teile = w.split(separator: ".", omittingEmptySubsequences: false)
+            tagZuerst = true
+            // „02.11“ ohne Schlusspunkt sähe aus wie ein Betrag – nur mit Punkt oder Jahr ein Datum.
+            guard teile.count == 3 || (teile.count == 2 && wort.hasSuffix(".")) else { return nil }
+        }
+        guard teile.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
+        let zahlen = teile.compactMap { Int($0) }
+        guard zahlen.count == teile.count else { return nil }
+        let t: Int, m: Int
+        var j: Int?
+        if tagZuerst {
+            guard teile[0].count <= 2, teile[1].count <= 2 else { return nil }
+            t = zahlen[0]; m = zahlen[1]
+            if teile.count == 3 {
+                guard teile[2].count == 2 || teile[2].count == 4 else { return nil }
+                j = teile[2].count == 2 ? 2000 + zahlen[2] : zahlen[2]
+            }
+        } else {
+            j = zahlen[0]; m = zahlen[1]; t = zahlen[2]
+        }
+        guard (1...12).contains(m), (1...31).contains(t) else { return nil }
+        if let j, !(2000...2100).contains(j) { return nil }
+        return (t, m, j)
+    }
+
     static func verstehe(_ zeile: String, heute: (jahr: Int, monat: Int, tag: Int) = Monate.heute()) -> Ergebnis? {
         var text = zeile.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
@@ -86,6 +126,9 @@ enum Schnelleingabe {
         var jahr: Int?
         var seitMonat: Int?
         var verbraucht = Set<Int>()
+        /// Ein Tag mit Monat wurde genannt („02.11.26“, „heute“) – dann gilt das nächstgelegene Datum,
+        /// auch wenn es heute oder schon vorbei ist.
+        var genauesDatum = false
 
         for i in klein.indices {
             let w = klein[i]
@@ -110,6 +153,27 @@ enum Schnelleingabe {
                 continue
             }
 
+            // Datum („02.11.26“, „2.11.2026“, „02.11.“) – vor dem Betrag prüfen, sonst wäre es eine Zahl.
+            if let d = datum(w) {
+                if vorher == "ab" {
+                    seitMonat = d.monat; jahr = d.jahr ?? jahr
+                    verbraucht.insert(i); continue
+                }
+                tag = d.tag; monat = d.monat; jahr = d.jahr ?? jahr
+                genauesDatum = true
+                verbraucht.insert(i); continue
+            }
+            // „heute“, „gestern“, „morgen“
+            if let versatz = ["heute": 0, "gestern": -1, "morgen": 1][w] {
+                var t = heute.tag + versatz, i0 = Monate.index(jahr: heute.jahr, monat: heute.monat)
+                if t < 1 { i0 -= 1; let v = Monate.ausIndex(i0); t = Monate.anzahlTage(jahr: v.jahr, monat: v.monat) }
+                if t > Monate.anzahlTage(jahr: heute.jahr, monat: heute.monat) { i0 += 1; t = 1 }
+                let d = Monate.ausIndex(i0)
+                tag = t; monat = d.monat; jahr = d.jahr
+                genauesDatum = true
+                verbraucht.insert(i); continue
+            }
+
             // Tag („am 15.“, „zum 1.“, „15.“)
             if w.hasSuffix("."), let t = Int(w.dropLast()), (1...31).contains(t) {
                 tag = t; verbraucht.insert(i); continue
@@ -131,7 +195,8 @@ enum Schnelleingabe {
 
         let name = roh.indices
             .filter { !verbraucht.contains($0) && !fuellwoerter.contains(klein[$0]) }
-            .map { roh[$0] }
+            .map { roh[$0].trimmingCharacters(in: CharacterSet(charactersIn: ",;:")) }
+            .filter { !$0.isEmpty }
             .joined(separator: " ")
             .trimmingCharacters(in: CharacterSet(charactersIn: " ,;:-–"))
 
@@ -163,9 +228,24 @@ enum Schnelleingabe {
         case .monatlich:
             break
         case .einmalig:
-            let m = monat ?? Monate.ausIndex(jetzt + 1).monat
-            p.monat = m
-            p.jahr = jahr ?? (Monate.index(jahr: heute.jahr, monat: m) >= jetzt ? heute.jahr : heute.jahr + 1)
+            if let m = monat {
+                p.monat = m
+                if let j = jahr {
+                    p.jahr = j
+                } else if genauesDatum {
+                    // „02.11.“: das nächstgelegene Datum (im Januar ist „20.12.“ der letzte Dezember).
+                    p.jahr = [heute.jahr - 1, heute.jahr, heute.jahr + 1]
+                        .min { abs(Monate.index(jahr: $0, monat: m) - jetzt) < abs(Monate.index(jahr: $1, monat: m) - jetzt) }
+                } else {
+                    // „im Juli“: das nächste Mal, dass dieser Monat kommt.
+                    p.jahr = Monate.index(jahr: heute.jahr, monat: m) >= jetzt ? heute.jahr : heute.jahr + 1
+                }
+            } else {
+                // Ohne Datum: heute.
+                p.monat = heute.monat
+                p.jahr = heute.jahr
+                if p.tag == nil { p.tag = heute.tag }
+            }
         case .zweijaehrlich:
             p.monat = monat ?? heute.monat
             p.jahr = jahr ?? heute.jahr

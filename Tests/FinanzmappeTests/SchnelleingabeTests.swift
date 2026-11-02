@@ -90,4 +90,60 @@ final class SchnelleingabeTests: XCTestCase {
         XCTAssertEqual(kfz.posten.name, "Kfz-Versicherung")
         XCTAssertEqual(kfz.posten.anbieter, "ADAC")
     }
+
+    func testEinmaligMitDatumGiltGenauDann() throws {
+        // Datum heute oder schon vorbei: bleibt, wie es ist (nicht ins nächste Jahr/den nächsten Monat schieben).
+        let e = try verstehe("Einmalig, Edeka, 13,09, 02.11.26")
+        XCTAssertTrue(e.vollstaendig)
+        XCTAssertEqual(e.posten.name, "Edeka")
+        XCTAssertEqual(e.posten.betrag, 13.09, accuracy: 0.001)
+        XCTAssertEqual(e.posten.rhythmus, .einmalig)
+        XCTAssertEqual(e.posten.tag, 2)
+        XCTAssertEqual(e.posten.monat, 11)
+        XCTAssertEqual(e.posten.jahr, 2026)
+        XCTAssertEqual(e.posten.kategorie, .lebenshaltung)
+        XCTAssertTrue(e.beschreibung.contains("am 2. November 2026"), e.beschreibung)
+
+        let vorbei = try verstehe("Edeka 25 einmalig 28.10.")
+        XCTAssertEqual(vorbei.posten.monat, 10)
+        XCTAssertEqual(vorbei.posten.jahr, 2026)
+        XCTAssertEqual(vorbei.posten.tag, 28)
+
+        // Datum vor dem Betrag wird nicht als Betrag gelesen.
+        let vorne = try verstehe("Werkstatt 2.11.2026 180 einmalig")
+        XCTAssertEqual(vorne.posten.betrag, 180)
+        XCTAssertEqual(vorne.posten.tag, 2)
+        XCTAssertEqual(vorne.posten.monat, 11)
+        XCTAssertEqual(vorne.posten.name, "Werkstatt")
+
+        let iso = try verstehe("Werkstatt 300 einmalig 2026-12-05")
+        XCTAssertEqual(iso.posten.monat, 12)
+        XCTAssertEqual(iso.posten.tag, 5)
+    }
+
+    func testEinmaligOhneDatumGiltHeute() throws {
+        let e = try verstehe("Edeka 13,09 einmalig")
+        XCTAssertEqual(e.posten.monat, 10)
+        XCTAssertEqual(e.posten.jahr, 2026)
+        XCTAssertEqual(e.posten.tag, 31)
+        let gestern = try verstehe("Bäcker 4,50 einmalig gestern")
+        XCTAssertEqual(gestern.posten.tag, 30)
+        XCTAssertEqual(gestern.posten.monat, 10)
+        XCTAssertEqual(gestern.posten.name, "Bäcker")
+        let morgen = try verstehe("Bäcker 4,50 einmalig morgen")
+        XCTAssertEqual(morgen.posten.tag, 1)
+        XCTAssertEqual(morgen.posten.monat, 11)
+        XCTAssertEqual(morgen.posten.jahr, 2026)
+    }
+
+    func testDatumErkennung() {
+        XCTAssertNil(Schnelleingabe.datum("13,99"))
+        XCTAssertNil(Schnelleingabe.datum("1.200"))
+        XCTAssertNil(Schnelleingabe.datum("15."))
+        XCTAssertNil(Schnelleingabe.datum("32.01.26"))
+        XCTAssertEqual(Schnelleingabe.datum("02.11.")?.monat, 11)
+        XCTAssertNil(Schnelleingabe.datum("02.11.")?.jahr)
+        XCTAssertEqual(Schnelleingabe.datum("2.11.2026")?.jahr, 2026)
+        XCTAssertEqual(Schnelleingabe.datum("02.11.26")?.jahr, 2026)
+    }
 }
