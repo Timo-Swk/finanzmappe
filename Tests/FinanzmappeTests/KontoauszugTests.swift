@@ -244,6 +244,24 @@ final class KontoauszugTests: XCTestCase {
         XCTAssertTrue(d.auszugVorschlaege(jetzt: november).isEmpty)
     }
 
+    func testZweiDauerauftraegeAufsRuecklagenkonto() {
+        var ruecklage = posten("Rücklagenbildung", .sparen, 100, tag: 1)
+        ruecklage.aufRuecklagenkonto = true
+        let jahresbeitrag = Posten(name: "Hausrat", art: .ausgabe, kategorie: .versicherungen, betrag: 1200,
+                                   rhythmus: .jaehrlich, tag: 1, monat: 3)
+        var d = AppDaten(posten: [ruecklage, jahresbeitrag])
+        var liste: [Umsatz] = []
+        for m in ["08", "09", "10"] {
+            liste.append(u("2026-\(m)-01", -100, "Max Beispiel", zweck: "Rücklagenbildung", text: "DAUERAUFTRAG", iban: "DE99888877776666555544"))
+            liste.append(u("2026-\(m)-01", -214, "Max Beispiel", zweck: "Versicherungsrücklagen", text: "DAUERAUFTRAG", iban: "DE99888877776666555544"))
+        }
+        d.uebernimm(auszug(liste))
+        let a = d.abgleich()
+        XCTAssertEqual(a.umsatz(fuer: ruecklage.id, monat: Monate.index(jahr: 2026, monat: 10))?.betrag, -100)
+        XCTAssertEqual(a.umbuchungen.count, 3)
+        XCTAssertTrue(d.auszugVorschlaege(jetzt: november).isEmpty)
+    }
+
     func testZusammengesetzteBezeichnungWirdErkannt() {
         let ausgabe = posten("Rücklagenbildung", .ausgabe, 150, tag: 1)
         var d = AppDaten(posten: [ausgabe])

@@ -598,6 +598,18 @@ extension AppDaten {
                 ergebnis.proPosten[p.id, default: [:]][k] = u
             }
         }
+
+        // Mehrere Daueraufträge aufs Rücklagenkonto (z. B. einer je Zweck): Was sonst noch an dieselbe IBAN geht,
+        // gehört auch zu den Rücklagen.
+        var rkKonten = Set(umsaetze.filter { ergebnis.umbuchungen.contains($0.id) && $0.hatFesteKennung }.map(\.kennung))
+        for p in rk {
+            for u in (ergebnis.proPosten[p.id] ?? [:]).values where u.hatFesteKennung { rkKonten.insert(u.kennung) }
+        }
+        if !rkKonten.isEmpty {
+            for u in umsaetze where u.betrag < 0 && ergebnis.zuordnung[u.id] == nil && rkKonten.contains(u.kennung) {
+                ergebnis.umbuchungen.insert(u.id)
+            }
+        }
         return ergebnis
     }
 
