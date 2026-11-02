@@ -12,9 +12,9 @@ struct KontoauszugFeld: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: auszug == nil ? "doc.text" : "checkmark.circle.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(auszug == nil ? Theme.gedaempft : Theme.einnahmen)
+            Image(systemName: auszug == nil ? "tray.and.arrow.down" : "checkmark.circle.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(auszug == nil ? (zielt ? Theme.akzentText : Theme.gedaempft) : Theme.einnahmen)
             VStack(alignment: .leading, spacing: 2) {
                 if let a = auszug {
                     Text("Kontoauszug bis \(Tage.text(a.bis, mitJahr: true)) eingelesen")
@@ -22,21 +22,32 @@ struct KontoauszugFeld: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.gedaempft)
                 } else {
-                    Text("Kontoauszug (CSV) hierher ziehen")
-                    Text(fehler ?? "Sparkasse: Umsätze → Exportieren → Excel (CSV-CAMT V2)")
+                    Text(zielt ? "Loslassen zum Einlesen" : "CSV-Datei hier in dieses Feld ziehen")
+                        .fontWeight(.medium)
+                    Text(fehler ?? "oder rechts auf „Datei auswählen …“ klicken. Sparkasse: Umsätze → Exportieren → Excel (CSV-CAMT V2)")
                         .font(.system(size: 11))
                         .foregroundStyle(fehler == nil ? Theme.gedaempft : Theme.fehler)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 8)
-            Button(auszug == nil ? "Auswählen …" : "Andere Datei …") {
+            Button(auszug == nil ? "Datei auswählen …" : "Andere Datei …") {
                 if let url = KontoauszugImport.datei() { lies(url) }
             }
         }
-        .padding(6)
-        .background(zielt ? Theme.akzent.opacity(0.15) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(auszug == nil ? 14 : 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(zielt ? Theme.akzent.opacity(0.18) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            // Gestrichelter Rahmen: zeigt deutlich, wohin die Datei gezogen wird.
+            if auszug == nil {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(zielt ? Theme.akzentText : Theme.leise,
+                                  style: StrokeStyle(lineWidth: zielt ? 2 : 1.5, dash: [6, 4]))
+            }
+        }
+        .contentShape(Rectangle())
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
             lies(url)

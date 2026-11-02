@@ -50,6 +50,7 @@ struct RootView: View {
     @AppStorage("ruecklagenkontoName") private var ruecklagenkontoName = "Tagesgeld"
     @AppStorage("dauerauftragRuecklagen") private var dauerauftrag = 0.0
     @State private var abschluss: AbschlussAuftrag?
+    @State private var dateiUeberFenster = false
 
     var body: some View {
         Group {
@@ -69,6 +70,28 @@ struct RootView: View {
                     guard let url = urls.first, ["csv", "txt"].contains(url.pathExtension.lowercased()) else { return false }
                     KontoauszugImport.einlesen(url, store: store)
                     return true
+                } isTargeted: { dateiUeberFenster = $0 }
+                .overlay {
+                    // Sichtbare Anzeige, solange eine Datei übers Fenster gezogen wird.
+                    if dateiUeberFenster {
+                        ZStack {
+                            Theme.hintergrund.opacity(0.85)
+                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                                .strokeBorder(Theme.akzentText, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
+                                .padding(24)
+                            VStack(spacing: 10) {
+                                Image(systemName: "tray.and.arrow.down")
+                                    .font(.system(size: 40))
+                                    .foregroundStyle(Theme.akzentText)
+                                Text("Kontoauszug hier loslassen")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(Theme.text)
+                                Text("CSV aus dem Online-Banking – die Umsätze werden mit deinen Posten abgeglichen.")
+                                    .foregroundStyle(Theme.gedaempft)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                    }
                 }
             }
         }
