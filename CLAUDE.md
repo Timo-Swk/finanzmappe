@@ -177,7 +177,9 @@ andere Banken gehen auch – Spalten werden über die Überschrift gefunden, Win
 Umsätze liegen in `AppDaten.umsaetze` (+ `auszuege` = abgedeckte Zeiträume, Tagesnummern via `Tage`), höchstens 18 Monate;
 erneutes Einlesen ersetzt den Zeitraum (nichts doppelt). `abgleich()` ordnet Umsätze Posten + Fälligkeitsmonat zu
 (gemerkter Zahlungspartner `Posten.umsatzKennung` = Mandat/IBAN/Name, PayPal → Händler aus dem Zweck; sonst Name/Anbieter im
-Umsatz; sonst genauer Betrag ±4 Tage; Datumsverschiebungen übers Wochenende/Monatsgrenze sind egal), `Store.abgleich` cached.
+Umsatz; sonst genauer Betrag ±4 Tage; Datumsverschiebungen übers Wochenende/Monatsgrenze sind egal; lange Wörter auch als Wortanfang „Rücklagen“ → „Rücklagenbildung“;
+monatliche Ausgaben auch vor ihrem `seit`), `Store.abgleich` cached. Rücklagenkonto-Sparposten gelten als bezahlt, wenn die
+Umbuchung (Betrag = `ruecklagenZufluss` des Monats oder bestätigter Dauerauftrag, ~7 Tage vor bis 21. des Monats) gefunden wird.
 Ergebnisse nur in „Gerade wichtig“: neuer Betrag (Vorschlag „Anpassen“ = `mitBetragsaenderung`; monatlich erst bei zwei gleichen
 neuen Beträgen oder sauberem Sprung, schwankende Rechnungen nie), nicht eingeplante regelmäßige Zahlung („Aufnehmen“, 3 Monate
 in Folge, bei Lastschrift/Dauerauftrag 2; eigene Umbuchungen/Bargeld/Rücklagen-Dauerauftrag ausgenommen) bzw. „Ist X dein

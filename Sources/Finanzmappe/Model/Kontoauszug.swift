@@ -410,6 +410,8 @@ struct Abgleich {
     var zuordnung: [String: Treffer] = [:]
     /// Posten → Fälligkeitsmonat → Umsatz
     var proPosten: [UUID: [Int: Umsatz]] = [:]
+    /// Erkannte Umbuchungen aufs Rücklagenkonto (Umsatz-IDs) – haken die Rücklagenkonto-Sparposten mit ab.
+    var umbuchungen: Set<String> = []
 
     func umsatz(fuer posten: UUID, monat: Int) -> Umsatz? { proPosten[posten]?[monat] }
 }
@@ -483,19 +485,33 @@ extension AppDaten {
         return Array(Set(w))
     }
 
+    /// Bankwörter, die nichts über den Zahlungspartner sagen.
+    static let bankwoerter: Set<String> = [
+        "lastschrift", "folgelastschrift", "erstlastschrift", "dauerauftrag", "uberweisung", "gutschrift", "kartenzahlung",
+        "einkauf", "zahlung", "online", "sepa", "referenz", "mandat", "kunde", "kundennummer", "rechnung", "vertragsnummer"]
+
+    /// Trifft ein Wort aus Bezeichnung/Anbieter den Umsatz? Kurze Wörter nur als ganzes Wort. Außerdem darf ein langes
+    /// Wort im Umsatz vorn in einem zusammengesetzten Posten-Wort stecken („Rücklagen“ → „Rücklagenbildung“).
     static func trifft(_ woerter: [String], text: String, kompakt: String) -> Bool {
         let gepolstert = " \(text) "
-        return woerter.contains { w in
-            w.count <= 4 ? gepolstert.contains(" \(w) ") : kompakt.contains(w)
+        if woerter.contains(where: { w in w.count <= 4 ? gepolstert.contains(" \(w) ") : kompakt.contains(w) }) {
+            return true
+        }
+        let lange = woerter.filter { $0.count >= 8 }
+        guard !lange.isEmpty else { return false }
+        return text.split(separator: " ").contains { u in
+            u.count >= 6 && !fuellwoerter.contains(String(u)) && !bankwoerter.contains(String(u))
+                && lange.contains { $0.hasPrefix(u) }
         }
     }
 
     /// Ordnet die eingelesenen Umsätze den Posten zu – je Posten und Fälligkeitsmonat höchstens einer.
     /// Erkannt wird am gemerkten Zahlungspartner, am Namen (Bezeichnung/Anbieter im Umsatz) oder am genauen
-    /// Betrag zum geplanten Tag. Rücklagenkonto-Sparposten laufen über die Umbuchung und bleiben außen vor.
-    func abgleich() -> Abgleich {
+    /// Betrag zum geplanten Tag. Rücklagenkonto-Sparposten gelten außerdem als bezahlt, wenn die Umbuchung aufs
+    /// Rücklagenkonto im Auszug steht (Betrag wie die Rücklagen des Monats oder wie der bestätigte Dauerauftrag `umbuchung`).
+    func abgleich(umbuchung: Double = 0) -> Abgleich {
         guard !umsaetze.isEmpty else { return Abgleich() }
-        let kandidaten = posten.filter { $0.aktiv && !($0.art == .sparen && $0.aufRuecklagenkonto) && $0.betrag > 0 }
+        let kandidaten = posten.filter { $0.aktiv && $0.betrag > 0 }
         let woerter = kandidaten.map { AppDaten.suchwoerter($0) }
         let mitVorgaenger = Set(posten.compactMap(\.ersetztDurch))
         /// Fällig laut Planung – monatliche Ausgaben ohne Vorgänger auch vor `seit`: Meist lief der Vertrag schon,
@@ -560,6 +576,27 @@ extension AppDaten {
             belegt.insert(schluessel)
             ergebnis.zuordnung[u.id] = Abgleich.Treffer(posten: p.id, monat: x.monat, lernbar: x.lernbar)
             ergebnis.proPosten[p.id, default: [:]][x.monat] = u
+        }
+
+        // Umbuchung aufs Rücklagenkonto: ein Abgang in Höhe der Rücklagen bzw. des Dauerauftrags – rund eine Woche vor dem Monatsersten
+        // (z. B. gleich nach dem Gehalt) bis zum 21. des Monats, am liebsten nah am Monatsersten.
+        let rk = posten.filter { $0.aktiv && $0.art == .sparen && $0.aufRuecklagenkonto }
+        for k in Set(umsaetze.flatMap { [$0.monatIndex, $0.monatIndex + 1] }).sorted() {
+            let t = Monate.ausIndex(k)
+            let betraege = [posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat), umbuchung].filter { $0 >= 1 }
+            guard !betraege.isEmpty else { continue }
+            let start = Tage.monatsanfang(k)
+            let ende = start + 20
+            let kandidat = umsaetze.filter { u in
+                let n = u.tagNummer
+                return u.betrag < 0 && n >= start - 7 && n <= ende && ergebnis.zuordnung[u.id] == nil
+                    && !ergebnis.umbuchungen.contains(u.id) && betraege.contains { abs($0 - abs(u.betrag)) <= 1 }
+            }.min { abs($0.tagNummer - start) < abs($1.tagNummer - start) }
+            guard let u = kandidat else { continue }
+            ergebnis.umbuchungen.insert(u.id)
+            for p in rk where p.zaehlt(jahr: t.jahr, monat: t.monat) && ergebnis.proPosten[p.id]?[k] == nil {
+                ergebnis.proPosten[p.id, default: [:]][k] = u
+            }
         }
         return ergebnis
     }
@@ -638,7 +675,7 @@ extension AppDaten {
             if u.betrag < 0, ohneBetraege.contains(where: { $0 > 0 && abs($0 - abs(u.betrag)) <= 1 }) { return true }
             return false
         }
-        let offen = umsaetze.filter { a.zuordnung[$0.id] == nil && !$0.istBargeld && abs($0.betrag) >= 1 && !eigeneUmbuchung($0) }
+        let offen = umsaetze.filter { a.zuordnung[$0.id] == nil && !a.umbuchungen.contains($0.id) && !$0.istBargeld && abs($0.betrag) >= 1 && !eigeneUmbuchung($0) }
         let gruppen = Dictionary(grouping: offen) { u in
             (u.betrag > 0 ? "+" : "-") + KategorieErkennung.vereinheitlicht(u.haendler)
         }

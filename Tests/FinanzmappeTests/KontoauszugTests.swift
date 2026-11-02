@@ -225,6 +225,32 @@ final class KontoauszugTests: XCTestCase {
         XCTAssertEqual(Kennzahlen(posten: d.posten, jahr: 2026, monat: 10).fixkosten, 0)   // Planung bleibt, wie sie ist
     }
 
+    func testUmbuchungAufsRuecklagenkontoHaktSparpostenAb() throws {
+        var ruecklage = posten("Rücklagenbildung", .sparen, 100, tag: 1)
+        ruecklage.aufRuecklagenkonto = true
+        let jahresbeitrag = Posten(name: "Hausrat", art: .ausgabe, kategorie: .versicherungen, betrag: 1200,
+                                   rhythmus: .jaehrlich, tag: 1, monat: 3)
+        var d = AppDaten(posten: [ruecklage, jahresbeitrag])
+        d.uebernimm(auszug([
+            u("2026-09-30", -200, "Max Beispiel", zweck: "Ruecklagen", text: "DAUERAUFTRAG", iban: "DE99888877776666555544"),
+            u("2026-11-02", -250, "Max Beispiel", zweck: "Ruecklagen", text: "DAUERAUFTRAG", iban: "DE99888877776666555544")
+        ]))
+        // Oktober: 200 € = 100 € Sparposten + 100 € Rücklage fürs Jahr (am 30.9. schon gebucht)
+        let a = d.abgleich()
+        XCTAssertNotNil(a.umsatz(fuer: ruecklage.id, monat: Monate.index(jahr: 2026, monat: 10)))
+        // November: 250 € passen nur zum bestätigten Dauerauftrag
+        XCTAssertNil(a.umsatz(fuer: ruecklage.id, monat: november))
+        XCTAssertNotNil(d.abgleich(umbuchung: 250).umsatz(fuer: ruecklage.id, monat: november))
+        XCTAssertTrue(d.auszugVorschlaege(jetzt: november).isEmpty)
+    }
+
+    func testZusammengesetzteBezeichnungWirdErkannt() {
+        let ausgabe = posten("Rücklagenbildung", .ausgabe, 150, tag: 1)
+        var d = AppDaten(posten: [ausgabe])
+        d.uebernimm(auszug([u("2026-10-09", -150, "Tagesgeldkonto", zweck: "Rücklagen Oktober", text: "UEBERWEISUNG")]))
+        XCTAssertNotNil(d.abgleich().umsatz(fuer: ausgabe.id, monat: Monate.index(jahr: 2026, monat: 10)))
+    }
+
     // MARK: Kontostand zurückrechnen
 
     func testGehaltWirdHerausgerechnet() throws {

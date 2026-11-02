@@ -343,9 +343,11 @@ final class Store {
 
     /// Zuordnung der eingelesenen Umsätze zu den Posten (zwischengespeichert bis zur nächsten Änderung).
     var abgleich: Abgleich {
-        let schluessel = "\(daten.geaendert.timeIntervalSince1970)-\(daten.umsaetze.count)-\(daten.posten.count)"
+        let d = UserDefaults.standard
+        let umbuchung = (d.object(forKey: "ruecklagenkontoAn") as? Bool ?? true) ? d.double(forKey: "dauerauftragRuecklagen") : 0
+        let schluessel = "\(daten.geaendert.timeIntervalSince1970)-\(daten.umsaetze.count)-\(daten.posten.count)-\(umbuchung)"
         if let c = abgleichCache, c.schluessel == schluessel { return c.abgleich }
-        let a = daten.abgleich()
+        let a = daten.abgleich(umbuchung: umbuchung)
         abgleichCache = (schluessel, a)
         return a
     }
@@ -366,7 +368,8 @@ final class Store {
     /// Kurzer Bericht nach dem Einlesen.
     func zusammenfassung(_ a: Kontoauszug) -> String {
         let ids = Set(a.umsaetze.map(\.id))
-        let zugeordnet = abgleich.zuordnung.keys.filter { ids.contains($0) }.count
+        let a = abgleich
+        let zugeordnet = a.zuordnung.keys.filter { ids.contains($0) }.count + a.umbuchungen.filter { ids.contains($0) }.count
         var text = "\(a.umsaetze.count) Umsätze vom \(Tage.text(a.von, mitJahr: true)) bis \(Tage.text(a.bis, mitJahr: true)) eingelesen, \(zugeordnet) davon gehören zu deinen Posten."
         if a.vorgemerkt > 0 {
             text += " \(a.vorgemerkt) nur vorgemerkte kommen mit dem nächsten Auszug."
