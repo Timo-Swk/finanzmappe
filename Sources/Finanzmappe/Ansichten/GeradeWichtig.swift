@@ -190,7 +190,7 @@ struct GeradeWichtig: DynamicProperty {
         // 3a. Rücklagenkonto reicht nicht – nur, wenn die App keine Extra-Rücklage vorschlagen kann
         //     (sonst steht der Vorschlag weiter unten; „Nein danke“ dort gilt auch hier).
         let vorschlaege = store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
-                                            uebersprungen: uebersprungen, puffer: puffer)
+                                            uebersprungen: uebersprungen, puffer: puffer, dauerauftrag: dauerauftrag)
         if ruecklagenkontoAn, let p = store.ruecklagenPrognose(),
            let e = p.monate.first(where: { $0.stand < 0 && $0.index >= jetztIndex }),
            !vorschlaege.contains(where: { $0.id.hasPrefix("vorschlag-ruecklage-") }),
@@ -262,7 +262,24 @@ struct GeradeWichtig: DynamicProperty {
             liste.append(h)
         }
 
-        // 6. Vorschläge mit Ein-Klick-Annahme
+        // 5b. Kontoauszug: Eine Abbuchung, die sonst jeden Monat kam, blieb aus
+        if !store.daten.umsaetze.isEmpty {
+            for f in store.daten.fehlendeAbbuchungen(store.abgleich, jetzt: jetztIndex) where !uebersprungen.contains(f.id) {
+                let p = f.posten
+                let merke = { uebersprungenText = (Array(uebersprungen) + [f.id]).joined(separator: ",") }
+                var h = Hinweis(
+                    id: f.id, symbol: "questionmark.circle", farbe: Theme.ruecklagen,
+                    titel: "„\(p.anzeigeName)“ wurde im \(Monate.titel(index: f.monat)) nicht abgebucht",
+                    text: "Sonst stand die Zahlung über \(p.betrag.euro) jeden Monat im Kontoauszug. Gekündigt oder ausgelaufen?",
+                    knopf: "Ist beendet", aktion: { store.beende(p, nachMonat: f.monat - 1); merke() },
+                    hilfe: "Der Posten endet dann mit dem Vormonat. ⌘Z macht es rückgängig.")
+                h.nebenKnopf = "Passt so"
+                h.nebenAktion = merke
+                liste.append(h)
+            }
+        }
+
+        // 6. Vorschläge mit Ein-Klick-Annahme (auch aus dem Kontoauszug)
         for v in vorschlaege {
             let merken = { uebersprungenText = (Array(uebersprungen) + [v.id]).joined(separator: ",") }
             var h = Hinweis(

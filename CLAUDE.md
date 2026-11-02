@@ -32,7 +32,11 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
 ## Release-Ablauf
 
 Push auf `main` → GitHub Actions (`.github/workflows/build.yml`) baut auf `macos-latest` und erstellt Release `build-<run_number>`
-mit `Finanzmappe.zip`. Version = `2.0.<run_number>`. Die App prüft `releases/latest` und vergleicht die Build-Nummer.
+mit `Finanzmappe.zip`. Die App prüft `releases/latest` und vergleicht die Build-Nummer (Tag), nicht die Version.
+**Versionsnummer** (Timo, 31.10.2026): `version.txt` enthält „Haupt.Funktion“ (z. B. `2.1`), die letzte Zahl zählt der Workflow
+selbst (Anzahl Releases „Finanzmappe 2.1.*“ → 2.1.0, 2.1.1 …; fehlgeschlagene Builds verbrauchen keine Nummer).
+Korrekturen/Kleinigkeiten: nichts tun. Neue Funktion: mittlere Zahl in `version.txt` erhöhen. Großer Umbau
+(neues Datenformat, Neugestaltung): vordere Zahl. Bis 2.0.39 hieß jedes Release 2.0.<run_number>.
 
 In dieser Umgebung gibt es keinen Swift-Compiler: **Der CI-Build ist der Compiler.**
 Nach dem Push den Build prüfen:
@@ -166,6 +170,24 @@ genau **ein** Punkt zum Erledigen (Monatsabschluss, sonst wichtigster Hinweis au
 Menüleiste gemeinsam in `Ansichten/GeradeWichtig.swift` gerechnet (`DynamicProperty`, Ziele über `HinweisZiel`;
 Bereichswechsel aus der Menüleiste per Notification `.zeigeBereich`).
 
+## Kontoauszug (v2.1.0, 02.11.2026)
+
+`Model/Kontoauszug.swift`: CSV aus dem Online-Banking einlesen (Sparkasse „Excel (CSV-CAMT V2)“ empfohlen, V8/MT940-CSV und
+andere Banken gehen auch – Spalten werden über die Überschrift gefunden, Windows-1252/UTF-8, nur gebuchte Umsätze).
+Umsätze liegen in `AppDaten.umsaetze` (+ `auszuege` = abgedeckte Zeiträume, Tagesnummern via `Tage`), höchstens 18 Monate;
+erneutes Einlesen ersetzt den Zeitraum (nichts doppelt). `abgleich()` ordnet Umsätze Posten + Fälligkeitsmonat zu
+(gemerkter Zahlungspartner `Posten.umsatzKennung` = Mandat/IBAN/Name, PayPal → Händler aus dem Zweck; sonst Name/Anbieter im
+Umsatz; sonst genauer Betrag ±4 Tage; Datumsverschiebungen übers Wochenende/Monatsgrenze sind egal), `Store.abgleich` cached.
+Ergebnisse nur in „Gerade wichtig“: neuer Betrag (Vorschlag „Anpassen“ = `mitBetragsaenderung`; monatlich erst bei zwei gleichen
+neuen Beträgen oder sauberem Sprung, schwankende Rechnungen nie), nicht eingeplante regelmäßige Zahlung („Aufnehmen“, 3 Monate
+in Folge, bei Lastschrift/Dauerauftrag 2; eigene Umbuchungen/Bargeld/Rücklagen-Dauerauftrag ausgenommen) bzw. „Ist X dein
+Posten Y?“ (Zuordnen), fehlende Abbuchung (sonst jeden Monat da, ≥ 5 Tage über dem Tag; „Ist beendet“/„Passt so“).
+Fälligkeiten zeigen ✓ an gefundenen Buchungen. Einlesen: CSV ins Fenster ziehen, Ablage-Menü, Einstellungen → Kontoauszug
+(dort auch löschen), vor allem **im Monatsabschluss und in „Was ist übrig?“** (`KontoauszugFeld`): Dann gibt Timo den Stand
+ein, den das Banking **jetzt** zeigt; `AuszugRueckrechnung` rechnet aufs Monatsende zurück und – ist das Gehalt schon da
+(`gehaltImAuszug`) – auf den Stand kurz davor (echtes Gehalt inkl. Zulagen heraus); mit Puffer wird der Rest darüber wie bei
+„Was ist übrig?“ verteilt (`abschlussVorGehalt`, Erledigt-Schlüssel `gehaltsSchluessel`). Die Sparkassen-CSV hat keinen Saldo.
+
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
 - **Budget-Töpfe**: frei verfügbares Geld auf variable Ausgaben (Lebensmittel, Tanken, Freizeit) verteilen.
@@ -188,8 +210,7 @@ Bereichswechsel aus der Menüleiste per Notification `.zeigeBereich`).
   („Weihnachtsgeschenke einplanen?“ → einmalige Ausgabe mit einem Klick). Timo wollte Screenshots schicken,
   damit Claude echte Stolperstellen in der Oberfläche findet.
 - **Ideen vom 30.10.2026 „App nimmt Arbeit ab“** (Timo fand die Richtung gut, noch nicht beauftragt):
-  1. Kontoauszug-PDF reinziehen → lokal auslesen, Abweichungen + unbekannte wiederkehrende Abbuchungen melden,
-     Endstand übernehmen (größter Brocken; braucht anonymisiertes Beispiel-PDF seiner Bank).
+  1. ~~Kontoauszug reinziehen~~ (erledigt als CSV, v2.1.0).
   2. Kontostand vorschlagen statt eintippen (für Tagesgeld schon umgesetzt: „Erwartet laut Plan … Übernehmen“).
      Fürs Girokonto am 31.10.2026 von Timo abgelehnt (zu ungenau, da Alltagsausgaben unbekannt).
   3. Rechnung/Vertrag als PDF/Foto reinziehen → Posten-Vorschlag (Betrag, Datum, Anbieter).

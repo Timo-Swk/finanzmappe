@@ -75,6 +75,11 @@ struct FinanzmappeApp: App {
                 }
                 .keyboardShortcut("n", modifiers: .command)
             }
+            CommandGroup(after: .importExport) {
+                Button("Kontoauszug einlesen …") {
+                    KontoauszugImport.waehlen(store: store)
+                }
+            }
         }
 
         MenuBarExtra(isInserted: $menueleisteAn) {

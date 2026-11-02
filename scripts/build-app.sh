@@ -3,14 +3,14 @@
 #
 # Umgebungsvariablen (optional):
 #   BUILD_NUMMER  fortlaufende Build-Nummer (GitHub setzt sie automatisch)
-#   VERSION       sichtbare Versionsnummer, Standard 2.0.<BUILD_NUMMER>
+#   VERSION       sichtbare Versionsnummer (GitHub: aus version.txt + Zählung), Standard <VERSION>.0
 #   ARCHS         z. B. "--arch arm64 --arch x86_64" für eine Universal-App
 #   ZIP=1         zusätzlich Finanzmappe.zip für ein Release erzeugen
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BUILD="${BUILD_NUMMER:-0}"
-VERSION="${VERSION:-2.0.$BUILD}"
+VERSION="${VERSION:-$(head -1 version.txt | tr -d '[:space:]').0}"
 ARCHS="${ARCHS:-}"
 
 echo "▸ Baue Finanzmappe $VERSION (Build $BUILD)"

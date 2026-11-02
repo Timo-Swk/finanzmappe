@@ -957,12 +957,24 @@ extension Posten {
 extension Store {
     /// Vorschläge mit Ein-Klick-Annahme für „Gerade wichtig“.
     func vorschlaege(ruecklagenkontoAn: Bool, kontoName: String, uebersprungen: Set<String>,
-                     puffer: Double = 0) -> [Vorschlag] {
-        daten.vorschlaege(jetzt: Monate.aktuellerIndex(),
-                          ruecklagenStart: ruecklagenkontoAn ? letzterTagesgeldStand() : nil,
-                          kontoName: kontoName, uebersprungen: uebersprungen,
-                          mitRuecklagenkonto: ruecklagenkontoAn,
-                          puffer: max(puffer, 0), tag: Monate.heute().tag)
+                     puffer: Double = 0, dauerauftrag: Double = 0) -> [Vorschlag] {
+        let jetzt = Monate.aktuellerIndex()
+        let liste = daten.vorschlaege(jetzt: jetzt,
+                                      ruecklagenStart: ruecklagenkontoAn ? letzterTagesgeldStand() : nil,
+                                      kontoName: kontoName, uebersprungen: uebersprungen,
+                                      mitRuecklagenkonto: ruecklagenkontoAn,
+                                      puffer: max(puffer, 0), tag: Monate.heute().tag)
+        guard !daten.umsaetze.isEmpty else { return liste }
+        // Bekannte Umbuchungen aufs Rücklagenkonto sind keine „neue regelmäßige Zahlung“.
+        var umbuchungen = [dauerauftrag]
+        if ruecklagenkontoAn {
+            for k in (jetzt - 3)...jetzt {
+                let t = Monate.ausIndex(k)
+                umbuchungen.append(daten.posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat))
+            }
+        }
+        return liste + daten.auszugVorschlaege(jetzt: jetzt, eigenerName: NSFullUserName(), ohneBetraege: umbuchungen,
+                                               uebersprungen: uebersprungen, abgleich: abgleich)
     }
 }
 

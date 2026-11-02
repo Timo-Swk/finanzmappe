@@ -64,6 +64,12 @@ struct RootView: View {
                     inhalt
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                // Kontoauszug (CSV) einfach ins Fenster ziehen.
+                .dropDestination(for: URL.self) { urls, _ in
+                    guard let url = urls.first, ["csv", "txt"].contains(url.pathExtension.lowercased()) else { return false }
+                    KontoauszugImport.einlesen(url, store: store)
+                    return true
+                }
             }
         }
         .background(Theme.hintergrund.ignoresSafeArea())

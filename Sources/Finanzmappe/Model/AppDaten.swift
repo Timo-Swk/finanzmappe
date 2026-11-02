@@ -159,6 +159,10 @@ struct AppDaten: Codable {
     var ziele: [Sparziel]
     /// Zeitpunkt der letzten Änderung.
     var geaendert: Date
+    /// Eingelesene Umsätze vom Girokonto (Kontoauszug, nur lokal gespeichert, höchstens 18 Monate).
+    var umsaetze: [Umsatz] = []
+    /// Welche Zeiträume die eingelesenen Kontoauszüge abdecken.
+    var auszuege: [AuszugZeitraum] = []
 
     init(posten: [Posten] = [], verlauf: [MonatsEintrag] = [], ziele: [Sparziel] = [], geaendert: Date = Date()) {
         self.version = 2
@@ -169,7 +173,7 @@ struct AppDaten: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, posten, verlauf, ziele, geaendert
+        case version, posten, verlauf, ziele, geaendert, umsaetze, auszuege
     }
 
     init(from decoder: Decoder) throws {
@@ -179,5 +183,7 @@ struct AppDaten: Codable {
         verlauf = try c.decodeIfPresent([MonatsEintrag].self, forKey: .verlauf) ?? []
         ziele = try c.decodeIfPresent([Sparziel].self, forKey: .ziele) ?? []
         geaendert = try c.decodeIfPresent(Date.self, forKey: .geaendert) ?? .distantPast
+        umsaetze = try c.decodeIfPresent([Umsatz].self, forKey: .umsaetze) ?? []
+        auszuege = try c.decodeIfPresent([AuszugZeitraum].self, forKey: .auszuege) ?? []
     }
 }

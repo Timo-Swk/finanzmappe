@@ -305,7 +305,8 @@ final class Store {
 
     /// Kurz vor dem Gehalt: Rest in die Ziele umbuchen und den Monat gleich mit abschließen
     /// (ein Schritt für ⌘Z). `kontostand` ist schon aufs Monatsende umgerechnet.
-    func abschlussVorGehalt(monatIndex: Int, kontostand: Double, tagesgeld: Double?, teile: [MehrSparen]) {
+    func abschlussVorGehalt(monatIndex: Int, kontostand: Double, tagesgeld: Double?, teile: [MehrSparen],
+                            notiz: String? = nil) {
         let summe = teile.reduce(0.0) { $0 + $1.betrag }
         let t = Monate.ausIndex(monatIndex)
         merken(summe > 0 ? "\(summe.euroGerundet) umgebucht, \(Monate.name(t.monat)) abgeschlossen"
@@ -319,6 +320,7 @@ final class Store {
         }()
         e.kontostand = kontostand
         if let tagesgeld { e.tagesgeld = tagesgeld }
+        if let notiz, !notiz.isEmpty { e.notiz = notiz }
         e.abgeschlossen = true
         e.automatisch = false
         daten.verlauf.removeAll { $0.id == s }
@@ -330,8 +332,63 @@ final class Store {
     func dupliziere(_ posten: Posten) {
         var kopie = posten
         kopie.id = UUID()
+        kopie.umsatzKennung = nil
         kopie.name += " (Kopie)"
         speichere(kopie)
+    }
+
+    // MARK: Kontoauszug
+
+    @ObservationIgnored private var abgleichCache: (schluessel: String, abgleich: Abgleich)?
+
+    /// Zuordnung der eingelesenen Umsätze zu den Posten (zwischengespeichert bis zur nächsten Änderung).
+    var abgleich: Abgleich {
+        let schluessel = "\(daten.geaendert.timeIntervalSince1970)-\(daten.umsaetze.count)-\(daten.posten.count)"
+        if let c = abgleichCache, c.schluessel == schluessel { return c.abgleich }
+        let a = daten.abgleich()
+        abgleichCache = (schluessel, a)
+        return a
+    }
+
+    /// Liest eine CSV aus dem Online-Banking ein und übernimmt die Umsätze (⌘Z-fähig).
+    /// Gibt den gelesenen Auszug zurück (z. B. fürs Zurückrechnen des Kontostands beim Monatsabschluss).
+    func liesKontoauszug(von url: URL) throws -> Kontoauszug {
+        let zugriff = url.startAccessingSecurityScopedResource()
+        defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: url)
+        let auszug = try KontoauszugLeser.lese(data)
+        merken("Kontoauszug eingelesen")
+        daten.uebernimm(auszug)
+        geaendert()
+        return auszug
+    }
+
+    /// Kurzer Bericht nach dem Einlesen.
+    func zusammenfassung(_ a: Kontoauszug) -> String {
+        let ids = Set(a.umsaetze.map(\.id))
+        let zugeordnet = abgleich.zuordnung.keys.filter { ids.contains($0) }.count
+        var text = "\(a.umsaetze.count) Umsätze vom \(Tage.text(a.von, mitJahr: true)) bis \(Tage.text(a.bis, mitJahr: true)) eingelesen, \(zugeordnet) davon gehören zu deinen Posten."
+        if a.vorgemerkt > 0 {
+            text += " \(a.vorgemerkt) nur vorgemerkte kommen mit dem nächsten Auszug."
+        }
+        return text
+    }
+
+    func umsaetzeLoeschen() {
+        merken("Eingelesene Umsätze gelöscht")
+        daten.umsaetze = []
+        daten.auszuege = []
+        for i in daten.posten.indices { daten.posten[i].umsatzKennung = nil }
+        geaendert()
+    }
+
+    /// Abbuchung kam nicht mehr: Der Posten endet mit dem Monat davor.
+    func beende(_ posten: Posten, nachMonat letzter: Int) {
+        guard let i = daten.posten.firstIndex(where: { $0.id == posten.id }) else { return }
+        merken("„\(posten.anzeigeName)“ beendet")
+        daten.posten[i].endetAm = Monate.schluessel(index: letzter)
+        daten.posten[i] = daten.posten[i].bereinigt
+        geaendert()
     }
 
     // MARK: Monatsabschluss

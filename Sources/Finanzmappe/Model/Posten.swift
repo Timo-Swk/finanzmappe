@@ -42,6 +42,8 @@ struct Posten: Identifiable, Codable, Hashable {
     var gehoertZu: UUID?
     /// Kündigungsfrist in Monaten vor Ablauf der Bindung bzw. vor der Verlängerung. `nil` = unbekannt.
     var kuendigungsfrist: Int?
+    /// Woran die App den Posten im Kontoauszug erkennt (Mandat, IBAN oder Name des Zahlungspartners).
+    var umsatzKennung: String?
 
     init(id: UUID = UUID(),
          name: String,
@@ -64,7 +66,8 @@ struct Posten: Identifiable, Codable, Hashable {
          gehoertZu: UUID? = nil,
          bindungBis: String? = nil,
          kuendigungsfrist: Int? = nil,
-         anbieter: String = "") {
+         anbieter: String = "",
+         umsatzKennung: String? = nil) {
         self.id = id
         self.name = name
         self.anbieter = anbieter
@@ -87,11 +90,12 @@ struct Posten: Identifiable, Codable, Hashable {
         self.gehoertZu = gehoertZu
         self.bindungBis = bindungBis
         self.kuendigungsfrist = kuendigungsfrist
+        self.umsatzKennung = umsatzKennung
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, art, kategorie, betrag, rhythmus, tag, monat, notiz, aktiv, jahr, seit, endetAm, aufRuecklagenkonto
-        case ersetztDurch, geprueftAm, wechselWecker, schlussrate, gehoertZu, bindungBis, kuendigungsfrist, anbieter
+        case ersetztDurch, geprueftAm, wechselWecker, schlussrate, gehoertZu, bindungBis, kuendigungsfrist, anbieter, umsatzKennung
     }
 
     init(from decoder: Decoder) throws {
@@ -118,6 +122,7 @@ struct Posten: Identifiable, Codable, Hashable {
         bindungBis = try c.decodeIfPresent(String.self, forKey: .bindungBis)
         kuendigungsfrist = try c.decodeIfPresent(Int.self, forKey: .kuendigungsfrist)
         anbieter = try c.decodeIfPresent(String.self, forKey: .anbieter) ?? ""
+        umsatzKennung = try c.decodeIfPresent(String.self, forKey: .umsatzKennung)
     }
 
     static func neu(art: PostenArt) -> Posten {

@@ -182,6 +182,7 @@ private struct Monatsraster: View {
 // MARK: - Tagesdetail
 
 private struct TagesDetail: View {
+    @Environment(Store.self) private var store
     let jahr: Int
     let monat: Int
     let tag: Int
@@ -210,6 +211,12 @@ private struct TagesDetail: View {
                     Text(b.posten.anzeigeName)
                         .font(.system(size: 14))
                         .lineLimit(1)
+                    if let u = store.abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.einnahmen)
+                            .help("Laut Kontoauszug am \(Tage.text(u.tagNummer)) gebucht: \(abs(u.betrag).euro)")
+                    }
                     Spacer()
                     Text((b.istEinnahme ? "+ " : "") + b.betrag.euro)
                         .font(.system(size: 14, weight: .semibold))

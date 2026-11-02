@@ -55,6 +55,25 @@ struct DatenView: View {
                 Text("So viel soll kurz vor dem Gehalt mindestens noch auf dem Girokonto sein. Was darüber liegt, verteilt die App ein paar Tage vor dem Gehalt auf deine Ziele. Liegt das Konto darunter, schlägt sie nicht vor, mehr zu sparen – gewarnt wird nur vor dem Minus. 0 € = kein Puffer.")
             }
             Section {
+                if let bis = store.daten.umsaetzeBis {
+                    LabeledContent("Eingelesen") {
+                        Text("\(store.daten.umsaetze.count) Umsätze bis \(Tage.text(bis, mitJahr: true))")
+                            .monospacedDigit()
+                    }
+                }
+                HStack {
+                    Button("Kontoauszug einlesen …") { KontoauszugImport.waehlen(store: store) }
+                    if !store.daten.umsaetze.isEmpty {
+                        Button("Umsätze löschen") { store.umsaetzeLoeschen() }
+                            .help("Entfernt alle eingelesenen Umsätze aus der Finanzmappe. ⌘Z macht es rückgängig.")
+                    }
+                }
+            } header: {
+                Text("Kontoauszug")
+            } footer: {
+                Text("Sparkasse: Umsätze → Exportieren → „Excel (CSV-CAMT V2)“ (V8 geht auch). Am einfachsten ziehst du die Datei beim Monatsabschluss hinein. Die App gleicht die Umsätze mit deinen Posten ab und meldet neue Beträge, fehlende Abbuchungen und nicht eingeplante Zahlungen. Die Umsätze bleiben nur in deiner Finanzmappe-Datei auf diesem Mac (höchstens 18 Monate).")
+            }
+            Section {
                 Toggle("Rücklagen laufen über ein eigenes Konto", isOn: $ruecklagenkontoAn)
                 if ruecklagenkontoAn {
                     TextField("Name des Kontos", text: $kontoName, prompt: Text("Tagesgeld"))

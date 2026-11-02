@@ -8,6 +8,7 @@ on:
       - "Resources/**"
       - "Tests/**"
       - "Package.swift"
+      - "version.txt"
       - "scripts/build-app.sh"
       - ".github/workflows/build.yml"
   workflow_dispatch:
@@ -30,6 +31,17 @@ jobs:
         run: |
           swift --version
           xcodebuild -version
+
+      # Versionsnummer: version.txt enthält „Haupt.Funktion“ (z. B. 2.1), die letzte Zahl zählt die Releases
+      # dieser Reihe (2.1.0, 2.1.1 …). Fehlgeschlagene Builds verbrauchen keine Nummer.
+      - name: Version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASIS=$(head -1 version.txt | tr -d '[:space:]')
+          N=$(gh release list --limit 500 --json name --jq "[.[] | select(.name | startswith(\"Finanzmappe $BASIS.\"))] | length")
+          echo "VERSION=$BASIS.$N" >> "$GITHUB_ENV"
+          echo "::notice title=Version::$BASIS.$N"
 
       - name: Tests
         run: |
@@ -62,5 +74,5 @@ jobs:
           N=${{ github.run_number }}
           git log -1 --pretty=%B > notizen.txt
           gh release create "build-$N" Finanzmappe.zip \
-            --title "Finanzmappe 2.0.$N" \
+            --title "Finanzmappe $VERSION" \
             --notes-file notizen.txt

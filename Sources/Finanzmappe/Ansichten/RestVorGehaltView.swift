@@ -12,13 +12,23 @@ struct RestVorGehaltBlatt: View {
     @AppStorage("restVorGehaltErledigt") private var erledigt = ""
     @State private var giroText = ""
     @State private var tagesgeldText = ""
+    @State private var auszug: Kontoauszug?
 
     var body: some View {
         let jetzt = Monate.aktuellerIndex()
         let vorGehalt = store.vorDemGehalt(mitRuecklagenkonto: ruecklagenkontoAn)
         let giro = Zahl.wert(giroText)
+        // Ist das Gehalt laut Kontoauszug schon da (z. B. vor einem Wochenende), rechnet die App es heraus.
+        let gehaltDa: Umsatz? = auszug.flatMap { a in
+            store.daten.gehaltImAuszug(a.umsaetze, von: Tage.heute() - 10, bis: a.bis)
+        }
+        let standVorGehalt: Double? = {
+            guard let g = gehaltDa, let a = auszug, let giro else { return nil }
+            return AuszugRueckrechnung(auszug: a).standVor(g, jetzt: giro)
+        }()
         let rest: Double? = {
             guard let v = vorGehalt, let giro else { return nil }
+            if let vor = standVorGehalt { return max(((vor - puffer) / 10).rounded(.down) * 10, 0) }
             return v.rest(girokonto: giro, puffer: puffer)
         }()
         let teile: [MehrSparen] = {
@@ -31,9 +41,19 @@ struct RestVorGehaltBlatt: View {
         NavigationStack {
             Form {
                 Section {
+                    KontoauszugFeld(auszug: $auszug)
+                } footer: {
+                    Text("Optional: Die App gleicht die Umsätze mit deinen Posten ab – und rechnet das Gehalt heraus, falls es schon da ist.")
+                }
+                Section {
                     TextField("Girokonto jetzt in €", text: $giroText, prompt: Text("z. B. 1.250,00"))
                         .multilineTextAlignment(.trailing)
-                    if let v = vorGehalt {
+                    if let g = gehaltDa {
+                        LabeledContent("Gehalt schon da (\(Tage.text(g.tagNummer)))", value: "− " + g.betrag.euro)
+                        if let vor = standVorGehalt {
+                            LabeledContent("Stand kurz davor", value: vor.euro)
+                        }
+                    } else if let v = vorGehalt {
                         LabeledContent("Geht bis zum Gehalt noch ab", value: (-v.abbuchungen).euro)
                         LabeledContent("Alltag bis dahin", value: (-v.alltag).euro)
                     }
@@ -41,7 +61,9 @@ struct RestVorGehaltBlatt: View {
                 } header: {
                     Text(vorGehalt.map { "Bevor am \($0.datumText) das Gehalt kommt" } ?? "Vor dem Gehalt")
                 } footer: {
-                    Text("Den Stand siehst du in deiner Banking-App – das neue Gehalt darf noch nicht drauf sein.")
+                    Text(gehaltDa != nil
+                         ? "Das Gehalt ist laut Kontoauszug schon eingegangen – die App rechnet es und alles danach heraus."
+                         : "Den Stand siehst du in deiner Banking-App – das neue Gehalt darf noch nicht drauf sein.")
                 }
                 if ruecklagenkontoAn {
                     Section {
@@ -75,7 +97,7 @@ struct RestVorGehaltBlatt: View {
                     } footer: {
                         if let v = vorGehalt, let giro, let a = abschluss {
                             Text((teile.isEmpty ? "" : "Überweise die Beträge, dann „Umgebucht ✓“ – die App zählt sie bei deinen Zielen dazu. ")
-                                 + "Damit ist auch der \(Monate.name(a.monat)) abgeschlossen; als Stand am Monatsende rechnet die App mit \(v.monatsende(girokonto: giro, umgebucht: summe).euroGerundet). ⌘Z macht es rückgängig.")
+                                 + "Damit ist auch der \(Monate.name(a.monat)) abgeschlossen; als Stand am Monatsende rechnet die App mit \(monatsende(v, giro: giro, umgebucht: summe, gehaltDa: gehaltDa != nil).euroGerundet). ⌘Z macht es rückgängig.")
                         }
                     }
                 }
@@ -91,7 +113,7 @@ struct RestVorGehaltBlatt: View {
                     Button(teile.isEmpty ? "Abschließen" : "Umgebucht ✓") {
                         guard let v = vorGehalt, let giro else { return }
                         store.abschlussVorGehalt(monatIndex: v.abschlussIndex,
-                                                 kontostand: v.monatsende(girokonto: giro, umgebucht: summe),
+                                                 kontostand: monatsende(v, giro: giro, umgebucht: summe, gehaltDa: gehaltDa != nil),
                                                  tagesgeld: Zahl.wert(tagesgeldText), teile: teile)
                         erledigt = v.schluessel
                         dismiss()
@@ -101,7 +123,18 @@ struct RestVorGehaltBlatt: View {
                 }
             }
         }
-        .frame(minWidth: 440, idealWidth: 480, minHeight: 460, idealHeight: 560)
+        .frame(minWidth: 460, idealWidth: 500, minHeight: 500, idealHeight: 640)
+    }
+
+    /// Stand am Ende des Abschlussmonats. Ist das Gehalt schon da, rechnet der Kontoauszug genau zurück
+    /// (bzw. zählt der heutige Stand, wenn der Monat noch läuft) – sonst wie bisher nach Plan.
+    private func monatsende(_ v: VorDemGehalt, giro: Double, umgebucht: Double, gehaltDa: Bool) -> Double {
+        guard gehaltDa, let a = auszug else { return v.monatsende(girokonto: giro, umgebucht: umgebucht) }
+        if v.abschlussIndex < v.heuteIndex,
+           let s = AuszugRueckrechnung(auszug: a).stand(jetzt: giro, amEndeVon: Tage.monatsende(v.abschlussIndex)) {
+            return s
+        }
+        return Zahl.cent(giro - umgebucht)
     }
 
     private func gueltig(_ text: String) -> Bool {
