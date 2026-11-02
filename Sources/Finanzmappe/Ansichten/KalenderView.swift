@@ -212,10 +212,18 @@ private struct TagesDetail: View {
                         .font(.system(size: 14))
                         .lineLimit(1)
                     if let u = store.abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.einnahmen)
-                            .help("Laut Kontoauszug am \(Tage.text(u.tagNummer)) gebucht: \(abs(u.betrag).euro)")
+                        // Gefunden im Kontoauszug: Haken mit Buchungstag (und Betrag, falls er abweicht).
+                        HStack(spacing: 3) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.einnahmen)
+                            Text(Tage.text(u.tagNummer)
+                                 + (abs(abs(u.betrag) - b.betrag) >= 0.005 ? " · " + abs(u.betrag).euro : ""))
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.gedaempft)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
                     }
                     Spacer()
                     Text((b.istEinnahme ? "+ " : "") + b.betrag.euro)
