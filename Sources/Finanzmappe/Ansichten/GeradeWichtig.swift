@@ -262,15 +262,18 @@ struct GeradeWichtig: DynamicProperty {
             liste.append(h)
         }
 
-        // 5b. Kontoauszug: Eine Abbuchung, die sonst jeden Monat kam, blieb aus
+        // 5b. Kontoauszug: Eine Abbuchung, die sonst jeden Monat (bzw. beim letzten Mal) kam, blieb aus
         if !store.daten.umsaetze.isEmpty {
             for f in store.daten.fehlendeAbbuchungen(store.abgleich, jetzt: jetztIndex) where !uebersprungen.contains(f.id) {
                 let p = f.posten
                 let merke = { uebersprungenText = (Array(uebersprungen) + [f.id]).joined(separator: ",") }
+                let bisher = p.rhythmus == .monatlich
+                    ? "Sonst stand die Zahlung über \(p.betrag.euro) jeden Monat im Kontoauszug."
+                    : "Im \(Monate.titel(index: f.zuletzt ?? f.monat)) stand die Zahlung über \(p.betrag.euro) noch im Kontoauszug."
                 var h = Hinweis(
                     id: f.id, symbol: "questionmark.circle", farbe: Theme.ruecklagen,
                     titel: "„\(p.anzeigeName)“ wurde im \(Monate.titel(index: f.monat)) nicht abgebucht",
-                    text: "Sonst stand die Zahlung über \(p.betrag.euro) jeden Monat im Kontoauszug. Gekündigt oder ausgelaufen?",
+                    text: "\(bisher) Gekündigt oder ausgelaufen?",
                     knopf: "Ist beendet", aktion: { store.beende(p, nachMonat: f.monat - 1); merke() },
                     hilfe: "Der Posten endet dann mit dem Vormonat. ⌘Z macht es rückgängig.")
                 h.nebenKnopf = "Passt so"

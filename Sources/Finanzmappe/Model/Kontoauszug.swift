@@ -634,6 +634,8 @@ extension AppDaten {
 struct FehlendeAbbuchung: Identifiable {
     let posten: Posten
     let monat: Int
+    /// Letzter Fälligkeitsmonat davor, in dem die Zahlung im Kontoauszug stand.
+    var zuletzt: Int? = nil
     var id: String { "auszug-fehlt-\(posten.id.uuidString)-\(Monate.schluessel(index: monat))" }
 }
 
@@ -650,13 +652,15 @@ struct RegelmaessigeZahlung: Identifiable {
 }
 
 extension AppDaten {
-    /// Monatliche Posten, die bisher im Kontoauszug standen, in einem vollständig eingelesenen Monat aber fehlen
-    /// (nur der jüngste Fall je Posten, nur in den letzten zwei Monaten).
+    /// Posten, die bisher im Kontoauszug standen, in einem vollständig eingelesenen Monat aber fehlen
+    /// (nur der jüngste Fall je Posten, nur in den letzten zwei Monaten). Monatliche ab 5 Tage über dem Tag;
+    /// seltene (Quartal, Halbjahr, Jahr) erst, wenn sie beim letzten Mal schon im Auszug standen, mit etwas mehr Luft.
     func fehlendeAbbuchungen(_ a: Abgleich, jetzt: Int) -> [FehlendeAbbuchung] {
         guard let bis = umsaetzeBis else { return [] }
         var liste: [FehlendeAbbuchung] = []
-        for p in posten where p.aktiv && p.art != .einnahme && p.rhythmus == .monatlich && p.ersetztDurch == nil
+        for p in posten where p.aktiv && p.art != .einnahme && !p.istEinmalig && p.ersetztDurch == nil
             && !(p.art == .sparen && p.aufRuecklagenkonto) {
+            let monatlich = p.rhythmus == .monatlich
             let gefunden: [Int] = kette(p.id).flatMap { id -> [Int] in
                 guard let t = a.proPosten[id] else { return [] }
                 return Array(t.keys)
@@ -665,22 +669,24 @@ extension AppDaten {
             for k in stride(from: jetzt, through: max(jetzt - 2, erster + 1), by: -1) {
                 let t = Monate.ausIndex(k)
                 guard p.istFaellig(jahr: t.jahr, monat: t.monat) else { continue }
-                let tag = min(p.tag ?? 28, Monate.anzahlTage(jahr: t.jahr, monat: t.monat))
+                let letzterTag = Monate.anzahlTage(jahr: t.jahr, monat: t.monat)
+                let tag = min(p.tag ?? (monatlich ? 28 : letzterTag), letzterTag)
                 let erwartet = Tage.nummer(t.jahr, t.monat, tag)
-                guard erwartet + 5 <= bis, abgedeckt(erwartet - 3), abgedeckt(erwartet + 5) else { continue }
+                let luft = monatlich ? 5 : 10
+                guard erwartet + luft <= bis, abgedeckt(erwartet - 3), abgedeckt(erwartet + luft) else { continue }
                 if gefunden.contains(k) { break }
-                liste.append(FehlendeAbbuchung(posten: p, monat: k))
+                liste.append(FehlendeAbbuchung(posten: p, monat: k, zuletzt: gefunden.filter { $0 < k }.max()))
                 break
             }
         }
         return liste
     }
 
-    /// Regelmäßige Zahlungen ohne Posten: gleicher Zahlungspartner, (fast) gleicher Betrag, einmal im Monat –
-    /// drei Monate hintereinander (bei Lastschrift/Dauerauftrag reichen zwei) und zuletzt nicht länger als einen
-    /// Monat her. Eigene Umbuchungen (z. B. aufs Rücklagenkonto) und Bargeld zählen nicht.
-    /// `eigenerName`: Name des Kontoinhabers; `ohneBetraege`: Beträge, die schon als Umbuchung bekannt sind.
-    func neueRegelmaessige(_ a: Abgleich, jetzt: Int, eigenerName: String = "", ohneBetraege: [Double] = []) -> [RegelmaessigeZahlung] {
+    /// Umsätze, die zu keinem Posten gehören und keine eigene Umbuchung sind (z. B. aufs Rücklagenkonto oder an den
+    /// Kontoinhaber selbst). Bargeld nur auf Wunsch. `eigenerName`: Name des Kontoinhabers;
+    /// `ohneBetraege`: Beträge, die schon als Umbuchung bekannt sind.
+    func offeneUmsaetze(_ a: Abgleich, eigenerName: String = "", ohneBetraege: [Double] = [],
+                        mitBargeld: Bool = false) -> [Umsatz] {
         let eigene = KategorieErkennung.vereinheitlicht(eigenerName).split(separator: " ").map(String.init).filter { $0.count >= 2 }
         func eigeneUmbuchung(_ u: Umsatz) -> Bool {
             let t = KategorieErkennung.vereinheitlicht(u.buchungstext + " " + u.zweck)
@@ -690,7 +696,18 @@ extension AppDaten {
             if u.betrag < 0, ohneBetraege.contains(where: { $0 > 0 && abs($0 - abs(u.betrag)) <= 1 }) { return true }
             return false
         }
-        let offen = umsaetze.filter { a.zuordnung[$0.id] == nil && !a.umbuchungen.contains($0.id) && !$0.istBargeld && abs($0.betrag) >= 1 && !eigeneUmbuchung($0) }
+        return umsaetze.filter {
+            a.zuordnung[$0.id] == nil && !a.umbuchungen.contains($0.id) && (mitBargeld || !$0.istBargeld)
+                && abs($0.betrag) >= 1 && !eigeneUmbuchung($0)
+        }
+    }
+
+    /// Regelmäßige Zahlungen ohne Posten: gleicher Zahlungspartner, (fast) gleicher Betrag, einmal im Monat –
+    /// drei Monate hintereinander (bei Lastschrift/Dauerauftrag reichen zwei) und zuletzt nicht länger als einen
+    /// Monat her. Eigene Umbuchungen (z. B. aufs Rücklagenkonto) und Bargeld zählen nicht.
+    /// `eigenerName`: Name des Kontoinhabers; `ohneBetraege`: Beträge, die schon als Umbuchung bekannt sind.
+    func neueRegelmaessige(_ a: Abgleich, jetzt: Int, eigenerName: String = "", ohneBetraege: [Double] = []) -> [RegelmaessigeZahlung] {
+        let offen = offeneUmsaetze(a, eigenerName: eigenerName, ohneBetraege: ohneBetraege)
         let gruppen = Dictionary(grouping: offen) { u in
             (u.betrag > 0 ? "+" : "-") + KategorieErkennung.vereinheitlicht(u.haendler)
         }
@@ -775,6 +792,10 @@ extension AppDaten {
                     return d
                 }))
         }
+        // Vorausschau: seltene wiederkehrende Abbuchungen und teure Monate (Model/Vorausschau.swift).
+        let offen = offeneUmsaetze(a, eigenerName: eigenerName, ohneBetraege: ohneBetraege, mitBargeld: true)
+        liste += selteneVorschlaege(offen.filter { !$0.istBargeld }, abgleich: a, jetzt: jetzt, uebersprungen: uebersprungen)
+        liste += teureMonate(offen, jetzt: jetzt, uebersprungen: uebersprungen)
         return liste.filter { !uebersprungen.contains($0.id) }
     }
 

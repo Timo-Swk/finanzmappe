@@ -190,6 +190,20 @@ ein, den das Banking **jetzt** zeigt; `AuszugRueckrechnung` rechnet aufs Monatse
 (`gehaltImAuszug`) – auf den Stand kurz davor (echtes Gehalt inkl. Zulagen heraus); mit Puffer wird der Rest darüber wie bei
 „Was ist übrig?“ verteilt (`abschlussVorGehalt`, Erledigt-Schlüssel `gehaltsSchluessel`). Die Sparkassen-CSV hat keinen Saldo.
 
+## Vorausschau aus dem Kontoauszug (v2.2.0, 04.11.2026)
+
+`Model/Vorausschau.swift`, alles als Vorschlag in „Gerade wichtig“ (über `auszugVorschlaege`), keine neue Oberfläche
+(Timo, 04.11.2026: „simpel bleiben, Arbeit abnehmen, nicht hinzufügen“). Grundlage sind `offeneUmsaetze` (Umsätze ohne
+Posten, ohne eigene Umbuchungen). **Seltene Abbuchungen** (`selteneZahlungen`): gleicher Zahlungspartner alle 3/6/12 Monate,
+Betrag ±10 %, dazwischen nichts und lückenlos eingelesen (2× bei Lastschrift/Dauerauftrag, sonst 3×) → „Einplanen“ als
+Quartals-/Halbjahres-/Jahresposten mit `umsatzKennung` (Rücklagen-Check meldet dann ggf. die Lücke); eine Lastschrift mit
+Mandat, die vor 9–11 Monaten genau einmal kam → „Jedes Jahr?“; passt ein Posten gleichen Rhythmus (±15 %), wird
+zugeordnet und dessen Monat/Tag aus dem Auszug übernommen. **Teure Monate** (`teureMonate`): Lag ein Monat im Vorjahr
+≥ 150 € und ≥ 30 % über dem Median der Ausgaben ohne Posten (Einzelausgaben ab 500 € zählen nicht), schlägt die App 1–3 Monate
+vorher eine einmalige Ausgabe „Mehr Ausgaben im …“ zum Ansparen vor (abzüglich schon geplanter einmaliger Ausgaben;
+nur der nächste solche Monat; braucht ein Jahr Auszüge). **Fehlende Abbuchung** gilt jetzt auch für seltene Posten, wenn sie
+beim letzten Fälligkeitstermin im Auszug standen (10 Tage Luft, `FehlendeAbbuchung.zuletzt`).
+
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
 - **Budget-Töpfe**: frei verfügbares Geld auf variable Ausgaben (Lebensmittel, Tanken, Freizeit) verteilen.
