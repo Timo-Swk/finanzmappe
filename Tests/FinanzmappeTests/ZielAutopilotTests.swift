@@ -100,8 +100,8 @@ final class ZielAutopilotTests: XCTestCase {
 
         let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november)
         XCTAssertEqual(teile.count, 2)
-        XCTAssertEqual(teile.first { $0.posten.id == auto.id }?.betrag, 50)
-        XCTAssertEqual(teile.first { $0.posten.id == anlage.id }?.betrag, 150)
+        XCTAssertEqual(teile.first { $0.posten?.id == auto.id }?.betrag, 50)
+        XCTAssertEqual(teile.first { $0.posten?.id == anlage.id }?.betrag, 150)
     }
 
     func testExtraGeldErstFuerTerminDannNotgroschen() {
@@ -114,7 +114,7 @@ final class ZielAutopilotTests: XCTestCase {
                              ziele: [notgroschen, termin])
 
         let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november)
-        XCTAssertEqual(teile.map { $0.posten.id }, [reise.id, not.id])
+        XCTAssertEqual(teile.map { $0.posten?.id }, [reise.id, not.id])
         XCTAssertEqual(teile.map { $0.betrag }, [60, 140])   // Reise braucht 110 statt 50 €
     }
 
@@ -206,12 +206,73 @@ final class ZielAutopilotTests: XCTestCase {
         let (daten, ziel, anlage) = gehaltDaten(gehaltTag: 28)
         let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november, einmalig: true)
         XCTAssertEqual(teile.first { $0.ziel?.id == ziel.id }?.betrag, 50)
-        XCTAssertEqual(teile.first { $0.posten.id == anlage.id }?.betrag, 150)
+        XCTAssertEqual(teile.first { $0.posten?.id == anlage.id }?.betrag, 150)
 
         var neu = daten
         neu.bucheRestUm(teile, jetzt: november)
         XCTAssertEqual(neu.ziele.first?.stand ?? 0, 50, accuracy: 0.01)
         XCTAssertEqual(neu.posten.count, daten.posten.count)   // Raten bleiben, wie sie sind
+    }
+
+    // MARK: Wünsche und Ziele mit eigener Rate
+
+    private func wunschDaten(_ wuensche: [Sparziel]) -> (AppDaten, Posten) {
+        let anlage = posten("Geldanlage", .sparen, 300)
+        return (AppDaten(posten: [posten("Gehalt", .einnahme, 3000), anlage], ziele: wuensche), anlage)
+    }
+
+    func testWunschBekommtDieHaelfteVomRest() {
+        let wunsch = Sparziel(name: "Maus", zielbetrag: 130)
+        let (daten, anlage) = wunschDaten([wunsch])
+        let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(teile.first { $0.ziel?.id == wunsch.id }?.betrag, 100)
+        XCTAssertNil(teile.first { $0.ziel?.id == wunsch.id }?.posten)
+        XCTAssertEqual(teile.first { $0.posten?.id == anlage.id }?.betrag, 100)
+
+        var neu = daten
+        neu.bucheRestUm(teile, jetzt: november)
+        XCTAssertEqual(neu.ziele.first?.stand ?? 0, 100, accuracy: 0.01)
+    }
+
+    func testWuenscheDerReiheNachUndNurSovielWieNoetig() {
+        let klein = Sparziel(name: "Kabel", zielbetrag: 50, stand: 20)
+        let gross = Sparziel(name: "Maus", zielbetrag: 300)
+        let (daten, anlage) = wunschDaten([klein, gross])
+        let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(teile.first { $0.ziel?.id == klein.id }?.betrag, 30)
+        XCTAssertEqual(teile.first { $0.ziel?.id == gross.id }?.betrag, 70)
+        XCTAssertEqual(teile.first { $0.posten?.id == anlage.id }?.betrag, 100)
+
+        let fastVoll = Sparziel(name: "Maus", zielbetrag: 130, stand: 100)
+        let (d2, a2) = wunschDaten([fastVoll])
+        let t2 = d2.verteileMehr(200, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(t2.first { $0.ziel?.id == fastVoll.id }?.betrag, 30)
+        XCTAssertEqual(t2.first { $0.posten?.id == a2.id }?.betrag, 170)
+    }
+
+    func testWunschNichtBeiMonatlichMehrSparen() {
+        let wunsch = Sparziel(name: "Maus", zielbetrag: 130)
+        let (daten, anlage) = wunschDaten([wunsch])
+        let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november)
+        XCTAssertEqual(teile.map { $0.posten?.id }, [anlage.id])
+    }
+
+    func testWunschOhneAndereEmpfaengerBekommtAlles() {
+        let wunsch = Sparziel(name: "Maus", zielbetrag: 130)
+        let daten = AppDaten(posten: [posten("Gehalt", .einnahme, 3000)], ziele: [wunsch])
+        let teile = daten.verteileMehr(100, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(teile.map { $0.betrag }, [100])
+    }
+
+    func testEigeneRateWaechstOhneSparpostenUndBekommtKeinenRest() {
+        let gutscheine = Sparziel(name: "Fernseher-Box", zielbetrag: 350, stand: 120, monatlich: 30, standAm: "2026-11")
+        XCTAssertFalse(gutscheine.istWunsch)
+        XCTAssertEqual(gutscheine.aktualisiert(posten: [], jetzt: november).stand, 120, accuracy: 0.01)
+        XCTAssertEqual(gutscheine.aktualisiert(posten: [], jetzt: november + 2).stand, 180, accuracy: 0.01)
+
+        let (daten, anlage) = wunschDaten([gutscheine])
+        let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(teile.map { $0.posten?.id }, [anlage.id])
     }
 
     // MARK: Dateiformat

@@ -603,20 +603,6 @@ extension Store {
                 ueberspringbar: true))
         }
 
-        let sparpostenAktiv = daten.posten.filter { $0.aktiv && $0.art == .sparen && !$0.istAbgelaufenHeute }
-        // Erreichte Ziele brauchen keine Sparrate mehr.
-        if !sparpostenAktiv.isEmpty,
-           let z = daten.ziele.first(where: { $0.postenID == nil && $0.anteil(bei: kennzahlen) < 1 }),
-           !uebersprungen.contains("ziel-\(z.id.uuidString)") {
-            punkte.append(EinrichtungsPunkt(
-                id: "ziel-\(z.id.uuidString)",
-                titel: "Sparziel „\(z.name)“ mit einem Sparposten verknüpfen",
-                text: "Dann wächst der Stand jeden Monat von selbst – kein Nachtragen mehr.",
-                knopf: "Ziele öffnen",
-                aktion: .bereich(.ziele),
-                ueberspringbar: true))
-        }
-
         if ruecklagenkontoAn {
             let sparposten = daten.posten.filter { $0.aktiv && $0.art == .sparen }
             if !sparposten.isEmpty, !sparposten.contains(where: { $0.aufRuecklagenkonto }), !uebersprungen.contains("ruecklagen") {
@@ -984,7 +970,8 @@ extension Sparziel {
     /// Stand und Rate, wie sie heute sind: Bei verknüpftem Sparposten kommt dessen Rate für jeden Monat
     /// seit `standAm` dazu (Monate, in denen der Posten nicht zählt, bleiben außen vor).
     func aktualisiert(posten: [Posten], jetzt: Int) -> Sparziel {
-        guard let pid = postenID, let p = posten.first(where: { $0.id == pid }) else { return self }
+        guard let pid = postenID else { return mitEigenerRate(jetzt: jetzt) }
+        guard let p = posten.first(where: { $0.id == pid }) else { return self }
         var z = self
         let t = Monate.ausIndex(jetzt)
         z.monatlich = p.zaehlt(jahr: t.jahr, monat: t.monat) ? Zahl.cent(p.monatsbetrag) : 0
@@ -996,6 +983,16 @@ extension Sparziel {
         }
         z.stand = Zahl.cent(z.stand)
         z.standAm = Monate.schluessel(jahr: t.jahr, monat: t.monat)
+        return z
+    }
+
+    /// Ohne Sparposten wächst der Stand jeden Monat um die selbst eingetragene Rate (z. B. Gutscheine
+    /// vom Arbeitgeber). Die Rate steht in keiner Planung – vom Girokonto geht dabei nichts ab.
+    private func mitEigenerRate(jetzt: Int) -> Sparziel {
+        guard monatlich >= 0.01, let s = standAm.flatMap({ Monate.index(schluessel: $0) }), jetzt > s else { return self }
+        var z = self
+        z.stand = Zahl.cent(stand + monatlich * Double(jetzt - s))
+        z.standAm = Monate.schluessel(index: jetzt)
         return z
     }
 }

@@ -204,6 +204,17 @@ vorher eine einmalige Ausgabe „Mehr Ausgaben im …“ zum Ansparen vor (abzü
 nur der nächste solche Monat; braucht ein Jahr Auszüge). **Fehlende Abbuchung** gilt jetzt auch für seltene Posten, wenn sie
 beim letzten Fälligkeitstermin im Auszug standen (10 Tage Luft, `FehlendeAbbuchung.zuletzt`).
 
+## Wünsche und Ziele mit eigener Rate (v2.3.0, 04.11.2026)
+
+Ziele ohne Sparposten: Mit selbst eingetragener Rate (`Sparziel.monatlich`, z. B. Gutscheine vom Arbeitgeber) wächst der
+Stand jeden Monat von selbst (`aktualisiert` → `mitEigenerRate`, ab `standAm`); die Rate steht in keiner Planung, vom
+Girokonto geht nichts ab. Ohne Termin, Sparposten und Rate ist ein Ziel ein **Wunsch** (`istWunsch`): Er bekommt nur beim
+Verteilen des Rests über dem Puffer (`verteileMehr(einmalig: true)`) etwas – nach Zielen mit Termin und Notgroschen
+**die Hälfte** des übrigen Rests, Wünsche der Reihe nach wie in der Ziele-Liste, nur so viel wie fehlt; die andere Hälfte
+(und was die Wünsche nicht brauchen) wie bisher. Ohne andere Empfänger alles. Notgroschen ohne Rate wird wie mit Sparposten
+zuerst aufgefüllt. `MehrSparen.posten` ist dafür optional. Der Einrichtungs-Hinweis „Sparziel mit einem Sparposten
+verknüpfen“ ist entfallen (Timo hatte ihn für Wünsche zu Recht unpassend gefunden). Manuell dazulegen = Stand im Ziel erhöhen.
+
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
 - **Budget-Töpfe**: frei verfügbares Geld auf variable Ausgaben (Lebensmittel, Tanken, Freizeit) verteilen.

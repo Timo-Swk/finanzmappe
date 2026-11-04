@@ -179,8 +179,9 @@ extension AppDaten {
         let erledigt: String
         if teile.count == 1, let m = teile.first {
             let wozu = m.ziel.map { " – so bist du schneller bei „\($0.name)“" } ?? ohneZiel
-            text = "\(grund) Vorschlag: „\(m.posten.anzeigeName)“ \(wann) um \(m.betrag.euroGerundet) erhöhen\(wozu).\(zusatz)"
-            erledigt = "„\(m.posten.anzeigeName)“ \(wann) um \(m.betrag.euroGerundet) erhöht"
+            let name = m.posten?.anzeigeName ?? m.name
+            text = "\(grund) Vorschlag: „\(name)“ \(wann) um \(m.betrag.euroGerundet) erhöhen\(wozu).\(zusatz)"
+            erledigt = "„\(name)“ \(wann) um \(m.betrag.euroGerundet) erhöht"
         } else {
             let liste = teile.map { "„\($0.name)“ +\($0.betrag.euroGerundet)" }.joined(separator: ", ")
             text = "\(grund) Vorschlag: \(wann) mehr sparen – \(liste).\(zusatz)"
@@ -190,7 +191,7 @@ extension AppDaten {
             id: id, symbol: symbol, titel: titel, text: text, knopf: "Mehr sparen", erledigt: erledigt,
             anwenden: { d in
                 var d = d
-                for m in teile { d.erhoeheSparrate(m.posten.id, um: m.betrag, abIndex: ab) }
+                for m in teile { if let p = m.posten { d.erhoeheSparrate(p.id, um: m.betrag, abIndex: ab) } }
                 return d
             })
     }

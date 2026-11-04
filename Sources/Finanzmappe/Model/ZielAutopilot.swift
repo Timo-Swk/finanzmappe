@@ -20,6 +20,10 @@ extension Sparziel {
 
     /// Automatisches Ziel aus drei Monatsausgaben.
     var istNotgroschen: Bool { zielbetrag == nil }
+
+    /// Wunsch: ohne Termin, ohne Sparposten und ohne eigene Rate. Er wird nur aus dem gefüllt,
+    /// was beim Monatsabschluss über dem Puffer übrig bleibt (`verteileMehr`, einmalig).
+    var istWunsch: Bool { bisIndex == nil && postenID == nil && monatlich < 0.01 }
 }
 
 /// Eine geplante Änderung des Autopiloten für ein Ziel.
@@ -239,19 +243,27 @@ extension AppDaten {
 
         // 2. Notgroschen zuerst auffüllen
         if let z = offen.first(where: { $0.istNotgroschen && $0.bisIndex == nil }), let p = sparposten(z),
-           !ergebnis.contains(where: { $0.posten.id == p.id }) {
+           !ergebnis.contains(where: { $0.posten?.id == p.id }) {
             guard einmalig else { return ergebnis + [MehrSparen(posten: p, ziel: z, betrag: rest)] }
             let gib = min(rest, (z.ziel(bei: k) - z.stand).rounded(.up))
             ergebnis.append(MehrSparen(posten: p, ziel: z, betrag: gib))
             rest -= gib
             guard rest >= 1 else { return ergebnis }
+        } else if einmalig, let z = offen.first(where: { $0.istNotgroschen && $0.istWunsch }) {
+            // Notgroschen ohne Sparrate: ebenfalls zuerst auffüllen.
+            let gib = min(rest, (z.ziel(bei: k) - z.stand).rounded(.up))
+            if gib >= 1 {
+                ergebnis.append(MehrSparen(posten: nil, ziel: z, betrag: gib))
+                rest -= gib
+            }
+            guard rest >= 1 else { return ergebnis }
         }
 
-        // 3. Ziele ohne Termin + größte Sparrate ohne Ziel, im Verhältnis der Raten
+        // 3. Ziele ohne Termin + größte Sparrate ohne Ziel
         var empfaenger: [(Posten, Sparziel?)] = []
         for z in offen where z.bisIndex == nil {
             if let p = sparposten(z), !empfaenger.contains(where: { $0.0.id == p.id }),
-               !ergebnis.contains(where: { $0.posten.id == p.id }) {
+               !ergebnis.contains(where: { $0.posten?.id == p.id }) {
                 empfaenger.append((p, z))
             }
         }
@@ -260,11 +272,27 @@ extension AppDaten {
             .max(by: { $0.monatsbetrag < $1.monatsbetrag }) {
             empfaenger.append((p, nil))
         }
+
+        // 3a. Wünsche (ohne Termin, ohne Rate) bekommen vom Rest eines Monats die Hälfte, der Reihe nach
+        //     (Timo, 04.11.2026). Gibt es sonst keinen Empfänger, alles; was sie nicht brauchen, geht weiter.
+        if einmalig {
+            var topf = empfaenger.isEmpty ? rest : (rest / 2).rounded(.down)
+            for z in offen where z.istWunsch && topf >= 1 && !ergebnis.contains(where: { $0.ziel?.id == z.id }) {
+                let gib = min(topf, (z.ziel(bei: k) - z.stand).rounded(.up))
+                guard gib >= 1 else { continue }
+                ergebnis.append(MehrSparen(posten: nil, ziel: z, betrag: gib))
+                topf -= gib
+                rest -= gib
+            }
+            guard rest >= 1 else { return ergebnis }
+        }
+
+        // 3b. Ziele ohne Termin + größte Sparrate ohne Ziel, im Verhältnis der Raten
         if empfaenger.isEmpty {
             // Notlösung: größte laufende Sparrate überhaupt.
-            guard ergebnis.isEmpty,
+            guard !ergebnis.contains(where: { $0.posten != nil }),
                   let p = posten.filter(laeuft).max(by: { $0.monatsbetrag < $1.monatsbetrag }) else { return ergebnis }
-            return [MehrSparen(posten: p, ziel: nil, betrag: rest)]
+            return ergebnis + [MehrSparen(posten: p, ziel: nil, betrag: rest)]
         }
         let summe = empfaenger.reduce(0.0) { $0 + $1.0.monatsbetrag }
         var anteile = empfaenger.map { e -> MehrSparen in
@@ -280,11 +308,12 @@ extension AppDaten {
 }
 
 /// Ein Teil von zusätzlichem Sparen: Sparposten (ggf. mit Ziel) und Betrag pro Monat.
+/// Ohne Sparposten nur bei einem Wunsch-Ziel und einmaligem Rest.
 struct MehrSparen {
-    let posten: Posten
+    let posten: Posten?
     let ziel: Sparziel?
     var betrag: Double
 
     /// Name in Vorschlagstexten: das Ziel, sonst der Sparposten.
-    var name: String { ziel?.name ?? posten.anzeigeName }
+    var name: String { ziel?.name ?? posten?.anzeigeName ?? "" }
 }

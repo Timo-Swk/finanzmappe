@@ -59,7 +59,8 @@ private struct ZielKarte: View {
                         .font(.system(size: 15, weight: .semibold))
                     Text((ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
                          + (ziel.bisIndex.map { " · bis \(Monate.titel(index: $0))" } ?? "")
-                         + (ziel.postenID != nil ? " · aktualisiert sich selbst" : ""))
+                         + (ziel.postenID != nil || ziel.monatlich >= 0.01 ? " · aktualisiert sich selbst"
+                            : ziel.istWunsch ? " · aus dem Übrigen" : ""))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.gedaempft)
                 }
@@ -100,7 +101,11 @@ private struct ZielKarte: View {
                 return "Bis \(bis) braucht es \(rate.euroGerundet) im Monat – die App schlägt dir die passende Sparrate vor."
             }
         }
-        guard let m = monate else { return "Lege eine monatliche Sparrate fest, um zu sehen, wann du dein Ziel erreichst." }
+        guard let m = monate else {
+            return ziel.istWunsch
+                ? "Ohne Sparrate: Bleibt beim Monatsabschluss etwas über deinem Puffer übrig, bekommt dieses Ziel davon etwas ab."
+                : "Lege eine monatliche Sparrate fest, um zu sehen, wann du dein Ziel erreichst."
+        }
         if m == 0 { return "Ziel erreicht – stark!" }
         let datum = Monate.kalender.date(byAdding: .month, value: m, to: Date()) ?? Date()
         let wann = datum.formatted(.dateTime.month(.wide).year().locale(Monate.deutsch))
@@ -250,8 +255,12 @@ struct ZielEditor: View {
                         Text("Mit Termin rechnet die App jeden Monat selbst aus, wie viel du brauchst, und schlägt in „Gerade wichtig“ die passende Sparrate vor – auch einen neuen Sparposten, falls noch keiner gewählt ist.")
                     } else if ziel.postenID != nil {
                         Text("Der Stand wächst jeden Monat automatisch um die Rate dieses Sparpostens. Weicht er mal ab, trag einfach den echten Stand ein.")
+                    } else if (Zahl.wert(rateText) ?? 0) >= 0.01 {
+                        Text("Der Stand wächst jeden Monat von selbst um diese Rate – zum Beispiel für Gutscheine vom Arbeitgeber. Vom Girokonto geht dabei nichts ab. Kommt das Geld vom Konto, wähle oben einen Sparposten.")
+                    } else if automatisch {
+                        Text("Ohne Sparrate füllt die App den Notgroschen aus dem, was beim Monatsabschluss über deinem Girokonto-Puffer übrig bleibt – gleich nach Zielen mit Termin.")
                     } else {
-                        Text("Wähle einen Sparposten als Sparrate, dann aktualisiert sich der Stand jeden Monat von selbst.")
+                        Text("Ohne Sparrate ist es ein Wunsch: Bleibt beim Monatsabschluss etwas über deinem Girokonto-Puffer übrig, bekommt er die Hälfte davon – nach Zielen mit Termin und dem Notgroschen. Mehrere Wünsche kommen der Reihe nach dran.")
                     }
                 }
                 if !istNeu {
