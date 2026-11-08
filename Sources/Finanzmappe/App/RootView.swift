@@ -205,16 +205,26 @@ struct RootView: View {
         )
     }
 
-    @ViewBuilder
+    /// Alle Bereiche bleiben aufgebaut; sichtbar ist nur der gewählte. So ist ein Reiterwechsel nur ein Umschalten –
+    /// würde die Seite erst beim Klick gebaut, hinge die Glas-Animation der Reiter so lange fest (Timo, 3.1.2).
+    /// Nebenbei bleibt z. B. der gewählte Monat in den Fälligkeiten erhalten.
     private var inhalt: some View {
-        switch auswahl {
-        case .uebersicht: UebersichtView(auswahl: $auswahl)
-        case .kalender: KalenderView()
-        case .posten: PostenListeView()
-        case .ziele: ZieleView()
-        case .verlauf: VerlaufView()
-        case .daten: DatenView()
+        ZStack {
+            seite(.uebersicht) { UebersichtView(auswahl: $auswahl) }
+            seite(.kalender) { KalenderView() }
+            seite(.posten) { PostenListeView() }
+            seite(.ziele) { ZieleView() }
+            seite(.verlauf) { VerlaufView() }
         }
+    }
+
+    private func seite<V: View>(_ b: Bereich, @ViewBuilder _ ansicht: () -> V) -> some View {
+        let sichtbar = auswahl == b
+        return ansicht()
+            .opacity(sichtbar ? 1 : 0)
+            .allowsHitTesting(sichtbar)
+            .accessibilityHidden(!sichtbar)
+            .zIndex(sichtbar ? 1 : 0)
     }
 }
 
@@ -257,15 +267,11 @@ private struct RueckgaengigLeiste: View {
 // MARK: - Reiter
 
 /// Die fünf Bereiche als Reiter in der Fensterleiste (Einstellungen haben ihr eigenes Fenster).
-/// Der Reiter springt sofort um; der Inhalt wechselt erst, wenn die Glas-Animation durch ist –
-/// sonst bremst der Aufbau der neuen Seite die Animation mittendrin aus.
 struct BereichsReiter: View {
     @Binding var auswahl: Bereich
-    @State private var gezeigt: Bereich = .uebersicht
-    @State private var wechsel: Task<Void, Never>?
 
     var body: some View {
-        Picker("Bereich", selection: $gezeigt) {
+        Picker("Bereich", selection: $auswahl) {
             ForEach(Bereich.reiter) { b in
                 Text(b.titel).tag(b)
             }
@@ -274,20 +280,6 @@ struct BereichsReiter: View {
         .labelsHidden()
         .fixedSize()
         .help("Bereich wechseln (⌘1 bis ⌘5)")
-        .onAppear { gezeigt = auswahl }
-        .onChange(of: gezeigt) { _, neu in
-            guard neu != auswahl else { return }
-            wechsel?.cancel()
-            wechsel = Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(220))
-                guard !Task.isCancelled else { return }
-                auswahl = neu
-            }
-        }
-        // Wechsel von außen (Hinweise, ⌘1–⌘5, Menüleiste): Reiter nachziehen.
-        .onChange(of: auswahl) { _, neu in
-            if gezeigt != neu, Bereich.reiter.contains(neu) { gezeigt = neu }
-        }
     }
 }
 

@@ -243,8 +243,9 @@ Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überho
   gebaut mit Xcode 26 → Fensterleiste/Knöpfe bekommen Liquid Glass automatisch (Inhalte bewusst ohne Glas).
   **Die Fensterleiste ist für alle Bereiche gleich** (Reiter Mitte, `NeuerPostenKnopf` rechts, `UpdateKnopf` links, ab macOS 15
   ohne Titel): Ändern sich Einträge beim Wechsel, ruckelt die Glas-Animation (Timo, 3.1.0). Darum steht der Seitentitel wieder
-  groß im Inhalt (`Seite`: `kopf` klein darüber, `aktionen` daneben, z. B. `MonatsUmschalter` „‹ Heute ›“ in Fälligkeiten), und
-  `BereichsReiter` wechselt den Inhalt erst ~0,2 s nach dem Klick, wenn die Animation durch ist.
+  groß im Inhalt (`Seite`: `kopf` klein darüber, `aktionen` daneben, z. B. `MonatsUmschalter` „‹ Heute ›“ in Fälligkeiten).
+  Alle fünf Bereiche bleiben in `RootView.inhalt` (ZStack) aufgebaut, nur der gewählte ist sichtbar: Laut Timos Bildschirmvideo
+  wartete die Reiter-Animation sonst ~0,5 s, bis die neue Seite gebaut war (Verzögern half nicht).
   Achtung: `.dropDestination` nie um eine `List(selection:)` legen – schluckt die Klicks (Fehler in 3.0.0).
 - **Farben**: `Theme` mit Apple-Systemwerten (Hintergrund #F5F5F7/#1E1E1E, Flächen weiß/#2A2A2C, Kategorien in Systemfarben).
   Akzent = **Systemfarbe des Macs** (`NSColor.controlAccentColor`, `Theme.akzent`/`akzentText`). **Kein `.tint`** an Fenstern/Blättern:
