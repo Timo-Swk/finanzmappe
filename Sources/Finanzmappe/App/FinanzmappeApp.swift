@@ -75,12 +75,31 @@ struct FinanzmappeApp: App {
                 }
                 .keyboardShortcut("n", modifiers: .command)
             }
+            CommandGroup(replacing: .help) {
+                HilfeMenueKnopf()
+            }
+            CommandGroup(before: .toolbar) {
+                // Reiter per Tastatur wechseln: ⌘1 bis ⌘5.
+                ForEach(Array(Bereich.reiter.enumerated()), id: \.element) { i, b in
+                    Button(b.titel) {
+                        NotificationCenter.default.post(name: .zeigeBereich, object: b)
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
+                }
+                Divider()
+            }
             CommandGroup(after: .importExport) {
                 Button("Kontoauszug einlesen …") {
                     KontoauszugImport.waehlen(store: store)
                 }
             }
         }
+
+        Window("Finanzmappe-Hilfe", id: "hilfe") {
+            HilfeView()
+                .tint(Theme.akzent)
+        }
+        .defaultSize(width: 640, height: 760)
 
         // Einstellungen wie bei jeder Mac-App: eigenes Fenster über das App-Menü bzw. ⌘,.
         Settings {

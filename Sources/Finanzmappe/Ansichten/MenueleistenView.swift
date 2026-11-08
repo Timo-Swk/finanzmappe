@@ -46,7 +46,7 @@ struct MenueleistenView: View {
                 Text(k.frei.euro)
                     .font(.zahl(32))
                     .monospacedDigit()
-                    .foregroundStyle(k.frei >= 0 ? Theme.akzentText : Theme.fehler)
+                    .foregroundStyle(k.frei >= 0 ? Theme.text : Theme.fehler)
                 Text(nochAb > 0 ? "Bis Monatsende gehen noch \(nochAb.euroGerundet) ab" : "Bis Monatsende keine Abbuchungen mehr")
                     .font(.callout)
                     .foregroundStyle(Theme.gedaempft)

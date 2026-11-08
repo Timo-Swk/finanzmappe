@@ -6,6 +6,9 @@ enum Bereich: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
+    /// Die Reiter in der Fensterleiste, in dieser Reihenfolge (⌘1 bis ⌘5).
+    static let reiter: [Bereich] = [.uebersicht, .kalender, .posten, .ziele, .verlauf]
+
     var titel: String {
         switch self {
         case .uebersicht: return "Übersicht"
@@ -40,7 +43,6 @@ struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(Updater.self) private var updater
     @State private var auswahl: Bereich = .uebersicht
-    @State private var seitenAuswahl: Bereich? = .uebersicht
     @State private var editor: EditorAuftrag?
     @AppStorage("willkommenErledigt") private var willkommenErledigt = false
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
@@ -59,13 +61,10 @@ struct RootView: View {
             if store.istLeer && !willkommenErledigt {
                 WillkommenView { willkommenErledigt = true }
             } else {
-                NavigationSplitView {
-                    Seitenleiste(auswahl: $seitenAuswahl)
-                } detail: {
+                NavigationStack {
                     inhalt
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // Kontoauszug (CSV) einfach ins Fenster ziehen. Bewusst nur am Inhalt: Am ganzen
-                        // NavigationSplitView schluckt die Ablage die Klicks in der Seitenleiste.
+                        // Kontoauszug (CSV) einfach ins Fenster ziehen.
                         .dropDestination(for: URL.self) { urls, _ in
                             guard let url = urls.first, ["csv", "txt"].contains(url.pathExtension.lowercased()) else { return false }
                             KontoauszugImport.einlesen(url, store: store)
@@ -93,15 +92,18 @@ struct RootView: View {
                                 .allowsHitTesting(false)
                             }
                         }
+                        .toolbar {
+                            // Die Bereiche als Reiter oben in der Mitte der Fensterleiste.
+                            ToolbarItem(placement: .principal) {
+                                BereichsReiter(auswahl: $auswahl)
+                            }
+                            if updater.updateVerfuegbar {
+                                ToolbarItem(placement: .navigation) {
+                                    UpdateKnopf()
+                                }
+                            }
+                        }
                 }
-            }
-        }
-        // Seitenleiste ↔ Bereich: Die Liste braucht eine eigene (optionale) Auswahl, alles andere arbeitet mit `auswahl`.
-        .onChange(of: seitenAuswahl) { _, neu in
-            if let neu, neu != auswahl {
-                auswahl = neu
-            } else if neu == nil {
-                seitenAuswahl = auswahl
             }
         }
         // Die Einstellungen haben ein eigenes Fenster (⌘,) – wer dorthin will, landet dort.
@@ -109,8 +111,6 @@ struct RootView: View {
             if neu == .daten {
                 auswahl = alt == .daten ? .uebersicht : alt
                 openSettings()
-            } else if seitenAuswahl != neu {
-                seitenAuswahl = neu
             }
         }
         .overlay(alignment: .bottom) {
@@ -178,7 +178,7 @@ struct RootView: View {
                                              dauerauftrag: dauerauftrag,
                                              engpass: store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn))
         }
-        // Ganz außen, damit auch Blätter (Editor, Monatsabschluss) das Grün bekommen.
+        // Ganz außen, damit auch Blätter (Editor, Monatsabschluss) die Akzentfarbe bekommen.
         .tint(Theme.akzent)
     }
 
@@ -250,28 +250,22 @@ private struct RueckgaengigLeiste: View {
     }
 }
 
-// MARK: - Seitenleiste
+// MARK: - Reiter
 
-struct Seitenleiste: View {
-    @Binding var auswahl: Bereich?
-    @Environment(Updater.self) private var updater
+/// Die fünf Bereiche als Reiter in der Fensterleiste (Einstellungen haben ihr eigenes Fenster).
+struct BereichsReiter: View {
+    @Binding var auswahl: Bereich
 
     var body: some View {
-        List(selection: $auswahl) {
-            ForEach([Bereich.uebersicht, .kalender, .posten, .ziele, .verlauf]) { b in
-                NavigationLink(value: b) {
-                    Label(b.titel, systemImage: b.symbol)
-                }
+        Picker("Bereich", selection: $auswahl) {
+            ForEach(Bereich.reiter) { b in
+                Text(b.titel).tag(b)
             }
         }
-        .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) {
-            if updater.updateVerfuegbar {
-                UpdateKarte()
-                    .padding(12)
-            }
-        }
-        .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .help("Bereich wechseln (⌘1 bis ⌘5)")
     }
 }
 
@@ -290,28 +284,21 @@ struct Logo: View {
     }
 }
 
-struct UpdateKarte: View {
+/// Erscheint in der Fensterleiste, sobald eine neue Version bereitliegt.
+struct UpdateKnopf: View {
     @Environment(Updater.self) private var updater
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Update verfügbar")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(Theme.text)
-            Text(updater.neueVersion ?? "")
-                .font(.callout)
-                .foregroundStyle(Theme.gedaempft)
-            Button(updater.laedt ? "Wird installiert …" : "Jetzt aktualisieren") {
-                Task { await updater.installieren() }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(updater.laedt)
-            .padding(.top, 6)
+        Button {
+            Task { await updater.installieren() }
+        } label: {
+            Label(updater.laedt ? "Wird installiert …" : "Update \(updater.neueVersion ?? "")",
+                  systemImage: "arrow.down.circle.fill")
+                .labelStyle(.titleAndIcon)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.flaeche, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.rand.opacity(0.8), lineWidth: 0.5))
+        .buttonStyle(.borderedProminent)
+        .disabled(updater.laedt)
+        .help("Neue Version installieren")
     }
 }
 

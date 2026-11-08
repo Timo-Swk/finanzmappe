@@ -21,7 +21,7 @@ extension Color {
 }
 
 /// Farben und Schriften der Finanzmappe – angelehnt an die Systemfarben von macOS.
-/// Hell: helles Grau mit weißen Flächen. Dunkel: Graphit mit etwas helleren Flächen. Akzent: Apple-Grün.
+/// Hell: helles Grau mit weißen Flächen. Dunkel: Graphit mit etwas helleren Flächen. Akzent: Systemfarbe des Macs.
 enum Theme {
     static let hintergrund = Color(hell: 0xF5F5F7, dunkel: 0x1E1E1E)
     static let flaeche = Color(hell: 0xFFFFFF, dunkel: 0x2A2A2C)
@@ -33,13 +33,14 @@ enum Theme {
     static let gedaempft = Color(hell: 0x6E6E73, dunkel: 0x98989D)
     static let leise = Color(hell: 0x86868B, dunkel: 0x8D8D92)
 
-    /// Apple-Grün als Fläche (Knöpfe, Auswahl, Schalter) – Text darauf immer `aufAkzent`.
-    /// Etwas kräftiger als das reine Systemgrün, damit weiße Schrift darauf lesbar bleibt.
-    static let akzent = Color(hell: 0x28A745, dunkel: 0x2DB84F)
+    /// Akzentfarbe aus den Systemeinstellungen des Macs (wie bei Apple-Apps) – passt sich Hell/Dunkel selbst an.
+    /// Als Fläche (Knöpfe, Auswahl, „heute“) – Text darauf immer `aufAkzent`.
+    static let akzent = Color(nsColor: .controlAccentColor)
     static let aufAkzent = Color(hell: 0xFFFFFF, dunkel: 0xFFFFFF)
-    /// Grün als Schrift – im Hellmodus dunkler, damit es auf Weiß lesbar bleibt.
-    static let akzentText = Color(hell: 0x248A3D, dunkel: 0x30D158)
-    static let heroVerlauf = Color(hell: 0xEAF7EE, dunkel: 0x1F3324)
+    /// Akzent als Schrift.
+    static let akzentText = Color(nsColor: .controlAccentColor)
+    /// Leichter Schimmer oben rechts in der großen Übersichtskarte.
+    static let heroVerlauf = Color(nsColor: .controlAccentColor).opacity(0.10)
 
     // Systemfarben von Apple (Hell / Dunkel).
     static let einnahmen = Color(hell: 0x0A9396, dunkel: 0x40CBE0)

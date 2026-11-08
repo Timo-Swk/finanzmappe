@@ -63,7 +63,7 @@ struct VerlaufView: View {
                 "Einnahmen": Theme.einnahmen,
                 "Ausgaben": Theme.fixkosten,
                 "Sparen": Theme.sparen,
-                "Frei": Theme.akzentText,
+                "Frei": Theme.neutral,
             ])
             .chartLegend(position: .bottom)
             .frame(height: 240)

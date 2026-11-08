@@ -130,7 +130,7 @@ private struct HeroKarte: View {
                     Text(k.frei.euro)
                         .font(.zahl(60))
                         .monospacedDigit()
-                        .foregroundStyle(k.frei >= 0 ? Theme.akzentText : Theme.fehler)
+                        .foregroundStyle(k.frei >= 0 ? Theme.text : Theme.fehler)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Text(k.frei >= 0
@@ -147,7 +147,7 @@ private struct HeroKarte: View {
                 FlussSegment(id: "fix", titel: "Fixkosten", betrag: k.fixkosten, farbe: Theme.fixkosten),
                 FlussSegment(id: "rueck", titel: "Rücklagen", betrag: k.ruecklagen, farbe: Theme.ruecklagen),
                 FlussSegment(id: "spar", titel: "Sparen", betrag: k.sparen, farbe: Theme.sparen),
-                FlussSegment(id: "frei", titel: "Frei", betrag: max(k.frei, 0), farbe: Theme.akzent),
+                FlussSegment(id: "frei", titel: "Frei", betrag: max(k.frei, 0), farbe: Theme.spur),
             ])
             HStack(spacing: 8) {
                 Chip(text: "Fixkosten \(k.fixkosten.euro)", farbe: Theme.fixkosten)
@@ -194,7 +194,7 @@ private struct AusblickZeilen: View {
                             auswahl = .kalender
                         }
                     } else {
-                        zeile(symbol: "checkmark.circle.fill", farbe: Theme.akzentText,
+                        zeile(symbol: "checkmark.circle.fill", farbe: Theme.einnahmen,
                               text: "\(kontoName) reicht für alle Jahreszahlungen",
                               wert: p.stand(amEndeVon: jetzt).map { "Ende \(Monate.name(Monate.heute().monat)) ≈ \($0.euroGerundet)" },
                               hilfe: "Gerechnet ab deinem letzten \(kontoName)-Stand mit allen Rücklagen und Jahreszahlungen.") {

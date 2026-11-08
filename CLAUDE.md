@@ -14,14 +14,14 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
   neue Felder mit `decodeIfPresent` und Standardwert. Nie Felder umbenennen.
 - Swift-5-Sprachmodus (`swift-tools-version: 5.9`). Kein Xcode-Projekt, nur `Package.swift`.
 - Farben/Schriften nur über `Theme` (Design/Theme.swift); jede Farbe hat Hell- und Dunkel-Variante.
-  Seit v3.0 Apple-Stil (siehe unten): Systemfarben, Akzent Apple-Grün, Text in System-Schriftstilen
+  Seit v3.0 Apple-Stil (siehe unten): Systemfarben, Akzent = Systemfarbe des Macs, Text in System-Schriftstilen
   (`.body`, `.callout`, `.headline` …), `Font.zahl` (SF Rounded) nur für große Beträge, Standardknöpfe
   (`.borderedProminent`/`.bordered`/`.link`) – keine eigenen Knopfstile mehr.
 
 ## Aufbau
 
-- `App/` – Einstieg (`FinanzmappeApp`: Fenster + Menüleiste + Befehle), `RootView` mit Seitenleiste, Willkommen.
-  Seitenleiste (Okt. 2026 vereinfacht, **nicht wieder aufblähen**): Übersicht, Fälligkeiten, Posten (Reiter
+- `App/` – Einstieg (`FinanzmappeApp`: Fenster + Menüleiste + Befehle), `RootView` mit Bereichs-Reitern oben, Willkommen.
+  Bereiche (Okt. 2026 vereinfacht, **nicht wieder aufblähen**; seit v3.0 Reiter statt Seitenleiste): Übersicht, Fälligkeiten, Posten (Reiter
   Einnahmen/Ausgaben/Sparen, `@AppStorage("postenReiter")`), Ziele (ohne Szenario-Rechner), Verlauf. Einstellungen seit v3.0 als
   eigenes Fenster (⌘,).
   Monatsabschluss ist ein Blatt (`MonatsabschlussBlatt`, Notification `.monatAbschliessen`), kein Bereich.
@@ -236,20 +236,26 @@ Timo wollte eine ehrliche Bewertung der Oberfläche und hat dann alle drei Vorsc
 
 ## Apple-Stil (v3.0, 08.11.2026)
 
-Timo wollte die Oberfläche „mehr im Apple-Design“ und hat alle fünf Vorschläge beauftragt, Akzentfarbe **Apple-Grün** (gewählt statt Limette/Systemfarbe):
-- **Echte Seitenleiste + Fensterleiste**: `NavigationSplitView` mit `List(.sidebar)`, normales Fenster mit `.windowToolbarStyle(.unified)`
-  (kein `hiddenTitleBar` mehr). `Seite` setzt `navigationTitle(titel)`/`navigationSubtitle(kopf)` und legt `aktionen` in die
-  Fensterleiste (`ToolbarItemGroup(.primaryAction)`): „+“ = `NeuerPostenKnopf`, Fälligkeiten = `MonatsUmschalter` (`ControlGroup`
-  „‹ Heute ›“), Ziele = „Neues Ziel“. Update-Karte unten in der Seitenleiste (`safeAreaInset`).
+Timo wollte die Oberfläche „mehr im Apple-Design“ (Liquid Glass, er nutzt macOS 26/27) und hat alle fünf Vorschläge beauftragt.
+Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überholt“) und **kein Apple-Grün** – beides nicht wieder einführen.
+- **Reiter statt Seitenleiste**: `NavigationStack` mit `BereichsReiter` (segmentierter Picker, `ToolbarItem(.principal)`) oben mittig
+  in der Fensterleiste; ⌘1–⌘5 über `Bereich.reiter` (Befehle → `.zeigeBereich`). Normales Fenster mit `.windowToolbarStyle(.unified)`,
+  gebaut mit Xcode 26 → Fensterleiste/Knöpfe bekommen Liquid Glass automatisch (Inhalte bewusst ohne Glas). `Seite` setzt
+  `navigationTitle(titel)`/`navigationSubtitle(kopf)` und legt `aktionen` in die Fensterleiste (`.primaryAction`): „+“ =
+  `NeuerPostenKnopf`, Fälligkeiten = `MonatsUmschalter` (`ControlGroup` „‹ Heute ›“), Ziele = „Neues Ziel“. Update = `UpdateKnopf` links oben.
+  Achtung: `.dropDestination` nie um eine `List(selection:)` legen – schluckt die Klicks (Fehler in 3.0.0).
 - **Farben**: `Theme` mit Apple-Systemwerten (Hintergrund #F5F5F7/#1E1E1E, Flächen weiß/#2A2A2C, Kategorien in Systemfarben).
-  `Theme.akzent` ist etwas kräftiger als Systemgrün, damit weiße Schrift lesbar bleibt; `.tint(Theme.akzent)` ganz außen in
-  `RootView` (damit Blätter es erben), in Menüleiste und Einstellungen. `IconBadge` = farbiges Quadrat mit weißem Symbol wie in den Systemeinstellungen.
+  Akzent = **Systemfarbe des Macs** (`NSColor.controlAccentColor`, `Theme.akzent`/`akzentText`). Großer freier Betrag in
+  `Theme.text`, „Frei“ im Balken als leere Spur. `IconBadge` = farbiges Quadrat mit weißem Symbol wie in den Systemeinstellungen.
 - **Listen statt Karten**: `ListenAbschnitt` (Überschrift über der Fläche, Zeilen mit Trennlinien, `hoverHervorhebung()`) für Posten
   (je Kategorie, Beendet) und Verlauf-Monate; „Gerade wichtig“ und Tagesdetail mit Trennlinien. Rechtsklick auf jede Zeile, die den
-  Editor öffnet (`oeffnetEditor` bringt „Bearbeiten …“ mit). Karten: Radius 12, Haarlinie statt Rand. Kalender: heute = grüner Kreis.
-- **Einstellungen als eigenes Fenster** (`Settings`-Szene, ⌘,) statt Seitenleisten-Eintrag; `Bereich.daten` bleibt im Enum, eine
-  Auswahl davon öffnet per `openSettings` das Fenster.
+  Editor öffnet (`oeffnetEditor` bringt „Bearbeiten …“ mit). Karten: Radius 12, Haarlinie statt Rand. Kalender: heute = Kreis in Akzentfarbe.
+- **Einstellungen als eigenes Fenster** (`Settings`-Szene, ⌘,); `Bereich.daten` bleibt im Enum, eine Auswahl davon öffnet per
+  `openSettings` das Fenster.
 - „Gerade wichtig“-Knöpfe `.bordered` (ruhig), Hauptaktionen in Blättern/Menüleiste `.borderedProminent`.
+- **Hilfe** (v3.1, Timo: „Hilfe-Knopf oben soll sinnvolle Tipps geben“): Hilfe-Menü → „Finanzmappe-Hilfe“ (⌘?) öffnet das Fenster
+  `HilfeView` (Window-Szene `hilfe`, Ansichten/HilfeView.swift) mit kurzen Tipps je Thema. **Bei neuen Funktionen oder geänderten
+  Abläufen die Tipps dort mitpflegen.**
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

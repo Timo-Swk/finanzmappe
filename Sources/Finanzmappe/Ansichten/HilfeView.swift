@@ -1,0 +1,129 @@
+import SwiftUI
+
+/// Ein Thema in der Hilfe: kurze, praktische Tipps statt Handbuch.
+private struct HilfeThema: Identifiable {
+    let symbol: String
+    let farbe: Color
+    let titel: String
+    /// Einzelne Tipps – **fett** und `Code` gehen (Markdown).
+    let tipps: [String]
+    var id: String { titel }
+}
+
+/// „Finanzmappe-Hilfe“ aus dem Hilfe-Menü (⌘?): die wichtigsten Abläufe auf einen Blick.
+struct HilfeView: View {
+    private let themen: [HilfeThema] = [
+        HilfeThema(symbol: "list.bullet.rectangle", farbe: Theme.fixkosten, titel: "Posten anlegen", tipps: [
+            "Alles, was regelmäßig kommt oder geht, ist ein **Posten**: Einnahmen, Ausgaben und Sparen.",
+            "Neuer Posten: **+** oben rechts oder **⌘N**.",
+            "Jahres-, Quartals- und Einmalzahlungen gibst du mit ihrem **echten Betrag** ein – die App rechnet sie auf den Monat um und plant die Rücklage dafür.",
+            "Klick auf eine Zeile öffnet den Posten. **Rechtsklick** bietet „Neuer Betrag ab …“, „Duplizieren“ und „Löschen“.",
+            "Ändert sich ein Preis, nimm **„Neuer Betrag ab …“** statt den Betrag zu überschreiben – so bleiben frühere Monate richtig.",
+        ]),
+        HilfeThema(symbol: "text.cursor", farbe: Theme.sparen, titel: "Schnelleingabe in einer Zeile", tipps: [
+            "Im „Neuer Posten“-Fenster und in der Menüleiste kannst du einfach losschreiben, zum Beispiel:",
+            "`Netflix 13,99 monatlich am 15.`",
+            "`Kfz-Versicherung 480 jährlich im März`",
+            "`+ Gehalt 2400 am 30.` – ein **+** am Anfang macht eine Einnahme daraus.",
+            "`Geschenk 50 einmalig 24.12.` – ohne Datum gilt heute.",
+            "Ohne Rhythmus gilt **monatlich**. Enter legt den Posten sofort an; fehlt etwas, öffnet sich der Editor.",
+        ]),
+        HilfeThema(symbol: "square.grid.2x2", farbe: Theme.einnahmen, titel: "Übersicht und „Gerade wichtig“", tipps: [
+            "**Frei verfügbar** ist, was nach Fixkosten, Rücklagen und Sparen vom Einkommen übrig bleibt.",
+            "**Gerade wichtig** zeigt nur, was jetzt ansteht – meist mit einem Klick erledigt. „Nein danke“ blendet einen Vorschlag aus.",
+            "Steht nichts an, verschwindet die Karte ganz. Dann ist alles im Lot.",
+        ]),
+        HilfeThema(symbol: "checkmark.seal", farbe: Theme.ruecklagen, titel: "Monatsabschluss", tipps: [
+            "Einmal im Monat, am besten **kurz vor dem Gehalt**: Trag den Kontostand ein, den deine Banking-App **jetzt** zeigt. Die App rechnet selbst aufs Monatsende um.",
+            "Mit einem **Puffer** (Einstellungen → Girokonto) verteilt sie, was darüber liegt, auf deine Ziele.",
+            "Ziehst du dabei den Kontoauszug hinein, wird die Rechnung genau.",
+            "Vergisst du den Abschluss, erledigt die App ihn nach \(Store.autoAbschlussTage) Tagen selbst.",
+        ]),
+        HilfeThema(symbol: "tray.and.arrow.down", farbe: Theme.fixkosten, titel: "Kontoauszug einlesen", tipps: [
+            "Sparkasse: Umsätze → Exportieren → **„Excel (CSV-CAMT V2)“**. Andere Banken gehen meist auch.",
+            "Die Datei einfach **ins Fenster ziehen** – oder im Monatsabschluss bzw. über Ablage → „Kontoauszug einlesen …“.",
+            "Die App hakt gefundene Abbuchungen in den Fälligkeiten ab (✓) und meldet neue Beträge, fehlende Abbuchungen und Zahlungen, die noch nicht eingeplant sind.",
+            "Die Umsätze bleiben nur in deiner Finanzmappe-Datei auf diesem Mac.",
+        ]),
+        HilfeThema(symbol: "banknote", farbe: Theme.ruecklagen, titel: "Rücklagenkonto", tipps: [
+            "Für Jahres- und Quartalszahlungen legst du jeden Monat etwas aufs Rücklagenkonto (z. B. Tagesgeld) – am einfachsten per Dauerauftrag.",
+            "Mit dem Stand aus dem Monatsabschluss prüft die App, ob das Geld für alle anstehenden Zahlungen reicht, und schlägt sonst eine Lösung vor.",
+        ]),
+        HilfeThema(symbol: "target", farbe: Theme.sparen, titel: "Ziele und Wünsche", tipps: [
+            "Verknüpfst du ein Ziel mit einem **Sparposten**, wächst es jeden Monat von selbst.",
+            "Mit **„Bis wann?“** rechnet die App die nötige Rate aus und schlägt sie dir vor.",
+            "Ein Ziel ohne Termin und ohne Rate ist ein **Wunsch**: Er bekommt beim Monatsabschluss etwas vom übrigen Geld.",
+        ]),
+        HilfeThema(symbol: "calendar", farbe: Theme.abos, titel: "Fälligkeiten", tipps: [
+            "Der Monatskalender zeigt, wann was abgebucht wird. Mit **‹ Heute ›** oben blätterst du durch die Monate.",
+            "Ein Klick auf einen Tag zeigt die Zahlungen daneben; ✓ heißt: im Kontoauszug gefunden.",
+            "Unten siehst du die großen Zahlungen der nächsten 12 Monate.",
+        ]),
+        HilfeThema(symbol: "keyboard", farbe: Theme.neutral, titel: "Tastenkürzel", tipps: [
+            "**⌘N** Neuer Posten",
+            "**⌘1** bis **⌘5** Übersicht, Fälligkeiten, Posten, Ziele, Verlauf",
+            "**⌘Z** / **⇧⌘Z** Rückgängig / Wiederholen – gilt auch fürs Löschen und übernommene Vorschläge",
+            "**⌘,** Einstellungen",
+            "**⌘?** Diese Hilfe",
+        ]),
+        HilfeThema(symbol: "externaldrive", farbe: Theme.neutral, titel: "Daten, Sicherung und Updates", tipps: [
+            "Deine Daten liegen nur auf diesem Mac im Ordner **Dokumente/Finanzmappe**. Jeden Tag entsteht automatisch eine Sicherung.",
+            "Sichern, Importieren und den Speicherort ändern kannst du in den **Einstellungen (⌘,)**.",
+            "Gibt es eine neue Version, erscheint oben links ein **Update**-Knopf.",
+        ]),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 14) {
+                    Logo(groesse: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Tipps zur Finanzmappe")
+                            .font(.title2.weight(.semibold))
+                        Text("Die App nimmt dir das meiste ab – hier steht, wie du sie am besten fütterst.")
+                            .font(.callout)
+                            .foregroundStyle(Theme.gedaempft)
+                    }
+                }
+                .padding(.bottom, 4)
+                ForEach(themen) { thema in
+                    Karte(polsterung: 16) {
+                        HStack(spacing: 10) {
+                            IconBadge(symbol: thema.symbol, farbe: thema.farbe, groesse: 26)
+                            Text(thema.titel)
+                                .font(.headline)
+                        }
+                        VStack(alignment: .leading, spacing: 7) {
+                            ForEach(thema.tipps, id: \.self) { tipp in
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text("•")
+                                        .foregroundStyle(Theme.leise)
+                                    Text(LocalizedStringKey(tipp))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .font(.body)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(24)
+            .textSelection(.enabled)
+        }
+        .background(Theme.hintergrund)
+        .frame(minWidth: 520, minHeight: 480)
+    }
+}
+
+/// Eintrag im Hilfe-Menü – als eigene Ansicht, weil Befehle sonst kein Fenster öffnen können.
+struct HilfeMenueKnopf: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Finanzmappe-Hilfe") {
+            openWindow(id: "hilfe")
+        }
+        .keyboardShortcut("?", modifiers: .command)
+    }
+}
