@@ -49,40 +49,48 @@ private struct ZielKarte: View {
     var body: some View {
         let betrag = ziel.ziel(bei: k)
         let monate = ziel.monateBisZiel(bei: k)
-        Karte(polsterung: 20) {
-            HStack(spacing: 14) {
-                IconBadge(symbol: ziel.symbol, farbe: Theme.sparen, groesse: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(ziel.name)
-                        .font(.title3.weight(.semibold))
-                    Text((ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
-                         + (ziel.bisIndex.map { " · bis \(Monate.titel(index: $0))" } ?? "")
-                         + (ziel.postenID != nil || ziel.monatlich >= 0.01 ? " · aktualisiert sich selbst"
-                            : ziel.istWunsch ? " · aus dem Übrigen" : ""))
-                        .font(.callout)
-                        .foregroundStyle(Theme.gedaempft)
+        // Die ganze Karte ist der Knopf zum Bearbeiten (wie bei Apple) – kein eigener „Bearbeiten“-Knopf, der den Namen quetscht.
+        Button(action: bearbeiten) {
+            Karte(polsterung: 20) {
+                HStack(spacing: 14) {
+                    IconBadge(symbol: ziel.symbol, farbe: Theme.sparen, groesse: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ziel.name)
+                            .font(.title3.weight(.semibold))
+                        Text((ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
+                             + (ziel.bisIndex.map { " · bis \(Monate.titel(index: $0))" } ?? "")
+                             + (ziel.postenID != nil || ziel.monatlich >= 0.01 ? " · aktualisiert sich selbst"
+                                : ziel.istWunsch ? " · aus dem Übrigen" : ""))
+                            .font(.callout)
+                            .foregroundStyle(Theme.gedaempft)
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer()
-                Button("Bearbeiten", action: bearbeiten)
-                    .buttonStyle(.bordered)
-            }
-            HStack(alignment: .firstTextBaseline) {
-                Text(ziel.stand.euroGerundet)
-                    .font(.zahl(26))
-                    .monospacedDigit()
-                Text("von \(betrag.euroGerundet)")
-                    .font(.body)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(ziel.stand.euroGerundet)
+                        .font(.zahl(26))
+                        .monospacedDigit()
+                    Text("von \(betrag.euroGerundet)")
+                        .font(.body)
+                        .foregroundStyle(Theme.gedaempft)
+                    Spacer()
+                    Text(ziel.anteil(bei: k).prozentGerundet)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.sparen)
+                }
+                Fortschrittsbalken(anteil: ziel.anteil(bei: k), farbe: Theme.sparen)
+                Text(statusText(monate))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
-                Spacer()
-                Text(ziel.anteil(bei: k).prozentGerundet)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.sparen)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Fortschrittsbalken(anteil: ziel.anteil(bei: k), farbe: Theme.sparen)
-            Text(statusText(monate))
-                .font(.callout)
-                .foregroundStyle(Theme.gedaempft)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Bearbeiten …", action: bearbeiten)
+        }
+        .help("Zum Bearbeiten klicken")
     }
 
     private func statusText(_ monate: Int?) -> String {

@@ -38,7 +38,7 @@ struct KalenderView: View {
                 TagesDetail(jahr: ym.jahr, monat: ym.monat,
                             tag: tagAuswahl(ym: ym, buchungen: buchungen),
                             buchungen: buchungen)
-                    .frame(width: 320)
+                    .frame(width: 340)
             }
             Jahresvorschau()
         }
@@ -215,27 +215,29 @@ private struct TagesDetail: View {
                     }
                     HStack(spacing: 12) {
                         IconBadge(symbol: b.posten.kategorie.symbol, farbe: b.posten.kategorie.farbe, groesse: 26)
-                        Text(b.posten.anzeigeName)
-                            .font(.body)
-                            .lineLimit(1)
-                        if let u = store.abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) {
-                            // Gefunden im Kontoauszug: Haken mit Buchungstag (und Betrag, falls er abweicht).
-                            HStack(spacing: 3) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.callout)
-                                    .foregroundStyle(Theme.einnahmen)
-                                Text(Tage.text(u.tagNummer)
-                                     + (abs(abs(u.betrag) - b.betrag) >= 0.005 ? " · " + abs(u.betrag).euro : ""))
+                        // Name oben, Haken aus dem Kontoauszug darunter – so bleibt für den Namen die ganze Breite.
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(b.posten.anzeigeName)
+                                .font(.body)
+                                .lineLimit(1)
+                            if let u = store.abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) {
+                                // Gefunden im Kontoauszug: Haken mit Buchungstag (und Betrag, falls er abweicht).
+                                Label(Tage.text(u.tagNummer)
+                                      + (abs(abs(u.betrag) - b.betrag) >= 0.005 ? " · " + abs(u.betrag).euro : "")
+                                      + " abgebucht",
+                                      systemImage: "checkmark.circle.fill")
                                     .font(.subheadline)
                                     .foregroundStyle(Theme.gedaempft)
+                                    .labelStyle(HakenLabelStil())
                                     .lineLimit(1)
-                                    .fixedSize()
                             }
                         }
-                        Spacer()
+                        Spacer(minLength: 8)
                         Text((b.istEinnahme ? "+ " : "") + b.betrag.euro)
                             .font(.body.weight(.semibold))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundStyle(b.istEinnahme ? Theme.einnahmen : Theme.text)
                     }
                     .oeffnetEditor(fuer: b.posten.id)
@@ -258,6 +260,17 @@ private struct TagesDetail: View {
                 .padding(12)
                 .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
+        }
+    }
+}
+
+/// Grüner Haken vor dem Text, etwas enger als der Standard.
+private struct HakenLabelStil: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon
+                .foregroundStyle(Theme.einnahmen)
+            configuration.title
         }
     }
 }
