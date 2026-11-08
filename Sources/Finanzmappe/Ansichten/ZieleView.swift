@@ -7,13 +7,6 @@ struct ZieleView: View {
     var body: some View {
         let k = store.kennzahlen
         Seite(kopf: "Ziele", titel: "Deine Sparziele") {
-            Button {
-                bearbeiten = Sparziel(name: "", symbol: "target", zielbetrag: 1000)
-            } label: {
-                Label("Neues Ziel", systemImage: "plus")
-            }
-            .help("Neues Sparziel")
-        } inhalt: {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
                 ForEach(store.daten.ziele) { ziel in
                     let aktuell = store.aktuell(ziel)

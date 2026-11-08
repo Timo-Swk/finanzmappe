@@ -2,10 +2,10 @@ import SwiftUI
 
 // MARK: - Seite
 
-/// Rahmen für jede Ansicht: Titel und Aktionen stehen wie bei Mac-Apps üblich in der Fensterleiste,
-/// darunter scrollt der Inhalt.
+/// Rahmen für jede Ansicht: großer Titel mit optionalen Aktionen, darunter scrollender Inhalt.
+/// Bewusst nichts in der Fensterleiste – die bleibt beim Wechsel der Reiter gleich und ruckelt so nicht.
 struct Seite<Aktionen: View, Inhalt: View>: View {
-    /// Zweite Zeile in der Fensterleiste (z. B. Bereich oder Begrüßung).
+    /// Kleine Zeile über dem Titel (z. B. Bereich oder Begrüßung).
     let kopf: String
     let titel: String
     @ViewBuilder var aktionen: Aktionen
@@ -14,22 +14,39 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // Passt der Titel nicht neben die Knöpfe, rutschen die Knöpfe darunter.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .bottom, spacing: 16) {
+                        titelBlock
+                        Spacer(minLength: 16)
+                        aktionen
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        titelBlock
+                        aktionen
+                    }
+                }
                 inhalt
             }
             .padding(.horizontal, 24)
-            .padding(.top, 20)
+            .padding(.top, 18)
             .padding(.bottom, 32)
             .frame(maxWidth: 1240, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.automatic)
         .background(Theme.hintergrund)
-        .navigationTitle(titel)
-        .navigationSubtitle(kopf)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                aktionen
-            }
+    }
+
+    private var titelBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(kopf)
+                .font(.callout)
+                .foregroundStyle(Theme.gedaempft)
+            Text(titel)
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
         }
     }
 }

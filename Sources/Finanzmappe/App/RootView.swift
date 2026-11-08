@@ -92,10 +92,15 @@ struct RootView: View {
                                 .allowsHitTesting(false)
                             }
                         }
+                        // Die Fensterleiste ist für alle Bereiche gleich (Reiter in der Mitte, „+“ rechts) –
+                        // ändert sie sich beim Wechsel, springt die Reiter-Animation.
+                        .navigationTitle("Finanzmappe")
                         .toolbar {
-                            // Die Bereiche als Reiter oben in der Mitte der Fensterleiste.
                             ToolbarItem(placement: .principal) {
                                 BereichsReiter(auswahl: $auswahl)
+                            }
+                            ToolbarItem(placement: .primaryAction) {
+                                NeuerPostenKnopf()
                             }
                             if updater.updateVerfuegbar {
                                 ToolbarItem(placement: .navigation) {
@@ -103,6 +108,7 @@ struct RootView: View {
                                 }
                             }
                         }
+                        .ohneFenstertitel()
                 }
             }
         }
@@ -253,11 +259,15 @@ private struct RueckgaengigLeiste: View {
 // MARK: - Reiter
 
 /// Die fünf Bereiche als Reiter in der Fensterleiste (Einstellungen haben ihr eigenes Fenster).
+/// Der Reiter springt sofort um; der Inhalt wechselt erst, wenn die Glas-Animation durch ist –
+/// sonst bremst der Aufbau der neuen Seite die Animation mittendrin aus.
 struct BereichsReiter: View {
     @Binding var auswahl: Bereich
+    @State private var gezeigt: Bereich = .uebersicht
+    @State private var wechsel: Task<Void, Never>?
 
     var body: some View {
-        Picker("Bereich", selection: $auswahl) {
+        Picker("Bereich", selection: $gezeigt) {
             ForEach(Bereich.reiter) { b in
                 Text(b.titel).tag(b)
             }
@@ -266,6 +276,32 @@ struct BereichsReiter: View {
         .labelsHidden()
         .fixedSize()
         .help("Bereich wechseln (⌘1 bis ⌘5)")
+        .onAppear { gezeigt = auswahl }
+        .onChange(of: gezeigt) { _, neu in
+            guard neu != auswahl else { return }
+            wechsel?.cancel()
+            wechsel = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(220))
+                guard !Task.isCancelled else { return }
+                auswahl = neu
+            }
+        }
+        // Wechsel von außen (Hinweise, ⌘1–⌘5, Menüleiste): Reiter nachziehen.
+        .onChange(of: auswahl) { _, neu in
+            if gezeigt != neu, Bereich.reiter.contains(neu) { gezeigt = neu }
+        }
+    }
+}
+
+extension View {
+    /// Ab macOS 15 ohne Titel in der Fensterleiste – die Reiter sagen schon, wo man ist.
+    @ViewBuilder
+    func ohneFenstertitel() -> some View {
+        if #available(macOS 15.0, *) {
+            self.toolbar(removing: .title)
+        } else {
+            self
+        }
     }
 }
 

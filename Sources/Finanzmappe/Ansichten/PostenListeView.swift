@@ -36,8 +36,6 @@ struct PostenListeView: View {
     var body: some View {
         let k = store.kennzahlen
         Seite(kopf: "Posten", titel: art.titel) {
-            NeuerPostenKnopf()
-        } inhalt: {
             Picker("Art", selection: $art) {
                 ForEach(PostenArt.allCases) { a in
                     Text("\(a.titel) · \(store.posten(art: a).filter { !$0.istAbgelaufenHeute }.count)").tag(a)

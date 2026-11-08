@@ -8,8 +8,6 @@ struct UebersichtView: View {
     var body: some View {
         let heute = Monate.heute()
         Seite(kopf: Monate.begruessung(), titel: Monate.titel(jahr: heute.jahr, monat: heute.monat)) {
-            NeuerPostenKnopf()
-        } inhalt: {
             GeradeWichtigKarte(auswahl: $auswahl)
             HeroKarte(auswahl: $auswahl)
             NaechsteKarte(auswahl: $auswahl)
