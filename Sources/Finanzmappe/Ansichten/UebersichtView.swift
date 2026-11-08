@@ -3,16 +3,21 @@ import Charts
 
 struct UebersichtView: View {
     @Environment(Store.self) private var store
-    @Binding var auswahl: Bereich
 
     var body: some View {
         let heute = Monate.heute()
         Seite(kopf: Monate.begruessung(), titel: Monate.titel(jahr: heute.jahr, monat: heute.monat)) {
-            GeradeWichtigKarte(auswahl: $auswahl)
-            HeroKarte(auswahl: $auswahl)
-            NaechsteKarte(auswahl: $auswahl)
+            GeradeWichtigKarte()
+            HeroKarte()
+            NaechsteKarte()
         }
     }
+}
+
+/// Wechselt im Hauptfenster den Bereich. Bewusst über die Notification statt über eine Bindung: So hängt die Übersicht
+/// nicht an der Reiter-Auswahl und muss beim Reiterwechsel nicht neu rechnen (sonst ruckelt die Reiter-Animation).
+private func zeigeBereich(_ b: Bereich) {
+    NotificationCenter.default.post(name: .zeigeBereich, object: b)
 }
 
 // MARK: - Gerade wichtig
@@ -20,14 +25,11 @@ struct UebersichtView: View {
 /// Alle Hinweise an einer Stelle, nach Dringlichkeit sortiert – höchstens drei sichtbar.
 /// Verschwindet ganz, wenn nichts ansteht. Die Hinweise selbst rechnet `GeradeWichtig`.
 private struct GeradeWichtigKarte: View {
-    @Binding var auswahl: Bereich
     private var wichtig = GeradeWichtig()
     @State private var alleZeigen = false
     @State private var zeigeAboCheck = false
 
-    init(auswahl: Binding<Bereich>) {
-        _auswahl = auswahl
-    }
+    init() {}
 
     var body: some View {
         let liste = wichtig.hinweise(gehe: gehe)
@@ -93,12 +95,12 @@ private struct GeradeWichtigKarte: View {
     private func gehe(_ ziel: HinweisZiel) {
         switch ziel {
         case .bereich(let b):
-            auswahl = b
+            zeigeBereich(b)
         case .posten(let id):
             NotificationCenter.default.post(name: .bearbeitePosten, object: id)
         case .postenListe(let art):
             UserDefaults.standard.set(art.rawValue, forKey: "postenReiter")
-            auswahl = .posten
+            zeigeBereich(.posten)
         case .abschluss(let schluessel):
             NotificationCenter.default.post(name: .monatAbschliessen, object: schluessel)
         case .aboCheck:
@@ -111,7 +113,6 @@ private struct GeradeWichtigKarte: View {
 
 private struct HeroKarte: View {
     @Environment(Store.self) private var store
-    @Binding var auswahl: Bereich
 
     var body: some View {
         let k = store.kennzahlen
@@ -153,7 +154,7 @@ private struct HeroKarte: View {
                 Chip(text: "Sparen \(k.sparen.euro)", farbe: Theme.sparen)
                 // „Frei“ steht groß darüber – der Rest im Balken braucht keine eigene Beschriftung.
             }
-            AusblickZeilen(auswahl: $auswahl)
+            AusblickZeilen()
         }
     }
 }
@@ -164,7 +165,6 @@ private struct HeroKarte: View {
 /// in „Gerade wichtig“ – hier nicht noch einmal (nur, wenn er dort mit „Nein danke“ ausgeblendet wurde).
 private struct AusblickZeilen: View {
     @Environment(Store.self) private var store
-    @Binding var auswahl: Bereich
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
     @AppStorage("einrichtungUebersprungen") private var uebersprungenText = ""
@@ -189,14 +189,14 @@ private struct AusblickZeilen: View {
                               text: "\(kontoName) reicht im \(Monate.titel(index: e.index)) nicht",
                               wert: "\((-e.stand).euroGerundet) fehlen",
                               hilfe: "Gerechnet ab deinem letzten \(kontoName)-Stand mit allen Rücklagen und Jahreszahlungen.") {
-                            auswahl = .kalender
+                            zeigeBereich(.kalender)
                         }
                     } else {
                         zeile(symbol: "checkmark.circle.fill", farbe: Theme.einnahmen,
                               text: "\(kontoName) reicht für alle Jahreszahlungen",
                               wert: p.stand(amEndeVon: jetzt).map { "Ende \(Monate.name(Monate.heute().monat)) ≈ \($0.euroGerundet)" },
                               hilfe: "Gerechnet ab deinem letzten \(kontoName)-Stand mit allen Rücklagen und Jahreszahlungen.") {
-                            auswahl = .kalender
+                            zeigeBereich(.kalender)
                         }
                     }
                 }
@@ -275,7 +275,6 @@ struct MonatsStand {
 
 private struct NaechsteKarte: View {
     @Environment(Store.self) private var store
-    @Binding var auswahl: Bereich
 
     var body: some View {
         let alle = store.daten.posten.naechsteBuchungen()
@@ -286,7 +285,7 @@ private struct NaechsteKarte: View {
                 Text("Als Nächstes")
                     .font(.headline)
                 Spacer()
-                Button("Alle Fälligkeiten") { auswahl = .kalender }
+                Button("Alle Fälligkeiten") { zeigeBereich(.kalender) }
                     .buttonStyle(.link)
             }
             let stand = MonatsStand(store: store)

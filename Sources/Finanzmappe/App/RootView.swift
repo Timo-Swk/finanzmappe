@@ -210,7 +210,7 @@ struct RootView: View {
     /// Nebenbei bleibt z. B. der gewählte Monat in den Fälligkeiten erhalten.
     private var inhalt: some View {
         ZStack {
-            seite(.uebersicht) { UebersichtView(auswahl: $auswahl) }
+            seite(.uebersicht) { UebersichtView() }
             seite(.kalender) { KalenderView() }
             seite(.posten) { PostenListeView() }
             seite(.ziele) { ZieleView() }
