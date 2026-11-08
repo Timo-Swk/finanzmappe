@@ -216,6 +216,8 @@ struct RootView: View {
             seite(.ziele) { ZieleView() }
             seite(.verlauf) { VerlaufView() }
         }
+        // Weicher Übergang: alte Seite blendet aus, neue ein – zeitgleich mit dem Gleiten der Reiter-Markierung.
+        .animation(.easeInOut(duration: 0.22), value: auswahl)
     }
 
     private func seite<V: View>(_ b: Bereich, @ViewBuilder _ ansicht: () -> V) -> some View {

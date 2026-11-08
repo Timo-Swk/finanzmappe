@@ -246,6 +246,8 @@ Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überho
   groß im Inhalt (`Seite`: `kopf` klein darüber, `aktionen` daneben, z. B. `MonatsUmschalter` „‹ Heute ›“ in Fälligkeiten).
   Alle fünf Bereiche bleiben in `RootView.inhalt` (ZStack) aufgebaut, nur der gewählte ist sichtbar: Laut Timos Bildschirmvideo
   wartete die Reiter-Animation sonst ~0,5 s, bis die neue Seite gebaut war (Verzögern half nicht).
+  Seiten bekommen deshalb **keine Bindung an `auswahl`** (Übersicht wechselt per `.zeigeBereich`-Notification), sonst rechnen sie
+  bei jedem Reiterwechsel neu (3.1.3 ruckelte so). Wechsel = Überblenden (0,22 s), passend zum Gleiten der Markierung.
   Achtung: `.dropDestination` nie um eine `List(selection:)` legen – schluckt die Klicks (Fehler in 3.0.0).
 - **Farben**: `Theme` mit Apple-Systemwerten (Hintergrund #F5F5F7/#1E1E1E, Flächen weiß/#2A2A2C, Kategorien in Systemfarben).
   Akzent = **Systemfarbe des Macs** (`NSColor.controlAccentColor`, `Theme.akzent`/`akzentText`). **Kein `.tint`** an Fenstern/Blättern:
