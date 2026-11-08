@@ -184,8 +184,6 @@ struct RootView: View {
                                              dauerauftrag: dauerauftrag,
                                              engpass: store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn))
         }
-        // Ganz außen, damit auch Blätter (Editor, Monatsabschluss) die Akzentfarbe bekommen.
-        .tint(Theme.akzent)
     }
 
     private func monatePruefen() {

@@ -97,7 +97,6 @@ struct FinanzmappeApp: App {
 
         Window("Finanzmappe-Hilfe", id: "hilfe") {
             HilfeView()
-                .tint(Theme.akzent)
         }
         .defaultSize(width: 640, height: 760)
 
@@ -106,7 +105,6 @@ struct FinanzmappeApp: App {
             DatenView()
                 .environment(store)
                 .environment(updater)
-                .tint(Theme.akzent)
                 .frame(width: 580, height: 680)
         }
 
@@ -114,7 +112,6 @@ struct FinanzmappeApp: App {
             MenueleistenView()
                 .environment(store)
                 .environment(updater)
-                .tint(Theme.akzent)
         } label: {
             MenueleistenSymbol()
                 .environment(store)

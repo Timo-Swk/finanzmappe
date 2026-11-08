@@ -247,7 +247,8 @@ Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überho
   `BereichsReiter` wechselt den Inhalt erst ~0,2 s nach dem Klick, wenn die Animation durch ist.
   Achtung: `.dropDestination` nie um eine `List(selection:)` legen – schluckt die Klicks (Fehler in 3.0.0).
 - **Farben**: `Theme` mit Apple-Systemwerten (Hintergrund #F5F5F7/#1E1E1E, Flächen weiß/#2A2A2C, Kategorien in Systemfarben).
-  Akzent = **Systemfarbe des Macs** (`NSColor.controlAccentColor`, `Theme.akzent`/`akzentText`). Großer freier Betrag in
+  Akzent = **Systemfarbe des Macs** (`NSColor.controlAccentColor`, `Theme.akzent`/`akzentText`). **Kein `.tint`** an Fenstern/Blättern:
+  das färbt in Formularen alle Auswahlwerte und „Abbrechen“ blau (Timo fand das unschön, 3.1.0). Großer freier Betrag in
   `Theme.text`, „Frei“ im Balken als leere Spur. `IconBadge` = farbiges Quadrat mit weißem Symbol wie in den Systemeinstellungen.
 - **Listen statt Karten**: `ListenAbschnitt` (Überschrift über der Fläche, Zeilen mit Trennlinien, `hoverHervorhebung()`) für Posten
   (je Kategorie, Beendet) und Verlauf-Monate; „Gerade wichtig“ und Tagesdetail mit Trennlinien. Rechtsklick auf jede Zeile, die den
