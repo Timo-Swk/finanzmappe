@@ -78,7 +78,7 @@ struct MonatsabschlussBlatt: View {
                             }
                         } else if Zahl.wert(jetztText) != nil {
                             Text("Der Kontoauszug reicht nicht bis zum Monatsende zurück – trag den Stand vom \(Tage.text(ende)) bitte selbst ein.")
-                                .font(.system(size: 12))
+                                .font(.callout)
                                 .foregroundStyle(Theme.gedaempft)
                             TextField("Girokonto am \(Tage.text(ende)) in €", text: $kontostandText, prompt: Text("z. B. 1.250,00"))
                                 .multilineTextAlignment(.trailing)

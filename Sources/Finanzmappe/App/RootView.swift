@@ -19,7 +19,7 @@ enum Bereich: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
-        case .uebersicht: return "square.grid.2x2.fill"
+        case .uebersicht: return "square.grid.2x2"
         case .kalender: return "calendar"
         case .posten: return "list.bullet.rectangle"
         case .ziele: return "target"
@@ -51,17 +51,16 @@ struct RootView: View {
     @AppStorage("dauerauftragRuecklagen") private var dauerauftrag = 0.0
     @State private var abschluss: AbschlussAuftrag?
     @State private var dateiUeberFenster = false
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Group {
             if store.istLeer && !willkommenErledigt {
                 WillkommenView { willkommenErledigt = true }
             } else {
-                HStack(spacing: 0) {
+                NavigationSplitView {
                     Seitenleiste(auswahl: $auswahl)
-                    Rectangle()
-                        .fill(Theme.rand.opacity(0.6))
-                        .frame(width: 1)
+                } detail: {
                     inhalt
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -75,7 +74,7 @@ struct RootView: View {
                     // Sichtbare Anzeige, solange eine Datei übers Fenster gezogen wird.
                     if dateiUeberFenster {
                         ZStack {
-                            Theme.hintergrund.opacity(0.85)
+                            Rectangle().fill(.regularMaterial)
                             RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
                                 .strokeBorder(Theme.akzentText, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
                                 .padding(24)
@@ -84,7 +83,7 @@ struct RootView: View {
                                     .font(.system(size: 40))
                                     .foregroundStyle(Theme.akzentText)
                                 Text("Kontoauszug hier loslassen")
-                                    .font(.system(size: 20, weight: .semibold))
+                                    .font(.title2.weight(.semibold))
                                     .foregroundStyle(Theme.text)
                                 Text("CSV aus dem Online-Banking – die Umsätze werden mit deinen Posten abgeglichen.")
                                     .foregroundStyle(Theme.gedaempft)
@@ -95,8 +94,13 @@ struct RootView: View {
                 }
             }
         }
-        .background(Theme.hintergrund.ignoresSafeArea())
-        .ignoresSafeArea(.container, edges: .top)
+        // Die Einstellungen haben ein eigenes Fenster (⌘,) – wer dorthin will, landet dort.
+        .onChange(of: auswahl) { alt, neu in
+            if neu == .daten {
+                auswahl = alt == .daten ? .uebersicht : alt
+                openSettings()
+            }
+        }
         .overlay(alignment: .bottom) {
             if let text = store.letzteAenderung {
                 RueckgaengigLeiste(text: text)
@@ -162,6 +166,8 @@ struct RootView: View {
                                              dauerauftrag: dauerauftrag,
                                              engpass: store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn))
         }
+        // Ganz außen, damit auch Blätter (Editor, Monatsabschluss) das Grün bekommen.
+        .tint(Theme.akzent)
     }
 
     private func monatePruefen() {
@@ -207,17 +213,17 @@ private struct RueckgaengigLeiste: View {
             Image(systemName: "trash")
                 .foregroundStyle(Theme.gedaempft)
             Text(text)
-                .font(.system(size: 13, weight: .medium))
+                .font(.body.weight(.medium))
                 .foregroundStyle(Theme.text)
             Button("Rückgängig") {
                 withAnimation { store.rueckgaengig() }
             }
-            .buttonStyle(.akzent)
+            .buttonStyle(.borderedProminent)
             Button {
                 withAnimation { store.letzteAenderung = nil }
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.gedaempft)
             }
             .buttonStyle(.plain)
@@ -226,9 +232,9 @@ private struct RueckgaengigLeiste: View {
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
-        .background(Theme.flaeche, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.rand))
-        .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.rand.opacity(0.8), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
     }
 }
 
@@ -236,61 +242,23 @@ private struct RueckgaengigLeiste: View {
 
 struct Seitenleiste: View {
     @Binding var auswahl: Bereich
-    @Environment(Store.self) private var store
     @Environment(Updater.self) private var updater
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 10) {
-                Logo(groesse: 30)
-                Text("Finanzmappe")
-                    .font(.zahl(16))
-                    .foregroundStyle(Theme.text)
-            }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 18)
-
+        List(selection: Binding<Bereich?>(get: { auswahl }, set: { if let b = $0 { auswahl = b } })) {
             ForEach([Bereich.uebersicht, .kalender, .posten, .ziele, .verlauf]) { b in
-                eintrag(b)
+                Label(b.titel, systemImage: b.symbol)
+                    .tag(b as Bereich?)
             }
-
-            Spacer(minLength: 16)
-
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) {
             if updater.updateVerfuegbar {
                 UpdateKarte()
-                    .padding(.bottom, 10)
+                    .padding(12)
             }
-            eintrag(.daten)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 46)
-        .padding(.bottom, 16)
-        .frame(width: 236)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.seitenleiste)
-    }
-
-    private func eintrag(_ b: Bereich) -> some View {
-        let aktiv = auswahl == b
-        return Button {
-            auswahl = b
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: b.symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(aktiv ? Theme.akzentText : Theme.gedaempft)
-                    .frame(width: 18)
-                Text(b.titel)
-                    .font(.system(size: 13, weight: aktiv ? .semibold : .regular))
-                    .foregroundStyle(aktiv ? Theme.text : Theme.gedaempft)
-                Spacer(minLength: 4)
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 34)
-            .background(aktiv ? Theme.flaeche2 : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
     }
 }
 
@@ -315,22 +283,22 @@ struct UpdateKarte: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Update verfügbar")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(Theme.text)
             Text(updater.neueVersion ?? "")
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(Theme.gedaempft)
             Button(updater.laedt ? "Wird installiert …" : "Jetzt aktualisieren") {
                 Task { await updater.installieren() }
             }
-            .buttonStyle(.akzent)
+            .buttonStyle(.borderedProminent)
             .disabled(updater.laedt)
             .padding(.top, 6)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.flaeche, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.rand.opacity(0.7)))
+        .background(Theme.flaeche, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.rand.opacity(0.8), lineWidth: 0.5))
     }
 }
 
@@ -349,7 +317,7 @@ struct WillkommenView: View {
                     .font(.zahl(30))
                     .foregroundStyle(Theme.text)
                 Text("Deine Daten bleiben auf diesem Mac – im Ordner Dokumente/Finanzmappe.\nStarte mit deiner Sicherung oder lege deine Posten selbst an.")
-                    .font(.system(size: 14))
+                    .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.gedaempft)
             }
@@ -357,12 +325,13 @@ struct WillkommenView: View {
                 Button("Sicherung importieren …") {
                     zeigeImporter = true
                 }
-                .buttonStyle(.akzent)
+                .buttonStyle(.borderedProminent)
                 Button("Mit leerer Mappe starten") {
                     fertig()
                 }
-                .buttonStyle(.leise)
+                .buttonStyle(.bordered)
             }
+            .controlSize(.large)
         }
         .padding(48)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

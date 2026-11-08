@@ -19,13 +19,13 @@ struct KontoauszugFeld: View {
                 if let a = auszug {
                     Text("Kontoauszug bis \(Tage.text(a.bis, mitJahr: true)) eingelesen")
                     Text("\(a.umsaetze.count) Umsätze ab \(Tage.text(a.von, mitJahr: true))")
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                         .foregroundStyle(Theme.gedaempft)
                 } else {
                     Text(zielt ? "Loslassen zum Einlesen" : "CSV-Datei hier in dieses Feld ziehen")
                         .fontWeight(.medium)
                     Text(fehler ?? "oder rechts auf „Datei auswählen …“ klicken. Sparkasse: Umsätze → Exportieren → Excel (CSV-CAMT V2)")
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                         .foregroundStyle(fehler == nil ? Theme.gedaempft : Theme.fehler)
                         .fixedSize(horizontal: false, vertical: true)
                 }

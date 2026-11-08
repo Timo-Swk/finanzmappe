@@ -24,15 +24,16 @@ struct VerlaufView: View {
                     kontostandKarte(e)
                 }
             }
-            Karte(titel: "Monate") {
-                ForEach(Array(e.reversed())) { m in
-                    Button {
-                        bearbeiten = m
-                    } label: {
-                        MonatsZeile(eintrag: m, istAktuell: m.id == aktuell, kontoName: kontoName)
-                    }
-                    .buttonStyle(.plain)
+            ListenAbschnitt(elemente: Array(e.reversed())) {
+                Text("Monate")
+                    .font(.headline)
+            } zeile: { m in
+                Button {
+                    bearbeiten = m
+                } label: {
+                    MonatsZeile(eintrag: m, istAktuell: m.id == aktuell, kontoName: kontoName)
                 }
+                .buttonStyle(.plain)
             }
         }
         .sheet(item: $bearbeiten) { m in
@@ -114,10 +115,10 @@ private struct MonatsZeile: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(eintrag.titel)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.body.weight(.semibold))
                     if istAktuell {
                         Text("läuft")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.caption.weight(.bold))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .foregroundStyle(Theme.aufAkzent)
@@ -128,12 +129,12 @@ private struct MonatsZeile: View {
                     }
                 }
                 Text("Frei \(eintrag.frei.euro) · Sparen \(eintrag.sparen.euro)")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(Theme.gedaempft)
                 if !eintrag.notiz.isEmpty {
                     Text(eintrag.notiz)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(Theme.leise)
                         .lineLimit(1)
                 }
@@ -144,34 +145,34 @@ private struct MonatsZeile: View {
                     if let t = eintrag.tagesgeld {
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(t.euro)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.body.weight(.semibold))
                                 .monospacedDigit()
                             Text(kontoName)
-                                .font(.system(size: 11))
+                                .font(.subheadline)
                                 .foregroundStyle(Theme.leise)
                         }
                     }
                     if let k = eintrag.kontostand {
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(k.euro)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.body.weight(.semibold))
                                 .monospacedDigit()
                             Text("Girokonto")
-                                .font(.system(size: 11))
+                                .font(.subheadline)
                                 .foregroundStyle(Theme.leise)
                         }
                     }
                 }
             } else if !istAktuell {
                 Text("Kontostand fehlt")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(Theme.akzentText)
             }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 9)
         .padding(.horizontal, 14)
-        .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
+        .hoverHervorhebung()
     }
 }
 

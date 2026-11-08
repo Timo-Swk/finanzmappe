@@ -19,13 +19,13 @@ struct KalenderView: View {
             .reduce(0.0) { $0 + $1.betrag }
 
         Seite(kopf: "Fälligkeiten", titel: Monate.titel(jahr: ym.jahr, monat: ym.monat)) {
+            MonatsUmschalter(versatz: $versatz)
+        } inhalt: {
             HStack(spacing: 10) {
                 Kennwert(titel: "Geplant", wert: geplant.euro)
                 Kennwert(titel: "Abgebucht", wert: Zahl.cent(geplant - offen).euro)
                 Kennwert(titel: "Noch offen", wert: offen.euro, hervorgehoben: true)
-                MonatsUmschalter(versatz: $versatz)
             }
-        } inhalt: {
             HStack(alignment: .top, spacing: 18) {
                 Karte(polsterung: 18) {
                     Monatsraster(jahr: ym.jahr, monat: ym.monat, buchungen: buchungen,
@@ -74,10 +74,10 @@ private struct Kennwert: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(titel)
-                .font(.system(size: 11))
+                .font(.subheadline)
                 .foregroundStyle(hervorgehoben ? Theme.ruecklagen : Theme.gedaempft)
             Text(wert)
-                .font(.system(size: 14, weight: .bold))
+                .font(.body.weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(hervorgehoben ? Theme.ruecklagen : Theme.text)
         }
@@ -86,9 +86,9 @@ private struct Kennwert: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(hervorgehoben ? Theme.ruecklagen.opacity(0.12) : Theme.flaeche,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(hervorgehoben ? Theme.ruecklagen.opacity(0.3) : Theme.rand.opacity(0.7)))
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .strokeBorder(hervorgehoben ? Theme.ruecklagen.opacity(0.3) : Theme.rand.opacity(0.8), lineWidth: 0.5))
     }
 }
 
@@ -109,10 +109,9 @@ private struct Monatsraster: View {
         let tage = Monate.anzahlTage(jahr: jahr, monat: monat)
         VStack(spacing: 10) {
             LazyVGrid(columns: spalten, spacing: 7) {
-                ForEach(["MO", "DI", "MI", "DO", "FR", "SA", "SO"], id: \.self) { w in
+                ForEach(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], id: \.self) { w in
                     Text(w)
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(0.5)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.leise)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 4)
@@ -138,7 +137,7 @@ private struct Monatsraster: View {
         let hintergrund: Color = posten.isEmpty
             ? Theme.flaeche2.opacity(0.45)
             : (st == .erledigt ? Theme.flaeche2 : Theme.akzent.opacity(0.10))
-        let rahmen: Color = istGewaehlt ? Theme.akzentText : (st == .heute ? Theme.ruecklagen : Color.clear)
+        let rahmen: Color = istGewaehlt ? Theme.akzentText : Color.clear
 
         return Button {
             waehle(tag)
@@ -146,8 +145,11 @@ private struct Monatsraster: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text(String(tag))
-                        .font(.zahl(14, .semibold))
-                        .foregroundStyle(st == .heute ? Theme.ruecklagen : (st == .erledigt ? Theme.leise : Theme.text))
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(st == .heute ? Theme.aufAkzent : (st == .erledigt ? Theme.leise : Theme.text))
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(st == .heute ? Theme.akzent : Color.clear, in: Circle())
                     Spacer()
                     if eingang {
                         Circle().fill(Theme.einnahmen).frame(width: 6, height: 6)
@@ -155,15 +157,15 @@ private struct Monatsraster: View {
                 }
                 if !posten.isEmpty {
                     Text(summe.euroGerundet)
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.subheadline.weight(.bold))
                         .monospacedDigit()
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .foregroundStyle(st == .erledigt ? Theme.gedaempft : Theme.akzentText)
-                        .background(st == .erledigt ? Theme.spur : Theme.akzent.opacity(0.18),
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(st == .erledigt ? Theme.spur : Theme.akzent.opacity(0.15),
+                                    in: Capsule())
                     Text(posten.count == 1 ? posten[0].posten.anzeigeName : "\(posten.count) Zahlungen")
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                         .foregroundStyle(Theme.leise)
                         .lineLimit(1)
                 }
@@ -171,8 +173,8 @@ private struct Monatsraster: View {
             }
             .padding(9)
             .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
-            .background(hintergrund, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(rahmen, lineWidth: 1.5))
+            .background(hintergrund, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(rahmen, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -193,10 +195,10 @@ private struct TagesDetail: View {
         let ohneTag = buchungen.filter { $0.tag == nil }
         let summe = amTag.filter { !$0.istEinnahme }.reduce(0.0) { $0 + $1.betrag }
         let datum = Monate.datum(jahr: jahr, monat: monat, tag: tag)
-        Karte(polsterung: 24) {
+        Karte(polsterung: 20) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(datum.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Monate.deutsch)))
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
                 Text(summe.euro)
                     .font(.zahl(36))
@@ -205,50 +207,56 @@ private struct TagesDetail: View {
             if amTag.isEmpty {
                 LeerHinweis(text: "An diesem Tag wird nichts abgebucht.")
             }
-            ForEach(amTag) { b in
-                HStack(spacing: 12) {
-                    IconBadge(symbol: b.posten.kategorie.symbol, farbe: b.posten.kategorie.farbe, groesse: 32)
-                    Text(b.posten.anzeigeName)
-                        .font(.system(size: 14))
-                        .lineLimit(1)
-                    if let u = store.abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) {
-                        // Gefunden im Kontoauszug: Haken mit Buchungstag (und Betrag, falls er abweicht).
-                        HStack(spacing: 3) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.einnahmen)
-                            Text(Tage.text(u.tagNummer)
-                                 + (abs(abs(u.betrag) - b.betrag) >= 0.005 ? " · " + abs(u.betrag).euro : ""))
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.gedaempft)
-                                .lineLimit(1)
-                                .fixedSize()
-                        }
+            VStack(spacing: 8) {
+                ForEach(Array(amTag.enumerated()), id: \.element.id) { i, b in
+                    if i > 0 {
+                        Divider()
+                            .padding(.leading, 38)
                     }
-                    Spacer()
-                    Text((b.istEinnahme ? "+ " : "") + b.betrag.euro)
-                        .font(.system(size: 14, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(b.istEinnahme ? Theme.einnahmen : Theme.text)
+                    HStack(spacing: 12) {
+                        IconBadge(symbol: b.posten.kategorie.symbol, farbe: b.posten.kategorie.farbe, groesse: 26)
+                        Text(b.posten.anzeigeName)
+                            .font(.body)
+                            .lineLimit(1)
+                        if let u = store.abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) {
+                            // Gefunden im Kontoauszug: Haken mit Buchungstag (und Betrag, falls er abweicht).
+                            HStack(spacing: 3) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.callout)
+                                    .foregroundStyle(Theme.einnahmen)
+                                Text(Tage.text(u.tagNummer)
+                                     + (abs(abs(u.betrag) - b.betrag) >= 0.005 ? " · " + abs(u.betrag).euro : ""))
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.gedaempft)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
+                        Spacer()
+                        Text((b.istEinnahme ? "+ " : "") + b.betrag.euro)
+                            .font(.body.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(b.istEinnahme ? Theme.einnahmen : Theme.text)
+                    }
+                    .oeffnetEditor(fuer: b.posten.id)
                 }
-                .oeffnetEditor(fuer: b.posten.id)
             }
             if !ohneTag.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Ohne festen Tag")
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(Theme.gedaempft)
                     ForEach(ohneTag) { b in
                         HStack {
-                            Text(b.posten.anzeigeName).font(.system(size: 13))
+                            Text(b.posten.anzeigeName).font(.body)
                             Spacer()
-                            Text(b.betrag.euro).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                            Text(b.betrag.euro).font(.body.weight(.semibold)).monospacedDigit()
                         }
                         .oeffnetEditor(fuer: b.posten.id)
                     }
                 }
-                .padding(14)
-                .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(12)
+                .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
         }
     }
@@ -270,13 +278,13 @@ private struct Jahresvorschau: View {
         let ruecklage = store.kennzahlen.ruecklagen
         let fehlend = store.daten.posten.ohneFaelligkeitsmonat
 
-        Karte(polsterung: 24) {
+        Karte(polsterung: 20) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Jahres- & Quartalszahlungen · nächste 12 Monate")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.headline)
                 Spacer()
                 Text("Du legst monatlich \(ruecklage.euro) zurück")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
             }
             Chart {
@@ -321,7 +329,7 @@ private struct Jahresvorschau: View {
                         NotificationCenter.default.post(name: .bearbeitePosten, object: p.id)
                     } label: {
                         Text("\(p.anzeigeName): Monat ergänzen")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.callout.weight(.bold))
                             .padding(.horizontal, 11)
                             .padding(.vertical, 6)
                             .foregroundStyle(Theme.aufAkzent)

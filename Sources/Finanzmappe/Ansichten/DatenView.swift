@@ -150,8 +150,6 @@ struct DatenView: View {
             }
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Theme.hintergrund)
         .fileImporter(isPresented: $zeigeImporter, allowedContentTypes: [.json]) { ergebnis in
             switch ergebnis {
             case .success(let url): importDatei = url
@@ -214,13 +212,13 @@ struct DatenView: View {
                         Button(updater.laedt ? "Wird installiert …" : "\(updater.neueVersion ?? "") installieren") {
                             Task { await updater.installieren() }
                         }
-                        .buttonStyle(.akzent)
+                        .buttonStyle(.borderedProminent)
                         .disabled(updater.laedt)
                     }
                 }
                 if updater.updateVerfuegbar && !updater.neueNotizen.isEmpty {
                     Text(updater.neueNotizen)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(Theme.gedaempft)
                 }
                 Button("GitHub-Schlüssel entfernen", role: .destructive) {
@@ -238,7 +236,7 @@ struct DatenView: View {
             }
             if let m = updater.meldung {
                 Text(m)
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
             }
         } header: {

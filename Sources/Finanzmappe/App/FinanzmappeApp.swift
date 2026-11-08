@@ -42,7 +42,7 @@ struct FinanzmappeApp: App {
                 .environment(updater)
                 .frame(minWidth: 1020, minHeight: 680)
         }
-        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified)
         .defaultSize(width: 1300, height: 880)
         .commands {
             CommandGroup(after: .appInfo) {
@@ -82,10 +82,20 @@ struct FinanzmappeApp: App {
             }
         }
 
+        // Einstellungen wie bei jeder Mac-App: eigenes Fenster über das App-Menü bzw. ⌘,.
+        Settings {
+            DatenView()
+                .environment(store)
+                .environment(updater)
+                .tint(Theme.akzent)
+                .frame(width: 580, height: 680)
+        }
+
         MenuBarExtra(isInserted: $menueleisteAn) {
             MenueleistenView()
                 .environment(store)
                 .environment(updater)
+                .tint(Theme.akzent)
         } label: {
             MenueleistenSymbol()
                 .environment(store)

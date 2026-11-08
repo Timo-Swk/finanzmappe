@@ -20,36 +20,38 @@ extension Color {
     }
 }
 
-/// Farben und Schriften der Finanzmappe.
-/// Dunkel: tiefes Schwarz mit Limetten-Akzent. Hell: kühles Grau mit dunklerem Oliv-Akzent.
+/// Farben und Schriften der Finanzmappe – angelehnt an die Systemfarben von macOS.
+/// Hell: helles Grau mit weißen Flächen. Dunkel: Graphit mit etwas helleren Flächen. Akzent: Apple-Grün.
 enum Theme {
-    static let hintergrund = Color(hell: 0xF3F4F7, dunkel: 0x0C0C10)
-    static let seitenleiste = Color(hell: 0xE9EAEF, dunkel: 0x101015)
-    static let flaeche = Color(hell: 0xFFFFFF, dunkel: 0x15151B)
-    static let flaeche2 = Color(hell: 0xF0F1F5, dunkel: 0x1E1E26)
-    static let rand = Color(hell: 0xE2E3EA, dunkel: 0x24242D)
-    static let spur = Color(hell: 0xE4E5EB, dunkel: 0x24242D)
+    static let hintergrund = Color(hell: 0xF5F5F7, dunkel: 0x1E1E1E)
+    static let flaeche = Color(hell: 0xFFFFFF, dunkel: 0x2A2A2C)
+    static let flaeche2 = Color(hell: 0xF0F0F3, dunkel: 0x363638)
+    static let rand = Color(hell: 0xE3E3E8, dunkel: 0x3A3A3C)
+    static let spur = Color(hell: 0xE5E5EA, dunkel: 0x3A3A3C)
 
-    static let text = Color(hell: 0x111114, dunkel: 0xF4F4F6)
-    static let gedaempft = Color(hell: 0x5C5E6D, dunkel: 0xA1A1AD)
-    static let leise = Color(hell: 0x8A8C99, dunkel: 0x8E8E9A)
+    static let text = Color(hell: 0x1D1D1F, dunkel: 0xF5F5F7)
+    static let gedaempft = Color(hell: 0x6E6E73, dunkel: 0x98989D)
+    static let leise = Color(hell: 0x86868B, dunkel: 0x8D8D92)
 
-    /// Limette als Fläche (Buttons, To-do-Karte) – Text darauf immer `aufAkzent`.
-    static let akzent = Color(hell: 0xC8F53C, dunkel: 0xD4FF4F)
-    static let aufAkzent = Color(hell: 0x0C0C10, dunkel: 0x0C0C10)
-    /// Limette als Schrift – im Hellmodus dunkler, damit sie lesbar bleibt.
-    static let akzentText = Color(hell: 0x4B6A00, dunkel: 0xD4FF4F)
-    static let heroVerlauf = Color(hell: 0xEEF8D2, dunkel: 0x23301A)
+    /// Apple-Grün als Fläche (Knöpfe, Auswahl, Schalter) – Text darauf immer `aufAkzent`.
+    /// Etwas kräftiger als das reine Systemgrün, damit weiße Schrift darauf lesbar bleibt.
+    static let akzent = Color(hell: 0x28A745, dunkel: 0x2DB84F)
+    static let aufAkzent = Color(hell: 0xFFFFFF, dunkel: 0xFFFFFF)
+    /// Grün als Schrift – im Hellmodus dunkler, damit es auf Weiß lesbar bleibt.
+    static let akzentText = Color(hell: 0x248A3D, dunkel: 0x30D158)
+    static let heroVerlauf = Color(hell: 0xEAF7EE, dunkel: 0x1F3324)
 
-    static let einnahmen = Color(hell: 0x0E9C84, dunkel: 0x4FE0C2)
-    static let fixkosten = Color(hell: 0x1F6FD1, dunkel: 0x5AB8FF)
-    static let ruecklagen = Color(hell: 0xD2600A, dunkel: 0xFF9F5A)
-    static let sparen = Color(hell: 0x6A4CDE, dunkel: 0xA594FF)
-    static let abos = Color(hell: 0xCC2F7A, dunkel: 0xFF7AB6)
-    static let neutral = Color(hell: 0x7D7F8C, dunkel: 0x8E8E9A)
-    static let fehler = Color(hell: 0xD12C2C, dunkel: 0xFF7A72)
+    // Systemfarben von Apple (Hell / Dunkel).
+    static let einnahmen = Color(hell: 0x0A9396, dunkel: 0x40CBE0)
+    static let fixkosten = Color(hell: 0x007AFF, dunkel: 0x0A84FF)
+    static let ruecklagen = Color(hell: 0xF08A00, dunkel: 0xFF9F0A)
+    static let sparen = Color(hell: 0xAF52DE, dunkel: 0xBF5AF2)
+    static let abos = Color(hell: 0xFF2D55, dunkel: 0xFF375F)
+    static let neutral = Color(hell: 0x8E8E93, dunkel: 0x8E8E93)
+    static let fehler = Color(hell: 0xFF3B30, dunkel: 0xFF453A)
 
-    static let radius: CGFloat = 20
+    /// Eckenradius von Karten – wie bei gruppierten Listen in macOS.
+    static let radius: CGFloat = 12
 }
 
 extension Kategorie {
@@ -58,11 +60,11 @@ extension Kategorie {
         case .gehalt: return Theme.einnahmen
         case .wohnen: return Theme.fixkosten
         case .mobilitaet: return Theme.ruecklagen
-        case .versicherungen: return Color(hell: 0x0B8A9A, dunkel: 0x5ED3E6)
-        case .kommunikation: return Theme.sparen
+        case .versicherungen: return Color(hell: 0x32ADE6, dunkel: 0x64D2FF)
+        case .kommunikation: return Color(hell: 0x5856D6, dunkel: 0x5E5CE6)
         case .abos: return Theme.abos
-        case .freizeit: return Theme.einnahmen
-        case .lebenshaltung: return Color(hell: 0x9A6B1F, dunkel: 0xE8C36A)
+        case .freizeit: return Color(hell: 0x00B4AA, dunkel: 0x63E6E2)
+        case .lebenshaltung: return Color(hell: 0xA2845E, dunkel: 0xAC8E68)
         case .gebuehren: return Theme.neutral
         case .sparen: return Theme.sparen
         case .sonstiges: return Theme.leise

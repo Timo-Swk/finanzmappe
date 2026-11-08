@@ -8,11 +8,7 @@ struct UebersichtView: View {
     var body: some View {
         let heute = Monate.heute()
         Seite(kopf: Monate.begruessung(), titel: Monate.titel(jahr: heute.jahr, monat: heute.monat)) {
-            Button("+ Posten") {
-                NotificationCenter.default.post(name: .neuerPosten, object: nil)
-            }
-            .buttonStyle(.akzent)
-            .help("Neuer Posten (⌘N)")
+            NeuerPostenKnopf()
         } inhalt: {
             GeradeWichtigKarte(auswahl: $auswahl)
             HeroKarte(auswahl: $auswahl)
@@ -43,19 +39,24 @@ private struct GeradeWichtigKarte: View {
                     Image(systemName: "sparkles")
                         .foregroundStyle(Theme.akzentText)
                     Text("Gerade wichtig")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.headline)
                     Spacer()
                     if liste.count > 3 {
                         Button(alleZeigen ? "Weniger zeigen" : "+\(liste.count - 3) weitere") {
                             withAnimation(.easeOut(duration: 0.2)) { alleZeigen.toggle() }
                         }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(Theme.gedaempft)
                     }
                 }
-                VStack(spacing: 8) {
-                    ForEach(alleZeigen ? liste : Array(liste.prefix(3))) { h in
+                let sichtbar = alleZeigen ? liste : Array(liste.prefix(3))
+                VStack(spacing: 0) {
+                    ForEach(Array(sichtbar.enumerated()), id: \.element.id) { i, h in
+                        if i > 0 {
+                            Divider()
+                                .padding(.leading, 46)
+                        }
                         zeile(h)
                     }
                 }
@@ -71,9 +72,9 @@ private struct GeradeWichtigKarte: View {
             IconBadge(symbol: h.symbol, farbe: h.farbe, groesse: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(h.titel)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.body.weight(.medium))
                 Text(h.text)
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -81,16 +82,14 @@ private struct GeradeWichtigKarte: View {
             if let neben = h.nebenKnopf, let nebenAktion = h.nebenAktion {
                 Button(neben, action: nebenAktion)
                     .buttonStyle(.plain)
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
             }
             Button(h.knopf, action: h.aktion)
-                .buttonStyle(.akzent)
+                .buttonStyle(.bordered)
                 .help(h.hilfe ?? h.titel)
         }
-        .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 
     private func gehe(_ ziel: HinweisZiel) {
@@ -126,7 +125,7 @@ private struct HeroKarte: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Frei verfügbar im \(Monate.name(heute.monat))")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(Theme.gedaempft)
                     Text(k.frei.euro)
                         .font(.zahl(60))
@@ -137,7 +136,7 @@ private struct HeroKarte: View {
                     Text(k.frei >= 0
                          ? "≈ \((k.frei / tage).euro) pro Tag · nach Fixkosten, Rücklagen und Sparen"
                          : "Du planst mehr aus, als reinkommt.")
-                        .font(.system(size: 14))
+                        .font(.body)
                         .foregroundStyle(Theme.gedaempft)
                 }
                 Spacer(minLength: 0)
@@ -228,17 +227,17 @@ private struct AusblickZeilen: View {
         Button(action: aktion) {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(farbe)
                     .frame(width: 16)
                 Text(text)
-                    .font(.system(size: 13))
+                    .font(.body)
                     .foregroundStyle(Theme.gedaempft)
                     .lineLimit(1)
                 Spacer(minLength: 12)
                 if let wert {
                     Text(wert)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.body.weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(Theme.text)
                 }
@@ -287,23 +286,21 @@ private struct NaechsteKarte: View {
         Karte {
             HStack {
                 Text("Als Nächstes")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.headline)
                 Spacer()
-                Button("Fälligkeiten →") { auswahl = .kalender }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.akzentText)
+                Button("Alle Fälligkeiten") { auswahl = .kalender }
+                    .buttonStyle(.link)
             }
             let stand = MonatsStand(store: store)
             if stand.geplant > 0 {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text("Diesen Monat noch \(stand.offen.euro) offen")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.callout.weight(.medium))
                             .monospacedDigit()
                         Spacer()
                         Text("\(stand.abgebucht.euro) abgebucht")
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .monospacedDigit()
                             .foregroundStyle(Theme.gedaempft)
                     }
@@ -318,15 +315,15 @@ private struct NaechsteKarte: View {
                     IconBadge(symbol: b.posten.kategorie.symbol, farbe: b.posten.kategorie.farbe)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(b.posten.anzeigeName)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.body.weight(.medium))
                             .lineLimit(1)
                         Text(relativ(b))
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(istMorgenOderHeute(b) ? Theme.ruecklagen : Theme.gedaempft)
                     }
                     Spacer()
                     Text(b.betrag.euro)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .monospacedDigit()
                 }
                 .oeffnetEditor(fuer: b.posten.id)
@@ -335,16 +332,16 @@ private struct NaechsteKarte: View {
                 let summe = rest.reduce(0.0) { $0 + $1.betrag }
                 HStack(spacing: 12) {
                     Text("+\(rest.count)")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.body.weight(.bold))
                         .foregroundStyle(Theme.gedaempft)
                         .frame(width: 36, height: 36)
-                        .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 36 * 0.24, style: .continuous))
                     Text("Weitere bis \(rest.last?.kurzText ?? "")")
-                        .font(.system(size: 13))
+                        .font(.body)
                         .foregroundStyle(Theme.gedaempft)
                     Spacer()
                     Text(summe.euro)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .monospacedDigit()
                 }
             }

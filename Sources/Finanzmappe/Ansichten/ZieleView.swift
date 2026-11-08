@@ -7,7 +7,12 @@ struct ZieleView: View {
     var body: some View {
         let k = store.kennzahlen
         Seite(kopf: "Ziele", titel: "Deine Sparziele") {
-            EmptyView()
+            Button {
+                bearbeiten = Sparziel(name: "", symbol: "target", zielbetrag: 1000)
+            } label: {
+                Label("Neues Ziel", systemImage: "plus")
+            }
+            .help("Neues Sparziel")
         } inhalt: {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
                 ForEach(store.daten.ziele) { ziel in
@@ -51,38 +56,38 @@ private struct ZielKarte: View {
     var body: some View {
         let betrag = ziel.ziel(bei: k)
         let monate = ziel.monateBisZiel(bei: k)
-        Karte(polsterung: 22) {
+        Karte(polsterung: 20) {
             HStack(spacing: 14) {
-                IconBadge(symbol: ziel.symbol, farbe: Theme.sparen, groesse: 44)
+                IconBadge(symbol: ziel.symbol, farbe: Theme.sparen, groesse: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ziel.name)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.title3.weight(.semibold))
                     Text((ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
                          + (ziel.bisIndex.map { " · bis \(Monate.titel(index: $0))" } ?? "")
                          + (ziel.postenID != nil || ziel.monatlich >= 0.01 ? " · aktualisiert sich selbst"
                             : ziel.istWunsch ? " · aus dem Übrigen" : ""))
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(Theme.gedaempft)
                 }
                 Spacer()
                 Button("Bearbeiten", action: bearbeiten)
-                    .buttonStyle(.leise)
+                    .buttonStyle(.bordered)
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(ziel.stand.euroGerundet)
                     .font(.zahl(26))
                     .monospacedDigit()
                 Text("von \(betrag.euroGerundet)")
-                    .font(.system(size: 13))
+                    .font(.body)
                     .foregroundStyle(Theme.gedaempft)
                 Spacer()
                 Text(ziel.anteil(bei: k).prozentGerundet)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.sparen)
             }
             Fortschrittsbalken(anteil: ziel.anteil(bei: k), farbe: Theme.sparen)
             Text(statusText(monate))
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(Theme.gedaempft)
         }
     }
@@ -124,13 +129,13 @@ private struct VorschlagInhalt: View {
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(Theme.akzentText)
                 .frame(width: 44, height: 44)
-                .background(Theme.akzent.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Theme.akzent.opacity(0.15), in: RoundedRectangle(cornerRadius: 44 * 0.24, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(titel)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.text)
                 Text(text)
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
             }
             Spacer()

@@ -36,10 +36,7 @@ struct PostenListeView: View {
     var body: some View {
         let k = store.kennzahlen
         Seite(kopf: "Posten", titel: art.titel) {
-            Button("+ Posten") {
-                NotificationCenter.default.post(name: .neuerPosten, object: nil)
-            }
-            .buttonStyle(.akzent)
+            NeuerPostenKnopf()
         } inhalt: {
             Picker("Art", selection: $art) {
                 ForEach(PostenArt.allCases) { a in
@@ -72,28 +69,24 @@ struct PostenListeView: View {
 
             if gruppen.isEmpty {
                 Karte {
-                    LeerHinweis(text: "Noch keine \(art.titel). Lege mit „+ Posten“ oder ⌘N den ersten an.")
+                    LeerHinweis(text: "Noch keine \(art.titel). Lege mit „+“ oben oder ⌘N den ersten an.")
                 }
             }
 
             ForEach(gruppen) { g in
-                Karte(polsterung: 18) {
-                    HStack(spacing: 10) {
-                        IconBadge(symbol: g.kategorie.symbol, farbe: g.kategorie.farbe, groesse: 30)
+                ListenAbschnitt(elemente: g.posten) {
+                    HStack(spacing: 8) {
+                        IconBadge(symbol: g.kategorie.symbol, farbe: g.kategorie.farbe, groesse: 20)
                         Text(g.kategorie.titel)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.headline)
                         Spacer()
                         Text("\(g.summe.euro) pro Monat")
-                            .font(.system(size: 13))
+                            .font(.callout)
                             .monospacedDigit()
                             .foregroundStyle(Theme.gedaempft)
                     }
-                    .padding(.horizontal, 4)
-                    VStack(spacing: 6) {
-                        ForEach(g.posten) { p in
-                            zeile(p)
-                        }
-                    }
+                } zeile: { p in
+                    zeile(p)
                 }
             }
 
@@ -103,11 +96,11 @@ struct PostenListeView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: zeigeBeendet ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.subheadline.weight(.bold))
                         Text("Beendet · \(beendet.count)")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.body.weight(.semibold))
                         Text("abbezahlt, erledigt oder durch neuen Betrag ersetzt")
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(Theme.leise)
                     }
                     .foregroundStyle(Theme.gedaempft)
@@ -115,19 +108,17 @@ struct PostenListeView: View {
                 }
                 .buttonStyle(.plain)
                 if zeigeBeendet {
-                    Karte(polsterung: 18) {
-                        VStack(spacing: 6) {
-                            ForEach(beendet) { p in
-                                zeile(p)
-                            }
-                        }
+                    ListenAbschnitt(elemente: beendet) {
+                        EmptyView()
+                    } zeile: { p in
+                        zeile(p)
                     }
                 }
             }
 
             if art == .ausgabe {
                 Text("Jährliche und vierteljährliche Zahlungen gibst du mit ihrem echten Betrag ein – die App rechnet sie auf den Monat um.")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.leise)
             }
         }
@@ -143,14 +134,14 @@ struct PostenListeView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(p.anzeigeName)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.body.weight(.medium))
                         .strikethrough(!p.aktiv)
                     Text(p.faelligkeitText)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(p.fehltMonat ? Theme.ruecklagen : Theme.leise)
                     if !p.notiz.isEmpty {
                         Text(p.notiz)
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(Theme.leise)
                             .lineLimit(1)
                     }
@@ -158,25 +149,25 @@ struct PostenListeView: View {
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(p.monatsbetrag.euro)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .monospacedDigit()
                     if p.rhythmus != .monatlich {
                         Text("\(p.betrag.euro) \(p.rhythmus.kurz)")
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .monospacedDigit()
                             .foregroundStyle(Theme.leise)
                     }
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(Theme.flaeche2.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .padding(.vertical, 9)
             .opacity(p.aktiv && !p.istAbgelaufenHeute ? 1 : 0.55)
             .contentShape(Rectangle())
+            .hoverHervorhebung()
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("Bearbeiten") { NotificationCenter.default.post(name: .bearbeitePosten, object: p.id) }
+            Button("Bearbeiten …") { NotificationCenter.default.post(name: .bearbeitePosten, object: p.id) }
             if !p.istEinmalig && !p.istAbgelaufenHeute {
                 Button("Neuer Betrag ab …") { betragAendern = p }
             }
@@ -213,7 +204,7 @@ struct KategorienKarte: View {
                                 .font(.zahl(17))
                                 .monospacedDigit()
                             Text("pro Monat")
-                                .font(.system(size: 10))
+                                .font(.caption)
                                 .foregroundStyle(Theme.gedaempft)
                         }
                     }
@@ -231,7 +222,7 @@ struct KategorienKarte: View {
                                     .monospacedDigit()
                                     .foregroundStyle(Theme.gedaempft)
                             }
-                            .font(.system(size: 13))
+                            .font(.body)
                         }
                     }
                 }

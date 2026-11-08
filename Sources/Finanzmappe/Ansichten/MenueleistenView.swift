@@ -31,24 +31,24 @@ struct MenueleistenView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Finanzmappe · \(Monate.name(heute.monat))")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(Theme.gedaempft)
                 Spacer()
                 Text(Monate.resttage() == 1 ? "noch 1 Tag" : "noch \(Monate.resttage()) Tage")
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                     .foregroundStyle(Theme.leise)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Frei verfügbar")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
                 Text(k.frei.euro)
                     .font(.zahl(32))
                     .monospacedDigit()
                     .foregroundStyle(k.frei >= 0 ? Theme.akzentText : Theme.fehler)
                 Text(nochAb > 0 ? "Bis Monatsende gehen noch \(nochAb.euroGerundet) ab" : "Bis Monatsende keine Abbuchungen mehr")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
                     .help("Alle geplanten Abbuchungen mit festem Tag von heute bis zum Monatsende.")
             }
@@ -63,7 +63,7 @@ struct MenueleistenView: View {
 
             VStack(alignment: .leading, spacing: 9) {
                 Text("SELTENE ZAHLUNGEN")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .tracking(0.6)
                     .foregroundStyle(Theme.leise)
                 if seltene.isEmpty {
@@ -74,15 +74,15 @@ struct MenueleistenView: View {
                     let bald = b.posten.tag != nil && tageBis(b.datum) <= 1
                     HStack(spacing: 10) {
                         Text(b.posten.tag == nil ? b.datum.formatted(.dateTime.month(.abbreviated).locale(Monate.deutsch)) : wann(b.datum))
-                            .font(.system(size: 12, weight: bald ? .semibold : .regular))
+                            .font(.callout.weight(bald ? .semibold : .regular))
                             .foregroundStyle(bald ? Theme.ruecklagen : Theme.gedaempft)
                             .frame(width: 58, alignment: .leading)
                         Text(b.posten.anzeigeName)
-                            .font(.system(size: 13))
+                            .font(.body)
                             .lineLimit(1)
                         Spacer()
                         Text(b.betrag.euro)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.body.weight(.semibold))
                             .monospacedDigit()
                     }
                     .contentShape(Rectangle())
@@ -107,7 +107,7 @@ struct MenueleistenView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Theme.akzentText)
                     Text(a)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .lineLimit(1)
                     Spacer()
                     Button("Rückgängig") {
@@ -115,7 +115,7 @@ struct MenueleistenView: View {
                         angelegt = nil
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(Theme.akzentText)
                 }
                 .task(id: a) {
@@ -130,14 +130,14 @@ struct MenueleistenView: View {
                 } label: {
                     Text("App öffnen").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.akzent)
+                .buttonStyle(.borderedProminent)
                 Button {
                     oeffnen()
                     NotificationCenter.default.post(name: .neuerPosten, object: nil)
                 } label: {
                     Text("+ Posten").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.leise)
+                .buttonStyle(.bordered)
             }
         }
         .padding(18)
@@ -152,22 +152,22 @@ struct MenueleistenView: View {
                 Image(systemName: h.symbol)
                     .foregroundStyle(h.farbe)
                 Text(h.titel)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(h.text)
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(Theme.gedaempft)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 Button(action: h.aktion) {
                     Text(h.knopf).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.akzent)
+                .buttonStyle(.borderedProminent)
                 if let neben = h.nebenKnopf, let nebenAktion = h.nebenAktion {
                     Button(neben, action: nebenAktion)
                         .buttonStyle(.plain)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(Theme.gedaempft)
                 }
             }
@@ -212,7 +212,7 @@ struct MenueleistenView: View {
         let stichtag = r.kannUmrechnen ? "Stand jetzt" : "Stand am \(Tage.text(Tage.monatsende(e.index)))"
         return VStack(alignment: .leading, spacing: 8) {
             Text("\(Monate.name(e.monat)) abschließen")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.body.weight(.semibold))
             feld("Girokonto", hinweis: stichtag, text: $giroText)
             if let m = r.monatsende {
                 HStack(spacing: 6) {
@@ -221,7 +221,7 @@ struct MenueleistenView: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.gedaempft)
                 }
-                .font(.system(size: 11))
+                .font(.subheadline)
             }
             if ruecklagenkontoAn {
                 // Am 1. kommt die Umbuchung dazu – darum beim Rücklagenkonto der Stand vom Monatsende.
@@ -239,7 +239,7 @@ struct MenueleistenView: View {
                             .fontWeight(.semibold)
                             .foregroundStyle(Theme.akzentText)
                     }
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                 }
             }
             Button {
@@ -247,7 +247,7 @@ struct MenueleistenView: View {
             } label: {
                 Text("Abschließen").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.akzent)
+            .buttonStyle(.borderedProminent)
             .disabled(Zahl.wert(giroText) == nil && Zahl.wert(tagesgeldText) == nil)
         }
         .padding(12)
@@ -262,12 +262,12 @@ struct MenueleistenView: View {
     private func feld(_ titel: String, hinweis: String, text: Binding<String>) -> some View {
         HStack {
             Text(titel)
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(Theme.gedaempft)
                 .frame(width: 80, alignment: .leading)
             TextField(hinweis, text: text)
                 .textFieldStyle(.roundedBorder)
-                .font(.system(size: 13))
+                .font(.body)
                 .onSubmit {
                     if let ziel = wichtig.abschlussZiel { abschliessen(ziel) }
                 }

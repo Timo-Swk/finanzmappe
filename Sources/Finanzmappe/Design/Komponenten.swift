@@ -2,8 +2,10 @@ import SwiftUI
 
 // MARK: - Seite
 
-/// Rahmen für jede Ansicht: Überschrift, optionale Aktionen, scrollender Inhalt.
+/// Rahmen für jede Ansicht: Titel und Aktionen stehen wie bei Mac-Apps üblich in der Fensterleiste,
+/// darunter scrollt der Inhalt.
 struct Seite<Aktionen: View, Inhalt: View>: View {
+    /// Zweite Zeile in der Fensterleiste (z. B. Bereich oder Begrüßung).
     let kopf: String
     let titel: String
     @ViewBuilder var aktionen: Aktionen
@@ -11,41 +13,23 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                // Passt der Titel nicht neben die Knöpfe (schmales Fenster, langer Monatsname),
-                // rutschen die Knöpfe unter den Titel, statt gequetscht zu werden.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .bottom, spacing: 16) {
-                        titelBlock
-                        Spacer(minLength: 16)
-                        aktionen
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        titelBlock
-                        aktionen
-                    }
-                }
+            VStack(alignment: .leading, spacing: 16) {
                 inhalt
             }
-            .padding(.horizontal, 32)
-            .padding(.top, 34)
-            .padding(.bottom, 44)
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 32)
             .frame(maxWidth: 1240, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.automatic)
         .background(Theme.hintergrund)
-    }
-
-    private var titelBlock: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(kopf)
-                .font(.callout)
-                .foregroundStyle(Theme.gedaempft)
-            Text(titel)
-                .font(.zahl(32))
-                .foregroundStyle(Theme.text)
-                .lineLimit(1)
+        .navigationTitle(titel)
+        .navigationSubtitle(kopf)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                aktionen
+            }
         }
     }
 }
@@ -63,7 +47,7 @@ extension Seite where Aktionen == EmptyView {
 
 struct Karte<Inhalt: View>: View {
     var titel: String? = nil
-    var polsterung: CGFloat = 22
+    var polsterung: CGFloat = 18
     var hintergrund: AnyShapeStyle = AnyShapeStyle(Theme.flaeche)
     @ViewBuilder var inhalt: Inhalt
 
@@ -71,7 +55,7 @@ struct Karte<Inhalt: View>: View {
         VStack(alignment: .leading, spacing: 14) {
             if let titel {
                 Text(titel)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.headline)
                     .foregroundStyle(Theme.text)
             }
             inhalt
@@ -81,8 +65,56 @@ struct Karte<Inhalt: View>: View {
         .background(hintergrund, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .strokeBorder(Theme.rand.opacity(0.7), lineWidth: 1)
+                .strokeBorder(Theme.rand.opacity(0.8), lineWidth: 0.5)
         )
+    }
+}
+
+// MARK: - Gruppierte Liste
+
+/// Liste wie in den Systemeinstellungen: Überschrift über der Fläche, Zeilen mit feinen Trennlinien.
+struct ListenAbschnitt<Element: Identifiable, Kopf: View, Zeile: View>: View {
+    let elemente: [Element]
+    @ViewBuilder var kopf: Kopf
+    @ViewBuilder var zeile: (Element) -> Zeile
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            kopf
+                .padding(.horizontal, 6)
+            VStack(spacing: 0) {
+                ForEach(Array(elemente.enumerated()), id: \.element.id) { i, e in
+                    if i > 0 {
+                        Divider()
+                            .padding(.leading, 14)
+                    }
+                    zeile(e)
+                }
+            }
+            .background(Theme.flaeche)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                    .strokeBorder(Theme.rand.opacity(0.8), lineWidth: 0.5)
+            )
+        }
+    }
+}
+
+/// Leichte Hervorhebung, solange der Mauszeiger über einer Zeile steht.
+struct HoverHervorhebung: ViewModifier {
+    @State private var darueber = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(darueber ? Theme.flaeche2 : Color.clear)
+            .onHover { darueber = $0 }
+    }
+}
+
+extension View {
+    func hoverHervorhebung() -> some View {
+        modifier(HoverHervorhebung())
     }
 }
 
@@ -95,10 +127,10 @@ struct IconBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: groesse * 0.42, weight: .semibold))
-            .foregroundStyle(farbe)
+            .font(.system(size: groesse * 0.46, weight: .medium))
+            .foregroundStyle(.white)
             .frame(width: groesse, height: groesse)
-            .background(farbe.opacity(0.15), in: RoundedRectangle(cornerRadius: groesse * 0.32, style: .continuous))
+            .background(farbe.gradient, in: RoundedRectangle(cornerRadius: groesse * 0.24, style: .continuous))
     }
 }
 
@@ -113,7 +145,7 @@ struct Chip: View {
                 Circle().fill(farbe).frame(width: 8, height: 8)
             }
             Text(text)
-                .font(.system(size: 12, weight: betont ? .semibold : .regular))
+                .font(.callout.weight(betont ? .semibold : .regular))
                 .monospacedDigit()
         }
         .padding(.horizontal, 11)
@@ -123,38 +155,16 @@ struct Chip: View {
     }
 }
 
-struct AkzentButtonStil: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .bold))
-            .padding(.horizontal, 16)
-            .frame(height: 36)
-            .foregroundStyle(Theme.aufAkzent)
-            .background(Theme.akzent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .opacity(configuration.isPressed ? 0.8 : 1)
-            .contentShape(Rectangle())
+/// „Neuer Posten“ als Knopf in der Fensterleiste.
+struct NeuerPostenKnopf: View {
+    var body: some View {
+        Button {
+            NotificationCenter.default.post(name: .neuerPosten, object: nil)
+        } label: {
+            Label("Neuer Posten", systemImage: "plus")
+        }
+        .help("Neuer Posten (⌘N)")
     }
-}
-
-struct LeiserButtonStil: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .padding(.horizontal, 14)
-            .frame(height: 34)
-            .foregroundStyle(Theme.text)
-            .background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(Rectangle())
-    }
-}
-
-extension ButtonStyle where Self == AkzentButtonStil {
-    static var akzent: AkzentButtonStil { AkzentButtonStil() }
-}
-
-extension ButtonStyle where Self == LeiserButtonStil {
-    static var leise: LeiserButtonStil { LeiserButtonStil() }
 }
 
 // MARK: - Ring
@@ -241,7 +251,7 @@ struct KennzahlKachel: View {
                 IconBadge(symbol: symbol, farbe: farbe, groesse: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titel)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(Theme.gedaempft)
                     Text(wert)
                         .font(.zahl(22))
@@ -261,38 +271,25 @@ struct MonatsUmschalter: View {
     @Binding var versatz: Int
 
     var body: some View {
-        HStack(spacing: 2) {
+        ControlGroup {
             Button {
                 versatz -= 1
             } label: {
-                Image(systemName: "chevron.left")
-                    .frame(width: 30, height: 28)
+                Label("Voriger Monat", systemImage: "chevron.left")
             }
             .help("Voriger Monat")
-            Button {
+            Button("Heute") {
                 versatz = 0
-            } label: {
-                Text("Heute")
-                    .lineLimit(1)
-                    .fixedSize()
             }
             .disabled(versatz == 0)
-            .padding(.horizontal, 6)
             Button {
                 versatz += 1
             } label: {
-                Image(systemName: "chevron.right")
-                    .frame(width: 30, height: 28)
+                Label("Nächster Monat", systemImage: "chevron.right")
             }
             .help("Nächster Monat")
         }
-        .buttonStyle(.plain)
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(Theme.text)
-        .padding(3)
-        .background(Theme.flaeche, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.rand.opacity(0.7)))
-        .fixedSize()
+        .labelStyle(.iconOnly)
     }
 }
 
@@ -302,7 +299,7 @@ struct LeerHinweis: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13))
+            .font(.body)
             .foregroundStyle(Theme.gedaempft)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -317,6 +314,11 @@ extension View {
             .contentShape(Rectangle())
             .onTapGesture {
                 NotificationCenter.default.post(name: .bearbeitePosten, object: id)
+            }
+            .contextMenu {
+                Button("Bearbeiten …") {
+                    NotificationCenter.default.post(name: .bearbeitePosten, object: id)
+                }
             }
             .help("Zum Bearbeiten klicken")
     }

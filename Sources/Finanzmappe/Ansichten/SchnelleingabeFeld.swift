@@ -25,7 +25,7 @@ struct SchnelleingabeFeld: View {
                          : e.beschreibung + " – Enter öffnet den Editor")
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.system(size: 11))
+                .font(.subheadline)
                 .foregroundStyle(e.vollstaendig ? Theme.akzentText : Theme.gedaempft)
             }
         }

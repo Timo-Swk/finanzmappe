@@ -14,12 +14,16 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
   neue Felder mit `decodeIfPresent` und Standardwert. Nie Felder umbenennen.
 - Swift-5-Sprachmodus (`swift-tools-version: 5.9`). Kein Xcode-Projekt, nur `Package.swift`.
 - Farben/Schriften nur über `Theme` (Design/Theme.swift); jede Farbe hat Hell- und Dunkel-Variante.
+  Seit v3.0 Apple-Stil (siehe unten): Systemfarben, Akzent Apple-Grün, Text in System-Schriftstilen
+  (`.body`, `.callout`, `.headline` …), `Font.zahl` (SF Rounded) nur für große Beträge, Standardknöpfe
+  (`.borderedProminent`/`.bordered`/`.link`) – keine eigenen Knopfstile mehr.
 
 ## Aufbau
 
 - `App/` – Einstieg (`FinanzmappeApp`: Fenster + Menüleiste + Befehle), `RootView` mit Seitenleiste, Willkommen.
   Seitenleiste (Okt. 2026 vereinfacht, **nicht wieder aufblähen**): Übersicht, Fälligkeiten, Posten (Reiter
-  Einnahmen/Ausgaben/Sparen, `@AppStorage("postenReiter")`), Ziele (ohne Szenario-Rechner), Verlauf, Einstellungen.
+  Einnahmen/Ausgaben/Sparen, `@AppStorage("postenReiter")`), Ziele (ohne Szenario-Rechner), Verlauf. Einstellungen seit v3.0 als
+  eigenes Fenster (⌘,).
   Monatsabschluss ist ein Blatt (`MonatsabschlussBlatt`, Notification `.monatAbschliessen`), kein Bereich.
 - `Model/` – Datentypen, Berechnungen (`Kennzahlen`, Buchungen, Rücklagen-Prognose), `Store` (Laden/Speichern)
 - `Design/` – `Theme`, wiederverwendbare Komponenten (`Seite`, `Karte`, `Chip`, Ring, Balken …)
@@ -229,6 +233,23 @@ Timo wollte eine ehrliche Bewertung der Oberfläche und hat dann alle drei Vorsc
   auf (`Abgleich.kennt`) und reicht der Auszug über den Tag → noch offen; sonst nach Datum (Bar-/Kreditkarten-Posten).
   Gilt für die Summen in Fälligkeiten und „Als Nächstes“.
 - **Hero schlanker**: ohne „Frei“-Chip und Prozent-Plakette (Balken + drei Chips bleiben).
+
+## Apple-Stil (v3.0, 08.11.2026)
+
+Timo wollte die Oberfläche „mehr im Apple-Design“ und hat alle fünf Vorschläge beauftragt, Akzentfarbe **Apple-Grün** (gewählt statt Limette/Systemfarbe):
+- **Echte Seitenleiste + Fensterleiste**: `NavigationSplitView` mit `List(.sidebar)`, normales Fenster mit `.windowToolbarStyle(.unified)`
+  (kein `hiddenTitleBar` mehr). `Seite` setzt `navigationTitle(titel)`/`navigationSubtitle(kopf)` und legt `aktionen` in die
+  Fensterleiste (`ToolbarItemGroup(.primaryAction)`): „+“ = `NeuerPostenKnopf`, Fälligkeiten = `MonatsUmschalter` (`ControlGroup`
+  „‹ Heute ›“), Ziele = „Neues Ziel“. Update-Karte unten in der Seitenleiste (`safeAreaInset`).
+- **Farben**: `Theme` mit Apple-Systemwerten (Hintergrund #F5F5F7/#1E1E1E, Flächen weiß/#2A2A2C, Kategorien in Systemfarben).
+  `Theme.akzent` ist etwas kräftiger als Systemgrün, damit weiße Schrift lesbar bleibt; `.tint(Theme.akzent)` ganz außen in
+  `RootView` (damit Blätter es erben), in Menüleiste und Einstellungen. `IconBadge` = farbiges Quadrat mit weißem Symbol wie in den Systemeinstellungen.
+- **Listen statt Karten**: `ListenAbschnitt` (Überschrift über der Fläche, Zeilen mit Trennlinien, `hoverHervorhebung()`) für Posten
+  (je Kategorie, Beendet) und Verlauf-Monate; „Gerade wichtig“ und Tagesdetail mit Trennlinien. Rechtsklick auf jede Zeile, die den
+  Editor öffnet (`oeffnetEditor` bringt „Bearbeiten …“ mit). Karten: Radius 12, Haarlinie statt Rand. Kalender: heute = grüner Kreis.
+- **Einstellungen als eigenes Fenster** (`Settings`-Szene, ⌘,) statt Seitenleisten-Eintrag; `Bereich.daten` bleibt im Enum, eine
+  Auswahl davon öffnet per `openSettings` das Fenster.
+- „Gerade wichtig“-Knöpfe `.bordered` (ruhig), Hauptaktionen in Blättern/Menüleiste `.borderedProminent`.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
