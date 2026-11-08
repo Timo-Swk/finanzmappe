@@ -40,6 +40,7 @@ struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(Updater.self) private var updater
     @State private var auswahl: Bereich = .uebersicht
+    @State private var seitenAuswahl: Bereich? = .uebersicht
     @State private var editor: EditorAuftrag?
     @AppStorage("willkommenErledigt") private var willkommenErledigt = false
     @AppStorage("erinnerungenAn") private var erinnerungenAn = false
@@ -59,39 +60,48 @@ struct RootView: View {
                 WillkommenView { willkommenErledigt = true }
             } else {
                 NavigationSplitView {
-                    Seitenleiste(auswahl: $auswahl)
+                    Seitenleiste(auswahl: $seitenAuswahl)
                 } detail: {
                     inhalt
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                // Kontoauszug (CSV) einfach ins Fenster ziehen.
-                .dropDestination(for: URL.self) { urls, _ in
-                    guard let url = urls.first, ["csv", "txt"].contains(url.pathExtension.lowercased()) else { return false }
-                    KontoauszugImport.einlesen(url, store: store)
-                    return true
-                } isTargeted: { dateiUeberFenster = $0 }
-                .overlay {
-                    // Sichtbare Anzeige, solange eine Datei übers Fenster gezogen wird.
-                    if dateiUeberFenster {
-                        ZStack {
-                            Rectangle().fill(.regularMaterial)
-                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                .strokeBorder(Theme.akzentText, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
-                                .padding(24)
-                            VStack(spacing: 10) {
-                                Image(systemName: "tray.and.arrow.down")
-                                    .font(.system(size: 40))
-                                    .foregroundStyle(Theme.akzentText)
-                                Text("Kontoauszug hier loslassen")
-                                    .font(.title2.weight(.semibold))
-                                    .foregroundStyle(Theme.text)
-                                Text("CSV aus dem Online-Banking – die Umsätze werden mit deinen Posten abgeglichen.")
-                                    .foregroundStyle(Theme.gedaempft)
+                        // Kontoauszug (CSV) einfach ins Fenster ziehen. Bewusst nur am Inhalt: Am ganzen
+                        // NavigationSplitView schluckt die Ablage die Klicks in der Seitenleiste.
+                        .dropDestination(for: URL.self) { urls, _ in
+                            guard let url = urls.first, ["csv", "txt"].contains(url.pathExtension.lowercased()) else { return false }
+                            KontoauszugImport.einlesen(url, store: store)
+                            return true
+                        } isTargeted: { dateiUeberFenster = $0 }
+                        .overlay {
+                            // Sichtbare Anzeige, solange eine Datei übers Fenster gezogen wird.
+                            if dateiUeberFenster {
+                                ZStack {
+                                    Rectangle().fill(.regularMaterial)
+                                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                                        .strokeBorder(Theme.akzentText, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
+                                        .padding(24)
+                                    VStack(spacing: 10) {
+                                        Image(systemName: "tray.and.arrow.down")
+                                            .font(.system(size: 40))
+                                            .foregroundStyle(Theme.akzentText)
+                                        Text("Kontoauszug hier loslassen")
+                                            .font(.title2.weight(.semibold))
+                                            .foregroundStyle(Theme.text)
+                                        Text("CSV aus dem Online-Banking – die Umsätze werden mit deinen Posten abgeglichen.")
+                                            .foregroundStyle(Theme.gedaempft)
+                                    }
+                                }
+                                .allowsHitTesting(false)
                             }
                         }
-                        .allowsHitTesting(false)
-                    }
                 }
+            }
+        }
+        // Seitenleiste ↔ Bereich: Die Liste braucht eine eigene (optionale) Auswahl, alles andere arbeitet mit `auswahl`.
+        .onChange(of: seitenAuswahl) { _, neu in
+            if let neu, neu != auswahl {
+                auswahl = neu
+            } else if neu == nil {
+                seitenAuswahl = auswahl
             }
         }
         // Die Einstellungen haben ein eigenes Fenster (⌘,) – wer dorthin will, landet dort.
@@ -99,6 +109,8 @@ struct RootView: View {
             if neu == .daten {
                 auswahl = alt == .daten ? .uebersicht : alt
                 openSettings()
+            } else if seitenAuswahl != neu {
+                seitenAuswahl = neu
             }
         }
         .overlay(alignment: .bottom) {
@@ -241,14 +253,15 @@ private struct RueckgaengigLeiste: View {
 // MARK: - Seitenleiste
 
 struct Seitenleiste: View {
-    @Binding var auswahl: Bereich
+    @Binding var auswahl: Bereich?
     @Environment(Updater.self) private var updater
 
     var body: some View {
-        List(selection: Binding<Bereich?>(get: { auswahl }, set: { if let b = $0 { auswahl = b } })) {
+        List(selection: $auswahl) {
             ForEach([Bereich.uebersicht, .kalender, .posten, .ziele, .verlauf]) { b in
-                Label(b.titel, systemImage: b.symbol)
-                    .tag(b as Bereich?)
+                NavigationLink(value: b) {
+                    Label(b.titel, systemImage: b.symbol)
+                }
             }
         }
         .listStyle(.sidebar)
