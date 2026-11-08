@@ -416,6 +416,24 @@ struct Abgleich {
     func umsatz(fuer posten: UUID, monat: Int) -> Umsatz? { proPosten[posten]?[monat] }
 }
 
+extension Abgleich {
+    /// Taucht der Posten überhaupt im Kontoauszug auf? Nur dann sagt sein Fehlen etwas
+    /// (bar oder per Kreditkarte Bezahltes steht nie drin).
+    func kennt(_ posten: UUID) -> Bool { !(proPosten[posten]?.isEmpty ?? true) }
+}
+
+extension AppDaten {
+    /// Ist eine geplante Abbuchung schon durch? Steht sie im Kontoauszug, ja. Reicht der Auszug über den geplanten
+    /// Tag hinaus und fehlt sie dort (obwohl der Posten sonst drinsteht), ist sie noch offen. Sonst nach Datum.
+    func istAbgebucht(_ b: Buchung, jahr: Int, monat: Int, abgleich: Abgleich, heute: Int) -> Bool {
+        if abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) != nil { return true }
+        let tage = Monate.anzahlTage(jahr: jahr, monat: monat)
+        let geplant = Tage.nummer(jahr, monat, min(b.tag ?? tage, tage))
+        if abgleich.kennt(b.posten.id), abgedeckt(geplant) { return false }
+        return geplant < heute
+    }
+}
+
 extension AppDaten {
     /// Abdeckung aller eingelesenen Auszüge: Ist dieser Tag drin?
     func abgedeckt(_ tag: Int) -> Bool {

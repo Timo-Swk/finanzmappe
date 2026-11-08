@@ -7,6 +7,8 @@ struct MenueleistenView: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
+    @AppStorage("girokontoPuffer") private var puffer = 0.0
+    @AppStorage("restVorGehaltErledigt") private var restErledigt = ""
     /// Dieselben Hinweise wie „Gerade wichtig“ in der Übersicht.
     private var wichtig = GeradeWichtig()
     @State private var giroText = ""
@@ -182,8 +184,8 @@ struct MenueleistenView: View {
         switch ziel {
         case .bereich(let b):
             NotificationCenter.default.post(name: .zeigeBereich, object: b)
-        case .aboCheck, .restVorGehalt:
-            // Abo-Check und „Was ist übrig?“ stehen in der Übersicht unter „Gerade wichtig“.
+        case .aboCheck:
+            // Der Abo-Check steht in der Übersicht unter „Gerade wichtig“.
             NotificationCenter.default.post(name: .zeigeBereich, object: Bereich.uebersicht)
         case .posten(let id):
             NotificationCenter.default.post(name: .bearbeitePosten, object: id)
@@ -197,13 +199,34 @@ struct MenueleistenView: View {
 
     // MARK: Monatsabschluss in 20 Sekunden
 
+    /// Wie im großen Abschluss-Blatt: der Stand von jetzt, die App rechnet aufs Monatsende um
+    /// (liegt der Monat länger zurück, der Stand vom Monatsende).
+    private func rechnung(_ e: MonatsEintrag) -> AbschlussRechnung {
+        store.daten.abschlussRechnung(index: e.index, jetzt: Zahl.wert(giroText), auszug: nil, puffer: puffer,
+                                      erledigt: restErledigt, mitRuecklagenkonto: ruecklagenkontoAn,
+                                      heute: Monate.heute())
+    }
+
     private func abschlussBereich(_ e: MonatsEintrag) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let r = rechnung(e)
+        let stichtag = r.kannUmrechnen ? "Stand jetzt" : "Stand am \(Tage.text(Tage.monatsende(e.index)))"
+        return VStack(alignment: .leading, spacing: 8) {
             Text("\(Monate.name(e.monat)) abschließen")
                 .font(.system(size: 13, weight: .semibold))
-            feld("Girokonto", text: $giroText)
+            feld("Girokonto", hinweis: stichtag, text: $giroText)
+            if let m = r.monatsende {
+                HStack(spacing: 6) {
+                    Spacer().frame(width: 80)
+                    Text("Am Monatsende ≈ \(m.euro)")
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.gedaempft)
+                }
+                .font(.system(size: 11))
+            }
             if ruecklagenkontoAn {
-                feld(kontoName, text: $tagesgeldText)
+                // Am 1. kommt die Umbuchung dazu – darum beim Rücklagenkonto der Stand vom Monatsende.
+                let ende = Tage.monatsende(e.index)
+                feld(kontoName, hinweis: ende >= Tage.heute() ? "Stand jetzt" : "Stand am \(Tage.text(ende))", text: $tagesgeldText)
                 // Plan-Wert nur anbieten, nicht vorausfüllen – sonst prüft der Rücklagen-Check sich selbst.
                 if tagesgeldText.isEmpty, let erwartet = store.erwartetesTagesgeld(jahr: e.jahr, monat: e.monat) {
                     HStack(spacing: 6) {
@@ -230,18 +253,19 @@ struct MenueleistenView: View {
         .padding(12)
         .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .task(id: e.id) {
-            giroText = e.kontostand.map { Zahl.text($0) } ?? ""
+            // Ein früher eingetragener Stand ist vom Monatsende – vorbelegt nur, wo auch danach gefragt wird.
+            giroText = r.kannUmrechnen ? "" : (e.kontostand.map { Zahl.text($0) } ?? "")
             tagesgeldText = e.tagesgeld.map { Zahl.text($0) } ?? ""
         }
     }
 
-    private func feld(_ titel: String, text: Binding<String>) -> some View {
+    private func feld(_ titel: String, hinweis: String, text: Binding<String>) -> some View {
         HStack {
             Text(titel)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.gedaempft)
                 .frame(width: 80, alignment: .leading)
-            TextField("Stand am Monatsende", text: text)
+            TextField(hinweis, text: text)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 13))
                 .onSubmit {
@@ -251,8 +275,10 @@ struct MenueleistenView: View {
     }
 
     private func abschliessen(_ e: MonatsEintrag) {
+        let r = rechnung(e)
+        let kontostand = r.kannUmrechnen ? r.monatsende : Zahl.wert(giroText)
         store.schliesseMonat(jahr: e.jahr, monat: e.monat,
-                             kontostand: Zahl.wert(giroText) ?? e.kontostand,
+                             kontostand: kontostand ?? e.kontostand,
                              tagesgeld: ruecklagenkontoAn ? (Zahl.wert(tagesgeldText) ?? e.tagesgeld) : e.tagesgeld,
                              notiz: e.notiz)
         giroText = ""

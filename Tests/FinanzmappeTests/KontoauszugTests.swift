@@ -343,4 +343,27 @@ final class KontoauszugTests: XCTestCase {
         XCTAssertEqual(zurueck.auszuege, mit.auszuege)
         XCTAssertEqual(zurueck.posten.first?.umsatzKennung, "i:DE11222233334444555566")
     }
+
+    // MARK: Abgebucht laut Kontoauszug
+
+    func testAbgebuchtRichtetSichNachDemKontoauszug() {
+        let miete = Posten(name: "Miete", art: .ausgabe, kategorie: .sonstiges, betrag: 500, tag: 5)
+        let bar = Posten(name: "Friseur", art: .ausgabe, kategorie: .sonstiges, betrag: 30, tag: 5)
+        var daten = AppDaten(posten: [miete, bar])
+        daten.auszuege = [AuszugZeitraum(von: Tage.nummer(2026, 9, 1), bis: Tage.nummer(2026, 11, 10))]
+        let oktober = Monate.index(jahr: 2026, monat: 10)
+        let umsatz = Umsatz(datum: "2026-10-05", betrag: -500, name: "Vermieter")
+        let heute = Tage.nummer(2026, 11, 20)
+        func gebucht(_ p: Posten, monat: Int, im abgleich: Abgleich) -> Bool {
+            daten.istAbgebucht(Buchung(posten: p, tag: 5), jahr: 2026, monat: monat, abgleich: abgleich, heute: heute)
+        }
+        // Im Oktober gefunden, im November (Auszug reicht über den 5. hinaus) nicht → noch offen.
+        let abgleich = Abgleich(proPosten: [miete.id: [oktober: umsatz]])
+        XCTAssertTrue(gebucht(miete, monat: 10, im: abgleich))
+        XCTAssertFalse(gebucht(miete, monat: 11, im: abgleich))
+        // Was nie im Auszug steht (bar bezahlt), zählt weiter nach Datum.
+        XCTAssertTrue(gebucht(bar, monat: 11, im: abgleich))
+        XCTAssertFalse(daten.istAbgebucht(Buchung(posten: bar, tag: 25), jahr: 2026, monat: 11,
+                                          abgleich: abgleich, heute: heute))
+    }
 }

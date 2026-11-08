@@ -163,7 +163,7 @@ private struct MonatsZeile: View {
                     }
                 }
             } else if !istAktuell {
-                Text("Kontostand eintragen")
+                Text("Kontostand fehlt")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.akzentText)
             }

@@ -11,7 +11,12 @@ struct KalenderView: View {
         let buchungen = store.daten.posten.buchungen(jahr: ym.jahr, monat: ym.monat)
         let abgaenge = buchungen.filter { !$0.istEinnahme }
         let geplant = abgaenge.reduce(0.0) { $0 + $1.betrag }
-        let offen = abgaenge.filter { status($0) != .erledigt }.reduce(0.0) { $0 + $1.betrag }
+        // „Abgebucht“ wie die Haken: aus dem Kontoauszug, wo er etwas weiß – sonst nach Datum.
+        let abgleich = store.abgleich
+        let heute = Tage.heute()
+        let offen = abgaenge
+            .filter { !store.daten.istAbgebucht($0, jahr: ym.jahr, monat: ym.monat, abgleich: abgleich, heute: heute) }
+            .reduce(0.0) { $0 + $1.betrag }
 
         Seite(kopf: "Fälligkeiten", titel: Monate.titel(jahr: ym.jahr, monat: ym.monat)) {
             HStack(spacing: 10) {
@@ -58,11 +63,6 @@ struct KalenderView: View {
         if tag < heute { return .erledigt }
         if tag == heute { return .heute }
         return .offen
-    }
-
-    private func status(_ b: Buchung) -> BuchungsStatus {
-        guard let t = b.tag else { return versatz < 0 ? .erledigt : .offen }
-        return status(fuerTag: t)
     }
 }
 

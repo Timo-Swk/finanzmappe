@@ -30,7 +30,6 @@ private struct GeradeWichtigKarte: View {
     private var wichtig = GeradeWichtig()
     @State private var alleZeigen = false
     @State private var zeigeAboCheck = false
-    @State private var zeigeRest = false
 
     init(auswahl: Binding<Bereich>) {
         _auswahl = auswahl
@@ -63,9 +62,6 @@ private struct GeradeWichtigKarte: View {
             }
             .sheet(isPresented: $zeigeAboCheck) {
                 AboCheckBlatt()
-            }
-            .sheet(isPresented: $zeigeRest) {
-                RestVorGehaltBlatt()
             }
         }
     }
@@ -110,8 +106,6 @@ private struct GeradeWichtigKarte: View {
             NotificationCenter.default.post(name: .monatAbschliessen, object: schluessel)
         case .aboCheck:
             zeigeAboCheck = true
-        case .restVorGehalt:
-            zeigeRest = true
         }
     }
 }
@@ -146,13 +140,7 @@ private struct HeroKarte: View {
                         .font(.system(size: 14))
                         .foregroundStyle(Theme.gedaempft)
                 }
-                Spacer(minLength: 12)
-                Text("\(k.anteil(k.frei).prozent) deines Einkommens")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.akzentText)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .background(Theme.akzent.opacity(0.18), in: Capsule())
+                Spacer(minLength: 0)
             }
             .padding(.bottom, 8)
 
@@ -166,7 +154,7 @@ private struct HeroKarte: View {
                 Chip(text: "Fixkosten \(k.fixkosten.euro)", farbe: Theme.fixkosten)
                 Chip(text: "Rücklagen \(k.ruecklagen.euro)", farbe: Theme.ruecklagen)
                 Chip(text: "Sparen \(k.sparen.euro)", farbe: Theme.sparen)
-                Chip(text: "Frei \(max(k.frei, 0).euro)", farbe: Theme.akzent)
+                // „Frei“ steht groß darüber – der Rest im Balken braucht keine eigene Beschriftung.
             }
             AusblickZeilen(auswahl: $auswahl)
         }
@@ -264,7 +252,7 @@ private struct AusblickZeilen: View {
 
 // MARK: - Monatsfortschritt
 
-/// Werte für den laufenden Monat: was planmäßig schon abgebucht ist (Tag vorbei) und was noch kommt.
+/// Werte für den laufenden Monat: was schon abgebucht ist (laut Kontoauszug, sonst Tag vorbei) und was noch kommt.
 struct MonatsStand {
     let geplant: Double
     let abgebucht: Double
@@ -274,10 +262,12 @@ struct MonatsStand {
     init(store: Store) {
         let h = Monate.heute()
         let buchungen = store.daten.posten.buchungen(jahr: h.jahr, monat: h.monat).filter { !$0.istEinnahme }
+        let abgleich = store.abgleich
+        let heute = Tage.heute()
         var g = 0.0, a = 0.0
         for b in buchungen {
             g += b.betrag
-            if (b.tag ?? 99) < h.tag { a += b.betrag }
+            if store.daten.istAbgebucht(b, jahr: h.jahr, monat: h.monat, abgleich: abgleich, heute: heute) { a += b.betrag }
         }
         geplant = Zahl.cent(g)
         abgebucht = Zahl.cent(a)

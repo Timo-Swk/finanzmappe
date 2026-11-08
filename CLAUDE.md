@@ -138,8 +138,8 @@ noch drauf sein. **Unter dem Puffer ist keine Gefahr** (Timo, 31.10.2026): gewar
 das Konto laut Plan unter dem Puffer liegt (`AppDaten.unterPuffer`), kommen keine Mehr-Sparen-Vorschläge (frei werdendes Geld,
 übriges Geld, Autopilot nur Umschichten) – frei werdendes Geld füllt erst das Girokonto auf. **Ein Kontostand im Monat: kurz vor dem Gehalt** (Timo, 31.10.2026: das Gehalt vom Monatsende ist fürs
 nächste Monat; was kurz vor dem nächsten Gehalt über dem Puffer liegt, wird verteilt – keine Vorhersage). Nur mit Puffer > 0:
-bis 4 Tage vor dem Gehaltstag (größte monatliche Einnahme, `vorDemGehalt`) Hinweis „Gehalt kommt am … – Kontostand eintragen“
-(`GeradeWichtig.restVorGehalt`) → `RestVorGehaltBlatt`: echter Girokonto-Stand (+ Tagesgeld per „Übernehmen“ aus dem Plan),
+bis 4 Tage vor dem Gehaltstag (größte monatliche Einnahme, `vorDemGehalt`) Hinweis „<Monat> abschließen – Gehalt kommt am …“
+(`GeradeWichtig.restVorGehalt`) → dasselbe `MonatsabschlussBlatt` (seit v2.4 gibt es nur noch dieses eine): echter Girokonto-Stand (+ Tagesgeld per „Übernehmen“ aus dem Plan),
 minus feste Abbuchungen und Alltag bis zum Gehalt, minus Puffer → `verteileMehr(einmalig:)`. „Umgebucht ✓“/„Abschließen“ =
 `Store.abschlussVorGehalt` (ein ⌘Z-Schritt): Ziel-Stände erhöhen **und** den Monat abschließen. Der Stand wird dafür aufs
 Monatsende umgerechnet (`VorDemGehalt.bisMonatsende`: Buchungen inkl. Gehalt mit eingetragenem Mindestbetrag, Alltag;
@@ -185,10 +185,10 @@ neuen Beträgen oder sauberem Sprung, schwankende Rechnungen nie), nicht eingepl
 in Folge, bei Lastschrift/Dauerauftrag 2; eigene Umbuchungen/Bargeld/Rücklagen-Dauerauftrag ausgenommen) bzw. „Ist X dein
 Posten Y?“ (Zuordnen), fehlende Abbuchung (sonst jeden Monat da, ≥ 5 Tage über dem Tag; „Ist beendet“/„Passt so“).
 Abbuchungstag falsch (letzte 2–3 Buchungen alle ≥ 5 Tage neben dem eingetragenen Tag, untereinander ≤ 3 Tage) → „Tag ändern“. Fälligkeiten zeigen ✓ an gefundenen Buchungen. Einlesen: CSV ins Fenster ziehen, Ablage-Menü, Einstellungen → Kontoauszug
-(dort auch löschen), vor allem **im Monatsabschluss und in „Was ist übrig?“** (`KontoauszugFeld`): Dann gibt Timo den Stand
+(dort auch löschen), vor allem **im Monatsabschluss** (`KontoauszugFeld`): Dann gibt Timo den Stand
 ein, den das Banking **jetzt** zeigt; `AuszugRueckrechnung` rechnet aufs Monatsende zurück und – ist das Gehalt schon da
-(`gehaltImAuszug`) – auf den Stand kurz davor (echtes Gehalt inkl. Zulagen heraus); mit Puffer wird der Rest darüber wie bei
-„Was ist übrig?“ verteilt (`abschlussVorGehalt`, Erledigt-Schlüssel `gehaltsSchluessel`). Die Sparkassen-CSV hat keinen Saldo.
+(`gehaltImAuszug`) – auf den Stand kurz davor (echtes Gehalt inkl. Zulagen heraus); mit Puffer wird der Rest darüber wie
+kurz vor dem Gehalt verteilt (`abschlussVorGehalt`, Erledigt-Schlüssel `gehaltsSchluessel`). Die Sparkassen-CSV hat keinen Saldo.
 
 ## Vorausschau aus dem Kontoauszug (v2.2.0, 04.11.2026)
 
@@ -214,6 +214,21 @@ Verteilen des Rests über dem Puffer (`verteileMehr(einmalig: true)`) etwas – 
 (und was die Wünsche nicht brauchen) wie bisher. Ohne andere Empfänger alles. Notgroschen ohne Rate wird wie mit Sparposten
 zuerst aufgefüllt. `MehrSparen.posten` ist dafür optional. Der Einrichtungs-Hinweis „Sparziel mit einem Sparposten
 verknüpfen“ ist entfallen (Timo hatte ihn für Wünsche zu Recht unpassend gefunden). Manuell dazulegen = Stand im Ziel erhöhen.
+
+## Oberfläche glattgezogen (v2.4.0, 08.11.2026)
+
+Timo wollte eine ehrliche Bewertung der Oberfläche und hat dann alle drei Vorschläge beauftragt:
+- **Ein Monatsabschluss**: `MonatsabschlussBlatt` ist das einzige Abschluss-Fenster (`RestVorGehaltBlatt`/„Was ist übrig?“ entfernt),
+  überall heißt es „<Monat> abschließen“. Es fragt immer „Girokonto jetzt“ (Stand laut Banking-App); die Rechnung steckt in
+  `AppDaten.abschlussRechnung` (`AbschlussRechnung`, Model/RestVorGehalt.swift): kurz vor dem Gehalt wie bisher `vorDemGehalt`
+  (+ Verteilung mit Puffer), sonst mit Kontoauszug genau zurück, ohne Auszug nach Plan (`planBisMonatsende`: laufender Monat
+  ab morgen, Vormonat bis zum 10. – heutige Buchungen gelten als erledigt). Später fragt es den Stand vom Monatsende.
+  Das Rücklagenkonto wird nach Monatsende mit Datum abgefragt (am 1. kommt die Umbuchung dazu). Die Menüleiste rechnet genauso.
+  Verlauf-Zeile ohne Stand zeigt „Kontostand fehlt“.
+- **„Abgebucht“ wie die Haken**: `AppDaten.istAbgebucht` – steht die Buchung im Auszug → ja; taucht der Posten sonst im Auszug
+  auf (`Abgleich.kennt`) und reicht der Auszug über den Tag → noch offen; sonst nach Datum (Bar-/Kreditkarten-Posten).
+  Gilt für die Summen in Fälligkeiten und „Als Nächstes“.
+- **Hero schlanker**: ohne „Frei“-Chip und Prozent-Plakette (Balken + drei Chips bleiben).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

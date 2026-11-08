@@ -136,9 +136,128 @@ extension AppDaten {
 }
 
 extension Store {
-    /// Kommt das Gehalt in den nächsten Tagen? (Für „Was ist übrig?“ in „Gerade wichtig“.)
+    /// Kommt das Gehalt in den nächsten Tagen? (Monatsabschluss kurz vor dem Gehalt in „Gerade wichtig“.)
     func vorDemGehalt(mitRuecklagenkonto: Bool) -> VorDemGehalt? {
         let h = Monate.heute()
         return daten.vorDemGehalt(jahr: h.jahr, monat: h.monat, tag: h.tag, mitRuecklagenkonto: mitRuecklagenkonto)
+    }
+}
+
+// MARK: - Monatsabschluss aus dem Stand von jetzt
+
+/// Was der Monatsabschluss aus dem Girokonto-Stand macht, den das Banking gerade zeigt: aufs Monatsende umrechnen
+/// und – mit Puffer – den Rest kurz vor dem Gehalt auf die Ziele verteilen. Ein Blatt für alles
+/// (früher getrennt in „Monat abschließen“ und „Was ist übrig?“).
+struct AbschlussRechnung {
+    let index: Int
+    /// Das Gehalt kommt erst in den nächsten Tagen: was bis dahin noch abgeht.
+    var bisGehalt: VorDemGehalt?
+    /// Laut Kontoauszug schon eingegangenes Gehalt.
+    var gehalt: Umsatz?
+    /// Stand kurz vor diesem Gehalt.
+    var vorGehalt: Double?
+    /// Stand am Monatsende – heute Umgebuchtes ist schon abgezogen, wenn es in den Monat fällt.
+    var monatsende: Double?
+    /// Lässt sich der Stand von jetzt aufs Monatsende umrechnen? Sonst wird der Stand vom Monatsende selbst eingetragen.
+    var kannUmrechnen = true
+    /// Genau aus dem Kontoauszug zurückgerechnet (sonst nach Plan geschätzt).
+    var genau = false
+    var rest: Double?
+    var teile: [MehrSparen] = []
+    /// Gehaltstermin, der damit erledigt ist (`restVorGehaltErledigt`).
+    var erledigtSchluessel: String?
+
+    var summe: Double { teile.reduce(0.0) { $0 + $1.betrag } }
+}
+
+extension AppDaten {
+    /// Zurück- bzw. Vorausrechnung nach Plan ohne Kontoauszug: was zwischen heute (Buchungen von heute gelten als
+    /// erledigt) und dem Ende des Abschlussmonats aufs Girokonto kommt bzw. abgeht – Alltag gleichmäßig verteilt.
+    /// Nur für den laufenden Monat und die ersten zehn Tage danach, sonst wird es zu ungenau (`nil`).
+    func planBisMonatsende(abschluss: Int, jetzt: Int, tag: Int, mitRuecklagenkonto: Bool) -> Double? {
+        let t = Monate.ausIndex(jetzt)
+        let tage = Monate.anzahlTage(jahr: t.jahr, monat: t.monat)
+        let alltagTag = max(Kennzahlen(posten: posten, jahr: t.jahr, monat: t.monat).frei, 0) / Double(tage)
+        var summe = 0.0
+        if abschluss == jetzt {
+            guard tag < tage else { return 0 }
+            for x in (tag + 1)...tage {
+                summe += girokontoBewegung(index: jetzt, tag: x, mitRuecklagenkonto: mitRuecklagenkonto) - alltagTag
+            }
+        } else if abschluss == jetzt - 1 && tag <= 10 {
+            for x in 1...tag {
+                summe -= girokontoBewegung(index: jetzt, tag: x, mitRuecklagenkonto: mitRuecklagenkonto) - alltagTag
+            }
+        } else {
+            return nil
+        }
+        return Zahl.cent(summe)
+    }
+
+    /// Monatsabschluss für Monat `m` aus dem Stand von jetzt (optional mit frisch eingelesenem Kontoauszug).
+    func abschlussRechnung(index m: Int, jetzt: Double?, auszug: Kontoauszug?, puffer: Double, erledigt: String,
+                           mitRuecklagenkonto: Bool, heute h: (jahr: Int, monat: Int, tag: Int)) -> AbschlussRechnung {
+        var r = AbschlussRechnung(index: m)
+        let hIndex = Monate.index(jahr: h.jahr, monat: h.monat)
+        let heuteTag = Tage.nummer(h.jahr, h.monat, h.tag)
+        let ende = Tage.monatsende(m)
+        let laeuft = ende >= heuteTag
+        let rueck = auszug.map { AuszugRueckrechnung(auszug: $0) }
+        func verteile(_ vorGehalt: Double) {
+            let rest = max(((vorGehalt - puffer) / 10).rounded(.down) * 10, 0)
+            r.rest = rest
+            if rest >= AppDaten.restMindestbetrag {
+                r.teile = verteileMehr(rest, ab: hIndex + 1, jetzt: hIndex, einmalig: true)
+            }
+        }
+
+        // Kurz vor dem Gehalt: Dieser Stand schließt den Monat ab und verteilt, was über dem Puffer liegt.
+        if let vg = vorDemGehalt(jahr: h.jahr, monat: h.monat, tag: h.tag, mitRuecklagenkonto: mitRuecklagenkonto),
+           vg.abschlussIndex == m, erledigt != vg.schluessel {
+            r.erledigtSchluessel = vg.schluessel
+            // Ist das Gehalt laut Kontoauszug schon da (z. B. vor einem Wochenende), rechnet die App es heraus.
+            r.gehalt = auszug.flatMap { gehaltImAuszug($0.umsaetze, von: heuteTag - 10, bis: $0.bis) }
+            if r.gehalt == nil { r.bisGehalt = vg }
+            guard let jetzt else { return r }
+            if let g = r.gehalt {
+                r.vorGehalt = rueck?.standVor(g, jetzt: jetzt)
+                if puffer > 0, let vor = r.vorGehalt { verteile(vor) }
+                let zurueck = m < hIndex ? rueck?.stand(jetzt: jetzt, amEndeVon: ende) : nil
+                r.genau = true
+                r.monatsende = zurueck ?? Zahl.cent(jetzt - r.summe)
+            } else {
+                if puffer > 0 { verteile(jetzt - vg.abbuchungen - vg.alltag) }
+                r.monatsende = vg.monatsende(girokonto: jetzt, umgebucht: r.summe)
+            }
+            return r
+        }
+
+        // Sonst: Stand von jetzt aufs Monatsende umrechnen – genau mit Kontoauszug, kurz danach auch nach Plan.
+        r.gehalt = auszug.flatMap {
+            gehaltImAuszug($0.umsaetze, von: Tage.monatsanfang(m) + 19, bis: min(Tage.monatsanfang(m + 1) + 9, $0.bis))
+        }
+        let plan = planBisMonatsende(abschluss: m, jetzt: hIndex, tag: h.tag, mitRuecklagenkonto: mitRuecklagenkonto)
+        r.kannUmrechnen = auszug != nil || plan != nil
+        guard let jetzt else { return r }
+        if laeuft {
+            // Ist das Gehalt schon da, kommt laut Plan nichts Großes mehr – sonst nicht doppelt zählen.
+            r.monatsende = r.gehalt != nil ? jetzt : Zahl.cent(jetzt + (plan ?? 0))
+        } else {
+            if let s = rueck?.stand(jetzt: jetzt, amEndeVon: ende) {
+                r.monatsende = s
+                r.genau = true
+            } else {
+                r.monatsende = plan.map { Zahl.cent(jetzt + $0) }
+            }
+        }
+        if let g = r.gehalt, let rueck {
+            r.vorGehalt = rueck.standVor(g, jetzt: jetzt)
+            if puffer > 0, let vor = r.vorGehalt, r.monatsende != nil, !AppDaten.schonErledigt(erledigt, nahe: g.tagNummer) {
+                r.erledigtSchluessel = gehaltsSchluessel(nahe: g.tagNummer)
+                verteile(vor)
+            }
+        }
+        if laeuft, let s = r.monatsende { r.monatsende = Zahl.cent(s - r.summe) }
+        return r
     }
 }

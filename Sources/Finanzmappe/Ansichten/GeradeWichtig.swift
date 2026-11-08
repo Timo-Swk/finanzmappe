@@ -23,7 +23,6 @@ enum HinweisZiel {
     case postenListe(PostenArt)
     case abschluss(String?)
     case aboCheck
-    case restVorGehalt
 }
 
 /// Was gerade ansteht – an einer Stelle gerechnet für „Gerade wichtig“ in der Übersicht,
@@ -40,7 +39,7 @@ struct GeradeWichtig: DynamicProperty {
     @AppStorage("aboCheckAm") private var aboCheckAm = ""
     /// So viel soll am Monatsende (vor dem Gehalt) mindestens auf dem Girokonto sein, 0 = egal.
     @AppStorage("girokontoPuffer") private var puffer = 0.0
-    /// Gehaltstermin, für den „Was ist übrig?“ erledigt ist (`VorDemGehalt.schluessel`).
+    /// Gehaltstermin, für den der Abschluss vor dem Gehalt erledigt ist (`VorDemGehalt.schluessel`).
     @AppStorage("restVorGehaltErledigt") private var restErledigt = ""
 
     private var uebersprungen: Set<String> {
@@ -126,7 +125,7 @@ struct GeradeWichtig: DynamicProperty {
                     var h = Hinweis(
                         id: "abschluss", symbol: "checkmark.seal", farbe: Theme.ruecklagen,
                         titel: "\(Monate.name(e.monat)) wurde automatisch abgeschlossen",
-                        text: "Trag noch deine Kontostände vom Monatsende nach, damit Verlauf und Checks stimmen.",
+                        text: "Trag noch deinen Kontostand nach – die App rechnet ihn aufs Monatsende um, damit Verlauf und Checks stimmen.",
                         knopf: "Nachtragen", aktion: { gehe(.abschluss(e.id)) })
                     h.nebenKnopf = "Ausblenden"
                     h.nebenAktion = { abschlussAusgeblendet = e.id }
@@ -171,16 +170,16 @@ struct GeradeWichtig: DynamicProperty {
             liste.append(h)
         }
 
-        // 3b. Kurz vor dem Gehalt: der eine Kontostand im Monat – schließt den Monat ab und verteilt,
-        //     was über dem Puffer liegt (darunter wird nur abgeschlossen).
+        // 3b. Kurz vor dem Gehalt: der Monatsabschluss – ein Stand von jetzt schließt den Monat ab und verteilt,
+        //     was über dem Puffer liegt (darunter wird nur abgeschlossen). Dasselbe Blatt wie sonst auch.
         let jetztIndex = Monate.aktuellerIndex()
         if let v = restVorGehalt {
             let monat = Monate.name(Monate.ausIndex(v.abschlussIndex).monat)
             var h = Hinweis(
-                id: "rest-vor-gehalt", symbol: "arrow.down.to.line", farbe: Theme.sparen,
-                titel: "Gehalt kommt am \(v.datumText) – Kontostand eintragen",
-                text: "Ein Stand reicht: Damit ist der \(monat) abgeschlossen, und was über deinem Puffer von \(puffer.euroGerundet) liegt, verteilt die App auf deine Ziele.",
-                knopf: "Eintragen", aktion: { gehe(.restVorGehalt) },
+                id: "rest-vor-gehalt", symbol: "calendar.badge.exclamationmark", farbe: Theme.sparen,
+                titel: "\(monat) abschließen",
+                text: "Gehalt kommt am \(v.datumText). Trag ein, was dein Banking jetzt zeigt – was über deinem Puffer von \(puffer.euroGerundet) liegt, verteilt die App auf deine Ziele.",
+                knopf: "Abschließen", aktion: { gehe(.abschluss(Monate.schluessel(index: v.abschlussIndex))) },
                 hilfe: "Die App zieht ab, was bis zum Gehalt noch abgebucht wird, lässt deinen Puffer stehen und rechnet den Stand fürs Monatsende um.")
             h.nebenKnopf = "Diesmal nicht"
             h.nebenAktion = { restErledigt = v.schluessel }

@@ -202,6 +202,51 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(v.monatsende(girokonto: 500, umgebucht: 100), 1919, accuracy: 0.01)
     }
 
+    // MARK: Monatsabschluss aus dem Stand von jetzt
+
+    func testAbschlussKurzVorDemGehaltVerteiltUndSchliesstAb() {
+        let (daten, _, _) = gehaltDaten(gehaltTag: 28)
+        let r = daten.abschlussRechnung(index: november, jetzt: 800, auszug: nil, puffer: 500, erledigt: "",
+                                        mitRuecklagenkonto: true, heute: (2026, 11, 25))
+        XCTAssertNotNil(r.bisGehalt)
+        XCTAssertEqual(r.rest, 210)   // wie „vor dem Gehalt“: 800 − 30 − 57 − 500 → 210
+        XCTAssertFalse(r.teile.isEmpty)
+        // Was heute umgebucht wird, fehlt am Monatsende schon.
+        XCTAssertEqual(r.monatsende ?? 0, 800 + 1856 - r.summe, accuracy: 0.01)
+        XCTAssertNotNil(r.erledigtSchluessel)
+        // Schon erledigt: normaler Abschluss, nichts mehr verteilen.
+        let erledigt = daten.abschlussRechnung(index: november, jetzt: 800, auszug: nil, puffer: 500,
+                                               erledigt: r.erledigtSchluessel ?? "", mitRuecklagenkonto: true,
+                                               heute: (2026, 11, 25))
+        XCTAssertNil(erledigt.bisGehalt)
+        XCTAssertNil(erledigt.rest)
+    }
+
+    func testAbschlussRechnetKurzNachDemMonatNachPlanZurueck() {
+        let (daten, _, _) = gehaltDaten(gehaltTag: 28)
+        // 2. Dezember: Am 1. gingen Miete und Sparraten ab (1.400 €), dazu zwei Tage Alltag (570 € / 31 Tage).
+        let r = daten.abschlussRechnung(index: november, jetzt: 500, auszug: nil, puffer: 0, erledigt: "",
+                                        mitRuecklagenkonto: true, heute: (2026, 12, 2))
+        XCTAssertTrue(r.kannUmrechnen)
+        XCTAssertFalse(r.genau)
+        XCTAssertEqual(r.monatsende ?? 0, 500 + 1400 + 2 * 570 / 31, accuracy: 0.01)
+        // Lange danach rechnet die App nicht mehr nach Plan – dann zählt der Stand vom Monatsende.
+        let spaet = daten.abschlussRechnung(index: november, jetzt: 500, auszug: nil, puffer: 0, erledigt: "",
+                                            mitRuecklagenkonto: true, heute: (2026, 12, 20))
+        XCTAssertFalse(spaet.kannUmrechnen)
+        XCTAssertNil(spaet.monatsende)
+    }
+
+    func testAbschlussMitKontoauszugGenau() {
+        let (daten, _, _) = gehaltDaten(gehaltTag: 28)
+        let auszug = Kontoauszug(umsaetze: [Umsatz(datum: "2026-12-01", betrag: -1000, name: "Vermieter")],
+                                 vorgemerkt: 0, von: Tage.nummer(2026, 11, 20), bis: Tage.nummer(2026, 12, 2))
+        let r = daten.abschlussRechnung(index: november, jetzt: 500, auszug: auszug, puffer: 0, erledigt: "",
+                                        mitRuecklagenkonto: true, heute: (2026, 12, 2))
+        XCTAssertTrue(r.genau)
+        XCTAssertEqual(r.monatsende ?? 0, 1500, accuracy: 0.01)
+    }
+
     func testRestWirdAufZielUndAnlageVerteilt() throws {
         let (daten, ziel, anlage) = gehaltDaten(gehaltTag: 28)
         let teile = daten.verteileMehr(200, ab: november + 1, jetzt: november, einmalig: true)

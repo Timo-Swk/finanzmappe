@@ -7,12 +7,11 @@ struct AbschlussAuftrag: Identifiable {
     var id: String { MonatsEintrag.schluessel(jahr: jahr, monat: monat) }
 }
 
-/// Monatsabschluss als kleines Blatt: Nichts abhaken – nur die Kontostände vom Monatsende eintragen.
-/// Geöffnet über „Gerade wichtig“, die Checkliste oder den Rücklagen-Check (Notification `.monatAbschliessen`).
-///
-/// Mit Kontoauszug (CSV) reicht der Stand, den das Banking gerade zeigt: Die App rechnet aufs Monatsende zurück.
-/// Ist das Gehalt schon da, rechnet sie auch den Stand kurz davor aus und verteilt (mit Puffer) wie
-/// „Was ist übrig?“ den Rest über dem Puffer auf die Ziele.
+/// Der Monatsabschluss – ein Blatt für alles: Girokonto-Stand von jetzt eintragen (so wie das Banking ihn zeigt),
+/// die App rechnet aufs Monatsende um (genau mit Kontoauszug, kurz nach dem Monatswechsel sonst nach Plan).
+/// Kommt das Gehalt in den nächsten Tagen oder ist es laut Kontoauszug gerade gekommen, verteilt sie mit Puffer
+/// außerdem, was kurz davor übrig ist, auf die Ziele (`AbschlussRechnung`).
+/// Geöffnet über „Gerade wichtig“, die Menüleiste oder den Rücklagen-Check (Notification `.monatAbschliessen`).
 struct MonatsabschlussBlatt: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -23,84 +22,87 @@ struct MonatsabschlussBlatt: View {
 
     let jahr: Int
     let monat: Int
+    /// Stand vom Monatsende – nur, wenn sich der Stand von jetzt nicht umrechnen lässt.
     @State private var kontostandText = ""
     @State private var tagesgeldText = ""
     @State private var notiz = ""
     @State private var auszug: Kontoauszug?
     @State private var jetztText = ""
 
+    private var index: Int { Monate.index(jahr: jahr, monat: monat) }
+
     private func gueltig(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).isEmpty || Zahl.wert(text) != nil
     }
 
-    /// Alles, was sich aus Kontoauszug + Stand jetzt ergibt.
-    private struct Rechnung {
-        var monatsende: Double?
-        var gehalt: Umsatz?
-        var vorGehalt: Double?
-        var rest: Double?
-        var teile: [MehrSparen] = []
-        var summe: Double { teile.reduce(0.0) { $0 + $1.betrag } }
-    }
-
-    private func rechnung() -> Rechnung {
-        var r = Rechnung()
-        guard let a = auszug else { return r }
-        let index = Monate.index(jahr: jahr, monat: monat)
-        let ende = Tage.monatsende(index)
-        let heute = Tage.heute()
-        let rueck = AuszugRueckrechnung(auszug: a)
-        r.gehalt = store.daten.gehaltImAuszug(a.umsaetze, von: Tage.monatsanfang(index) + 19,
-                                              bis: min(Tage.monatsanfang(index + 1) + 9, a.bis))
-        guard let jetzt = Zahl.wert(jetztText) else { return r }
-        r.monatsende = ende >= heute ? jetzt : rueck.stand(jetzt: jetzt, amEndeVon: ende)
-        if let g = r.gehalt { r.vorGehalt = rueck.standVor(g, jetzt: jetzt) }
-        if puffer > 0, let g = r.gehalt, let vor = r.vorGehalt, r.monatsende != nil,
-           !AppDaten.schonErledigt(restErledigt, nahe: g.tagNummer) {
-            let rest = max(((vor - puffer) / 10).rounded(.down) * 10, 0)
-            r.rest = rest
-            if rest >= AppDaten.restMindestbetrag {
-                let jetztIndex = Monate.aktuellerIndex()
-                r.teile = store.daten.verteileMehr(rest, ab: jetztIndex + 1, jetzt: jetztIndex, einmalig: true)
-            }
-        }
-        return r
+    private func rechnung() -> AbschlussRechnung {
+        store.daten.abschlussRechnung(index: index, jetzt: Zahl.wert(jetztText), auszug: auszug, puffer: puffer,
+                                      erledigt: restErledigt, mitRuecklagenkonto: ruecklagenkontoAn,
+                                      heute: Monate.heute())
     }
 
     var body: some View {
-        let erwartet = ruecklagenkontoAn ? store.erwartetesTagesgeld(jahr: jahr, monat: monat) : nil
         let r = rechnung()
-        let ende = Tage.monatsende(Monate.index(jahr: jahr, monat: monat))
+        let ende = Tage.monatsende(index)
+        let laeuft = ende >= Tage.heute()
+        let erwartet = ruecklagenkontoAn ? store.erwartetesTagesgeld(jahr: jahr, monat: monat) : nil
         NavigationStack {
             Form {
                 Section {
                     KontoauszugFeld(auszug: $auszug)
                 } footer: {
                     Text(auszug == nil
-                         ? "Optional: Mit dem Kontoauszug reicht der Stand, den dein Banking gerade zeigt. Die App rechnet aufs Monatsende zurück, findet dein Gehalt und gleicht die Umsätze mit deinen Posten ab."
+                         ? "Optional: Mit dem Kontoauszug rechnet die App genau aufs Monatsende zurück, findet dein Gehalt und gleicht die Umsätze mit deinen Posten ab."
                          : "Die Umsätze sind übernommen. Was dabei auffällt, steht danach unter „Gerade wichtig“.")
                 }
                 Section {
-                    if auszug != nil {
+                    if r.kannUmrechnen {
                         TextField("Girokonto jetzt in €", text: $jetztText, prompt: Text("Stand laut Banking-App"))
                             .multilineTextAlignment(.trailing)
+                        if let g = r.gehalt {
+                            LabeledContent("Gehalt schon da (\(Tage.text(g.tagNummer)))") {
+                                Text("+ " + g.betrag.euro).monospacedDigit().foregroundStyle(Theme.einnahmen)
+                            }
+                            if let vor = r.vorGehalt {
+                                LabeledContent("Stand kurz davor") { Text(vor.euro).monospacedDigit() }
+                            }
+                        } else if let v = r.bisGehalt {
+                            LabeledContent("Geht bis zum Gehalt noch ab") { Text((-v.abbuchungen).euro).monospacedDigit() }
+                            LabeledContent("Alltag bis dahin") { Text((-v.alltag).euro).monospacedDigit() }
+                        }
                         if let m = r.monatsende {
-                            LabeledContent(ende >= Tage.heute() ? "Stand heute" : "Am \(Tage.text(ende)) (zurückgerechnet)") {
+                            let titel: String = laeuft ? "Am Monatsende (geschätzt)"
+                                : "Am \(Tage.text(ende)) (\(r.genau ? "zurückgerechnet" : "geschätzt"))"
+                            LabeledContent(titel) {
                                 Text(m.euro).monospacedDigit()
                             }
                         } else if Zahl.wert(jetztText) != nil {
                             Text("Der Kontoauszug reicht nicht bis zum Monatsende zurück – trag den Stand vom \(Tage.text(ende)) bitte selbst ein.")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.gedaempft)
-                            TextField("Girokonto am Monatsende in €", text: $kontostandText, prompt: Text("z. B. 1.250,00"))
+                            TextField("Girokonto am \(Tage.text(ende)) in €", text: $kontostandText, prompt: Text("z. B. 1.250,00"))
                                 .multilineTextAlignment(.trailing)
                         }
                     } else {
-                        TextField("Girokonto in €", text: $kontostandText, prompt: Text("z. B. 1.250,00"))
+                        TextField("Girokonto am \(Tage.text(ende)) in €", text: $kontostandText, prompt: Text("z. B. 1.250,00"))
                             .multilineTextAlignment(.trailing)
                     }
-                    if ruecklagenkontoAn {
-                        TextField("\(kontoName) in €", text: $tagesgeldText, prompt: Text("z. B. 3.400,00"))
+                } header: {
+                    Text(r.bisGehalt.map { "Girokonto – Gehalt kommt am \($0.datumText)" } ?? "Girokonto")
+                } footer: {
+                    if !r.kannUmrechnen {
+                        Text("Der Monat liegt schon länger zurück: Trag den Stand vom Monatsende ein – oder zieh oben den Kontoauszug hinein, dann reicht der Stand von jetzt.")
+                    } else if r.bisGehalt != nil {
+                        Text("Das neue Gehalt ist noch nicht drauf. Die App zieht ab, was bis dahin abgeht, und rechnet den Stand fürs Monatsende um.")
+                    } else if auszug == nil {
+                        Text("Die App rechnet nach Plan aufs Monatsende \(laeuft ? "voraus" : "zurück") – mit Kontoauszug auf den Cent genau.")
+                    }
+                }
+                if ruecklagenkontoAn {
+                    Section {
+                        // Das Rücklagenkonto bewegt sich kaum – aber am 1. kommt die Umbuchung dazu, darum der Stand vom Monatsende.
+                        let tagesgeldTitel: String = laeuft ? "\(kontoName) in €" : "\(kontoName) am \(Tage.text(ende)) in €"
+                        TextField(tagesgeldTitel, text: $tagesgeldText, prompt: Text("optional"))
                             .multilineTextAlignment(.trailing)
                         if let erwartet, tagesgeldText.isEmpty {
                             LabeledContent("Erwartet laut Plan") {
@@ -112,43 +114,33 @@ struct MonatsabschlussBlatt: View {
                             }
                         }
                     }
-                    TextField("Notiz", text: $notiz, prompt: Text("optional, z. B. Urlaub oder Reparatur"), axis: .vertical)
-                        .lineLimit(1...3)
-                } header: {
-                    Text("Kontostände am Monatsende")
-                } footer: {
-                    Text("Mehr ist nicht zu tun – die Abbuchungen kennt die App bereits. Vergisst du den Abschluss, erledigt sie ihn nach \(Store.autoAbschlussTage) Tagen selbst. Ältere Monate änderst du im Verlauf.")
                 }
-                if let g = r.gehalt, auszug != nil {
+                if let rest = r.rest {
                     Section {
-                        LabeledContent("Gehalt am \(Tage.text(g.tagNummer))") {
-                            Text("+ " + g.betrag.euro).monospacedDigit().foregroundStyle(Theme.einnahmen)
-                        }
-                        if let vor = r.vorGehalt {
-                            LabeledContent("Stand kurz davor") { Text(vor.euro).monospacedDigit() }
-                        }
-                        if let rest = r.rest {
-                            LabeledContent("Dein Puffer") { Text((-puffer).euro).monospacedDigit() }
-                            if r.teile.isEmpty {
-                                Text(rest >= AppDaten.restMindestbetrag
-                                     ? "Kein Ziel und keine Sparrate gefunden, in die der Rest passt."
-                                     : "Diesmal blieb nichts über dem Puffer – auch gut.")
-                                    .foregroundStyle(Theme.gedaempft)
-                            } else {
-                                ForEach(Array(r.teile.enumerated()), id: \.offset) { _, m in
-                                    LabeledContent(m.name, value: m.betrag.euroGerundet)
-                                }
+                        LabeledContent("Dein Puffer bleibt stehen") { Text(puffer.euro).monospacedDigit() }
+                        if r.teile.isEmpty {
+                            Text(rest >= AppDaten.restMindestbetrag
+                                 ? "Kein Ziel und keine Sparrate gefunden, in die der Rest passt."
+                                 : "Diesmal bleibt nichts über dem Puffer – auch gut.")
+                                .foregroundStyle(Theme.gedaempft)
+                        } else {
+                            ForEach(Array(r.teile.enumerated()), id: \.offset) { _, m in
+                                LabeledContent(m.name, value: m.betrag.euroGerundet)
                             }
                         }
                     } header: {
-                        Text(r.rest.map { "Übrig vor dem Gehalt: \($0.euroGerundet)" } ?? "Vor dem Gehalt")
+                        Text("Übrig vor dem Gehalt: \(rest.euroGerundet)")
                     } footer: {
                         if !r.teile.isEmpty {
-                            Text("Das Gehalt hat die App herausgerechnet. Überweise die Beträge, dann „Umgebucht ✓“ – sie zählt sie bei deinen Zielen dazu und schließt den Monat ab. ⌘Z macht es rückgängig.")
-                        } else if r.vorGehalt == nil {
-                            Text("Gib oben den Stand ein, den dein Banking jetzt zeigt.")
+                            Text("Überweise die Beträge, dann „Umgebucht ✓“ – die App zählt sie bei deinen Zielen dazu und schließt den Monat ab. ⌘Z macht es rückgängig.")
                         }
                     }
+                }
+                Section {
+                    TextField("Notiz", text: $notiz, prompt: Text("optional, z. B. Urlaub oder Reparatur"), axis: .vertical)
+                        .lineLimit(1...3)
+                } footer: {
+                    Text("Mehr ist nicht zu tun – die Abbuchungen kennt die App bereits. Vergisst du den Abschluss, erledigt sie ihn nach \(Store.autoAbschlussTage) Tagen selbst.")
                 }
             }
             .formStyle(.grouped)
@@ -167,7 +159,7 @@ struct MonatsabschlussBlatt: View {
                 }
             }
         }
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 380, idealHeight: auszug == nil ? 440 : 600)
+        .frame(minWidth: 460, idealWidth: 500, minHeight: 420, idealHeight: auszug == nil && r.rest == nil ? 520 : 640)
         .onAppear {
             let e = store.eintrag(jahr: jahr, monat: monat)
             kontostandText = e?.kontostand.map { Zahl.text($0) } ?? ""
@@ -176,18 +168,14 @@ struct MonatsabschlussBlatt: View {
         }
     }
 
-    private func abschliessen(_ r: Rechnung) {
-        let index = Monate.index(jahr: jahr, monat: monat)
+    private func abschliessen(_ r: AbschlussRechnung) {
         let e = store.eintrag(jahr: jahr, monat: monat)
         let tagesgeld = ruecklagenkontoAn ? Zahl.wert(tagesgeldText) : e?.tagesgeld
-        let kontostand = auszug != nil ? (r.monatsende ?? Zahl.wert(kontostandText)) : Zahl.wert(kontostandText)
+        let kontostand = r.monatsende ?? Zahl.wert(kontostandText)
         let text = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let g = r.gehalt, r.rest != nil, let k = kontostand {
-            // Läuft der Monat noch, fehlt das heute Umgebuchte am Monatsende schon.
-            let laeuft = Tage.monatsende(index) >= Tage.heute()
-            store.abschlussVorGehalt(monatIndex: index, kontostand: Zahl.cent(k - (laeuft ? r.summe : 0)),
-                                     tagesgeld: tagesgeld, teile: r.teile, notiz: text)
-            restErledigt = store.daten.gehaltsSchluessel(nahe: g.tagNummer)
+        if let s = r.erledigtSchluessel, let k = kontostand {
+            store.abschlussVorGehalt(monatIndex: index, kontostand: k, tagesgeld: tagesgeld, teile: r.teile, notiz: text)
+            restErledigt = s
         } else {
             store.schliesseMonat(jahr: jahr, monat: monat, kontostand: kontostand, tagesgeld: tagesgeld, notiz: text)
         }

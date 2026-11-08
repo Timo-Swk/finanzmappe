@@ -3,7 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 /// Kontoauszug (CSV aus dem Online-Banking) per Knopf oder Hineinziehen einlesen –
-/// im Monatsabschluss und in „Was ist übrig?“. Die Umsätze landen gleich in der Finanzmappe (⌘Z-fähig).
+/// im Monatsabschluss. Die Umsätze landen gleich in der Finanzmappe (⌘Z-fähig).
 struct KontoauszugFeld: View {
     @Environment(Store.self) private var store
     @Binding var auszug: Kontoauszug?
