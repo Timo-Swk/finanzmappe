@@ -337,6 +337,30 @@ final class Store {
         speichere(kopie)
     }
 
+    // MARK: Zwischenspeicher
+
+    /// Hülle, damit auch `nil`-Ergebnisse gemerkt werden.
+    private struct Gemerkt<T> { let wert: T }
+    @ObservationIgnored private var merker: [String: Any] = [:]
+    @ObservationIgnored private var merkerDaten: AppDaten?
+    @ObservationIgnored private var merkerTag = 0
+
+    /// Merkt sich teure Ergebnisse (z. B. für „Gerade wichtig“, das Übersicht, Menüleisten-Symbol und
+    /// Menüleisten-Fenster gleichzeitig brauchen), bis sich die Daten oder der Tag ändern.
+    /// `schluessel` muss alle weiteren Eingaben enthalten (Einstellungen o. Ä.).
+    func gemerkt<T>(_ schluessel: String, _ rechne: () -> T) -> T {
+        let tag = Tage.heute()
+        if tag != merkerTag || merkerDaten != daten {
+            merker.removeAll()
+            merkerDaten = daten
+            merkerTag = tag
+        }
+        if let g = merker[schluessel] as? Gemerkt<T> { return g.wert }
+        let wert = rechne()
+        merker[schluessel] = Gemerkt(wert: wert)
+        return wert
+    }
+
     // MARK: Kontoauszug
 
     @ObservationIgnored private var abgleichCache: (schluessel: String, abgleich: Abgleich)?

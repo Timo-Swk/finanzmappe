@@ -42,13 +42,19 @@ struct GeradeWichtig: DynamicProperty {
     /// Gehaltstermin, für den der Abschluss vor dem Gehalt erledigt ist (`VorDemGehalt.schluessel`).
     @AppStorage("restVorGehaltErledigt") private var restErledigt = ""
 
+    /// Alle Einstellungen, von denen die Hinweise abhängen – Teil der Schlüssel für `Store.gemerkt`.
+    private var einstellungen: String {
+        "\(ruecklagenkontoAn)|\(kontoName)|\(uebersprungenText)|\(puffer)|\(dauerauftrag)"
+    }
+
     private var uebersprungen: Set<String> {
         Set(uebersprungenText.split(separator: ",").map(String.init))
     }
 
     /// „Kontostand vor dem Gehalt“ steht an (nur mit Puffer), solange der Monat nicht schon von Hand abgeschlossen ist.
     var restVorGehalt: VorDemGehalt? {
-        guard puffer > 0, let v = store.vorDemGehalt(mitRuecklagenkonto: ruecklagenkontoAn),
+        guard puffer > 0,
+              let v = store.gemerkt("vorDemGehalt-\(einstellungen)", { store.vorDemGehalt(mitRuecklagenkonto: ruecklagenkontoAn) }),
               restErledigt != v.schluessel else { return nil }
         let t = Monate.ausIndex(v.abschlussIndex)
         if let e = store.eintrag(jahr: t.jahr, monat: t.monat), e.abgeschlossen, !e.automatisch, e.kontostand != nil {
@@ -100,7 +106,7 @@ struct GeradeWichtig: DynamicProperty {
         let kontoName = self.kontoName
 
         // 1. Girokonto wird knapp
-        if let e = store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn) {
+        if let e = store.gemerkt("engpass-\(einstellungen)", { store.girokontoEngpass(mitRuecklagenkonto: ruecklagenkontoAn) }) {
             let tipp = ruecklagenkontoAn ? "Hol rechtzeitig etwas vom \(kontoName) zurück" : "Plane einen Puffer ein"
             liste.append(Hinweis(
                 id: "engpass", symbol: "exclamationmark.triangle", farbe: Theme.fehler,
@@ -138,8 +144,10 @@ struct GeradeWichtig: DynamicProperty {
         let monatsSchluessel = Monate.schluessel(jahr: heute.jahr, monat: heute.monat)
         let monatJetzt = Monate.index(jahr: heute.jahr, monat: heute.monat)
         if ruecklagenkontoAn,
-           let u = store.daten.posten.umbuchungsHinweis(jahr: heute.jahr, monat: heute.monat, tag: heute.tag,
-                                                         dauerauftrag: dauerauftrag),
+           let u = store.gemerkt("umbuchung-\(einstellungen)", {
+               store.daten.posten.umbuchungsHinweis(jahr: heute.jahr, monat: heute.monat, tag: heute.tag,
+                                                    dauerauftrag: dauerauftrag)
+           }),
            u.monatIndex != monatJetzt || umbuchungErledigt != monatsSchluessel {
             let fuerDiesenMonat = u.monatIndex == monatJetzt
             let erledigt: () -> Void = { if fuerDiesenMonat { umbuchungErledigt = monatsSchluessel } }
@@ -188,9 +196,11 @@ struct GeradeWichtig: DynamicProperty {
 
         // 3a. Rücklagenkonto reicht nicht – nur, wenn die App keine Extra-Rücklage vorschlagen kann
         //     (sonst steht der Vorschlag weiter unten; „Nein danke“ dort gilt auch hier).
-        let vorschlaege = store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
-                                            uebersprungen: uebersprungen, puffer: puffer, dauerauftrag: dauerauftrag)
-        if ruecklagenkontoAn, let p = store.ruecklagenPrognose(),
+        let vorschlaege = store.gemerkt("vorschlaege-\(einstellungen)") {
+            store.vorschlaege(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
+                              uebersprungen: uebersprungen, puffer: puffer, dauerauftrag: dauerauftrag)
+        }
+        if ruecklagenkontoAn, let p = store.gemerkt("prognose-\(einstellungen)", { store.ruecklagenPrognose() }),
            let e = p.monate.first(where: { $0.stand < 0 && $0.index >= jetztIndex }),
            !vorschlaege.contains(where: { $0.id.hasPrefix("vorschlag-ruecklage-") }),
            !uebersprungen.contains("vorschlag-ruecklage-\(Monate.schluessel(index: e.index))") {
@@ -221,7 +231,7 @@ struct GeradeWichtig: DynamicProperty {
         }
 
         // 4. Wechsel-Check und Kündigungstermine
-        for k in store.wechselKandidaten(uebersprungen: uebersprungen) {
+        for k in store.gemerkt("wechsel-\(einstellungen)", { store.wechselKandidaten(uebersprungen: uebersprungen) }) {
             let betrag = "\(k.posten.anzeigeName) · \(k.posten.betrag.euro) \(k.posten.rhythmus.kurz)"
             if k.kuendigung {
                 var h = Hinweis(
@@ -263,7 +273,10 @@ struct GeradeWichtig: DynamicProperty {
 
         // 5b. Kontoauszug: Eine Abbuchung, die sonst jeden Monat (bzw. beim letzten Mal) kam, blieb aus
         if !store.daten.umsaetze.isEmpty {
-            for f in store.daten.fehlendeAbbuchungen(store.abgleich, jetzt: jetztIndex) where !uebersprungen.contains(f.id) {
+            let fehlend = store.gemerkt("fehlend-\(einstellungen)") {
+                store.daten.fehlendeAbbuchungen(store.abgleich, jetzt: jetztIndex)
+            }
+            for f in fehlend where !uebersprungen.contains(f.id) {
                 let p = f.posten
                 let merke = { uebersprungenText = (Array(uebersprungen) + [f.id]).joined(separator: ",") }
                 let bisher = p.rhythmus == .monatlich
@@ -295,8 +308,10 @@ struct GeradeWichtig: DynamicProperty {
         }
 
         // 7. Einrichtung
-        for p in store.einrichtungsPunkte(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName,
-                                          uebersprungen: uebersprungen) {
+        let einrichtung = store.gemerkt("einrichtung-\(einstellungen)") {
+            store.einrichtungsPunkte(ruecklagenkontoAn: ruecklagenkontoAn, kontoName: kontoName, uebersprungen: uebersprungen)
+        }
+        for p in einrichtung {
             let ziel: HinweisZiel
             switch p.aktion {
             case .posten(let id): ziel = .posten(id)

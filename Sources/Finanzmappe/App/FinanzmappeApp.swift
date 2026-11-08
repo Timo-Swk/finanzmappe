@@ -3,6 +3,10 @@ import AppKit
 
 extension Notification.Name {
     static let neuerPosten = Notification.Name("finanzmappe.neuerPosten")
+    /// „+“ bzw. ⌘N: im Reiter Ziele ein neues Sparziel, sonst ein neuer Posten.
+    static let neuAnlegen = Notification.Name("finanzmappe.neuAnlegen")
+    /// Öffnet den Editor für ein neues Sparziel (Ziele-Seite).
+    static let neuesZiel = Notification.Name("finanzmappe.neuesZiel")
     /// Öffnet den Editor für einen Posten (object: UUID), egal von wo.
     static let bearbeitePosten = Notification.Name("finanzmappe.bearbeitePosten")
     /// Öffnet den Monatsabschluss (object: Monatsschlüssel „JJJJ-MM“ oder nil = Vormonat).
@@ -70,8 +74,8 @@ struct FinanzmappeApp: App {
                 .keyboardShortcut("z", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .newItem) {
-                Button("Neuer Posten") {
-                    NotificationCenter.default.post(name: .neuerPosten, object: nil)
+                Button("Neu") {
+                    NotificationCenter.default.post(name: .neuAnlegen, object: nil)
                 }
                 .keyboardShortcut("n", modifiers: .command)
             }

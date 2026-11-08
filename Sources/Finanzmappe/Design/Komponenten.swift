@@ -154,7 +154,6 @@ struct IconBadge: View {
 struct Chip: View {
     let text: String
     var farbe: Color? = nil
-    var betont: Bool = false
 
     var body: some View {
         HStack(spacing: 7) {
@@ -162,7 +161,7 @@ struct Chip: View {
                 Circle().fill(farbe).frame(width: 8, height: 8)
             }
             Text(text)
-                .font(.callout.weight(betont ? .semibold : .regular))
+                .font(.callout)
                 .monospacedDigit()
         }
         .padding(.horizontal, 11)
@@ -172,34 +171,16 @@ struct Chip: View {
     }
 }
 
-/// „Neuer Posten“ als Knopf in der Fensterleiste.
-struct NeuerPostenKnopf: View {
+/// „+“ in der Fensterleiste: neuer Posten – im Reiter Ziele ein neues Sparziel.
+/// Bleibt für alle Bereiche derselbe Knopf (sonst springt die Reiter-Animation).
+struct NeuKnopf: View {
     var body: some View {
         Button {
-            NotificationCenter.default.post(name: .neuerPosten, object: nil)
+            NotificationCenter.default.post(name: .neuAnlegen, object: nil)
         } label: {
-            Label("Neuer Posten", systemImage: "plus")
+            Label("Neu", systemImage: "plus")
         }
-        .help("Neuer Posten (⌘N)")
-    }
-}
-
-// MARK: - Ring
-
-struct Fortschrittsring: View {
-    let anteil: Double
-    var farbe: Color = Theme.fixkosten
-    var linie: CGFloat = 12
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(Theme.spur, lineWidth: linie)
-            Circle()
-                .trim(from: 0, to: max(0.001, min(anteil, 1)))
-                .stroke(farbe, style: StrokeStyle(lineWidth: linie, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
+        .help("Neuer Posten – im Reiter Ziele ein neues Sparziel (⌘N)")
     }
 }
 

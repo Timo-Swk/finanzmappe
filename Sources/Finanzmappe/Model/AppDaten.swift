@@ -152,7 +152,7 @@ struct Sparziel: Identifiable, Codable, Hashable {
 }
 
 /// Alles, was die App speichert.
-struct AppDaten: Codable {
+struct AppDaten: Codable, Equatable {
     var version: Int
     var posten: [Posten]
     var verlauf: [MonatsEintrag]

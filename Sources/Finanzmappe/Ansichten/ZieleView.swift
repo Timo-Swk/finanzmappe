@@ -36,6 +36,9 @@ struct ZieleView: View {
         .sheet(item: $bearbeiten) { ziel in
             ZielEditor(ziel: ziel, istNeu: !store.daten.ziele.contains { $0.id == ziel.id })
         }
+        .onReceive(NotificationCenter.default.publisher(for: .neuesZiel)) { _ in
+            bearbeiten = Sparziel(name: "", symbol: "target", zielbetrag: 1000)
+        }
     }
 }
 

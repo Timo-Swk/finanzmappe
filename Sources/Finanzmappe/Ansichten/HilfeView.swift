@@ -15,7 +15,7 @@ struct HilfeView: View {
     private let themen: [HilfeThema] = [
         HilfeThema(symbol: "list.bullet.rectangle", farbe: Theme.fixkosten, titel: "Posten anlegen", tipps: [
             "Alles, was regelmäßig kommt oder geht, ist ein **Posten**: Einnahmen, Ausgaben und Sparen.",
-            "Neuer Posten: **+** oben rechts oder **⌘N**.",
+            "Neuer Posten: **+** oben rechts oder **⌘N**. Im Reiter **Ziele** legt derselbe Knopf ein neues Sparziel an.",
             "Jahres-, Quartals- und Einmalzahlungen gibst du mit ihrem **echten Betrag** ein – die App rechnet sie auf den Monat um und plant die Rücklage dafür.",
             "Klick auf eine Zeile öffnet den Posten. **Rechtsklick** bietet „Neuer Betrag ab …“, „Duplizieren“ und „Löschen“.",
             "Ändert sich ein Preis, nimm **„Neuer Betrag ab …“** statt den Betrag zu überschreiben – so bleiben frühere Monate richtig.",
@@ -60,7 +60,7 @@ struct HilfeView: View {
             "Unten siehst du die großen Zahlungen der nächsten 12 Monate.",
         ]),
         HilfeThema(symbol: "keyboard", farbe: Theme.neutral, titel: "Tastenkürzel", tipps: [
-            "**⌘N** Neuer Posten",
+            "**⌘N** Neuer Posten (im Reiter Ziele: neues Sparziel)",
             "**⌘1** bis **⌘5** Übersicht, Fälligkeiten, Posten, Ziele, Verlauf",
             "**⌘Z** / **⇧⌘Z** Rückgängig / Wiederholen – gilt auch fürs Löschen und übernommene Vorschläge",
             "**⌘,** Einstellungen",
@@ -111,8 +111,20 @@ struct HilfeView: View {
             .padding(24)
             .textSelection(.enabled)
         }
+        .klareKanteOben()
         .background(Theme.hintergrund)
         .frame(minWidth: 520, minHeight: 480)
+    }
+}
+
+private extension View {
+    /// Ab macOS 26: Text verschwimmt beim Scrollen nicht unter dem Fenstertitel, sondern endet an einer klaren Kante.
+    @ViewBuilder func klareKanteOben() -> some View {
+        if #available(macOS 26.0, *) {
+            self.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
     }
 }
 

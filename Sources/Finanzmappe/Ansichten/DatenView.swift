@@ -40,6 +40,8 @@ struct DatenView: View {
     @State private var zeigeExporter = false
     @State private var exportDokument: JSONDokument?
     @State private var loeschenBestaetigen = false
+    /// Meldungen aus den Einstellungen erscheinen hier im Fenster, nicht im Hauptfenster dahinter.
+    @State private var hinweis: String?
 
     var body: some View {
         Form {
@@ -62,7 +64,7 @@ struct DatenView: View {
                     }
                 }
                 HStack {
-                    Button("Kontoauszug einlesen …") { KontoauszugImport.waehlen(store: store) }
+                    Button("Kontoauszug einlesen …") { hier { KontoauszugImport.waehlen(store: store) } }
                     if !store.daten.umsaetze.isEmpty {
                         Button("Umsätze löschen") { store.umsaetzeLoeschen() }
                             .help("Entfernt alle eingelesenen Umsätze aus der Finanzmappe. ⌘Z macht es rückgängig.")
@@ -115,7 +117,7 @@ struct DatenView: View {
                     }
                     if !store.istStandardOrdner {
                         Button("Zurück zu Dokumente") {
-                            store.speicherortZuruecksetzen()
+                            hier { store.speicherortZuruecksetzen() }
                         }
                     }
                 }
@@ -153,27 +155,41 @@ struct DatenView: View {
         .fileImporter(isPresented: $zeigeImporter, allowedContentTypes: [.json]) { ergebnis in
             switch ergebnis {
             case .success(let url): importDatei = url
-            case .failure(let fehler): store.meldung = fehler.localizedDescription
+            case .failure(let fehler): hinweis = fehler.localizedDescription
             }
         }
         .fileExporter(isPresented: $zeigeExporter, document: exportDokument, contentType: .json,
                       defaultFilename: "Finanzmappe-Sicherung") { ergebnis in
             if case .failure(let fehler) = ergebnis {
-                store.meldung = "Export fehlgeschlagen: \(fehler.localizedDescription)"
+                hinweis = "Export fehlgeschlagen: \(fehler.localizedDescription)"
             }
         }
         .confirmationDialog("Aktuelle Daten durch die Sicherung ersetzen?",
                             isPresented: Binding(get: { importDatei != nil }, set: { if !$0 { importDatei = nil } }),
                             titleVisibility: .visible) {
             Button("Ersetzen", role: .destructive) {
-                if let url = importDatei { store.importiere(von: url) }
+                if let url = importDatei { hier { store.importiere(von: url) } }
                 importDatei = nil
             }
         } message: {
             Text("Der bisherige Stand wird vorher gesichert.")
         }
         .confirmationDialog("Wirklich alle Daten löschen?", isPresented: $loeschenBestaetigen, titleVisibility: .visible) {
-            Button("Alles löschen", role: .destructive) { store.allesLoeschen() }
+            Button("Alles löschen", role: .destructive) { hier { store.allesLoeschen() } }
+        }
+        .alert("Hinweis", isPresented: Binding(get: { hinweis != nil }, set: { if !$0 { hinweis = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(hinweis ?? "")
+        }
+    }
+
+    /// Führt eine Aktion aus und zeigt ihre Meldung hier statt im Hauptfenster.
+    private func hier(_ aktion: () -> Void) {
+        aktion()
+        if let m = store.meldung {
+            hinweis = m
+            store.meldung = nil
         }
     }
 
@@ -193,7 +209,7 @@ struct DatenView: View {
         panel.message = "Wähle den Ordner, in dem die Finanzmappe ihre Daten ablegen soll."
         panel.directoryURL = store.datenOrdner.deletingLastPathComponent()
         if panel.runModal() == .OK, let url = panel.url {
-            store.verschiebeSpeicherort(nach: url)
+            hier { store.verschiebeSpeicherort(nach: url) }
         }
     }
 

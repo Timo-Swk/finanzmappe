@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Bereich: String, CaseIterable, Identifiable, Hashable {
-    case uebersicht, kalender, posten, ziele, verlauf, daten
+    case uebersicht, kalender, posten, ziele, verlauf
 
     var id: String { rawValue }
 
@@ -16,18 +16,6 @@ enum Bereich: String, CaseIterable, Identifiable, Hashable {
         case .posten: return "Posten"
         case .ziele: return "Ziele"
         case .verlauf: return "Verlauf"
-        case .daten: return "Einstellungen"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .uebersicht: return "square.grid.2x2"
-        case .kalender: return "calendar"
-        case .posten: return "list.bullet.rectangle"
-        case .ziele: return "target"
-        case .verlauf: return "chart.line.uptrend.xyaxis"
-        case .daten: return "gearshape"
         }
     }
 }
@@ -54,7 +42,6 @@ struct RootView: View {
     @AppStorage("dauerauftragRuecklagen") private var dauerauftrag = 0.0
     @State private var abschluss: AbschlussAuftrag?
     @State private var dateiUeberFenster = false
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Group {
@@ -100,7 +87,7 @@ struct RootView: View {
                                 BereichsReiter(auswahl: $auswahl)
                             }
                             ToolbarItem(placement: .primaryAction) {
-                                NeuerPostenKnopf()
+                                NeuKnopf()
                             }
                             if updater.updateVerfuegbar {
                                 ToolbarItem(placement: .navigation) {
@@ -110,13 +97,6 @@ struct RootView: View {
                         }
                         .ohneFenstertitel()
                 }
-            }
-        }
-        // Die Einstellungen haben ein eigenes Fenster (⌘,) – wer dorthin will, landet dort.
-        .onChange(of: auswahl) { alt, neu in
-            if neu == .daten {
-                auswahl = alt == .daten ? .uebersicht : alt
-                openSettings()
             }
         }
         .overlay(alignment: .bottom) {
@@ -140,6 +120,13 @@ struct RootView: View {
             // Aus der Schnelleingabe der Menüleiste kommt ein schon vorausgefüllter Posten mit.
             let vorlage = (n.object as? Posten) ?? Posten.neu(art: auswahl == .posten ? postenReiter : .ausgabe)
             editor = EditorAuftrag(posten: vorlage, istNeu: true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .neuAnlegen)) { _ in
+            if auswahl == .ziele {
+                NotificationCenter.default.post(name: .neuesZiel, object: nil)
+            } else {
+                editor = EditorAuftrag(posten: Posten.neu(art: auswahl == .posten ? postenReiter : .ausgabe), istNeu: true)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .bearbeitePosten)) { n in
             if let id = n.object as? UUID, let p = store.daten.posten.first(where: { $0.id == id }) {

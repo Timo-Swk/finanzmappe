@@ -241,7 +241,7 @@ Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überho
 - **Reiter statt Seitenleiste**: `NavigationStack` mit `BereichsReiter` (segmentierter Picker, `ToolbarItem(.principal)`) oben mittig
   in der Fensterleiste; ⌘1–⌘5 über `Bereich.reiter` (Befehle → `.zeigeBereich`). Normales Fenster mit `.windowToolbarStyle(.unified)`,
   gebaut mit Xcode 26 → Fensterleiste/Knöpfe bekommen Liquid Glass automatisch (Inhalte bewusst ohne Glas).
-  **Die Fensterleiste ist für alle Bereiche gleich** (Reiter Mitte, `NeuerPostenKnopf` rechts, `UpdateKnopf` links, ab macOS 15
+  **Die Fensterleiste ist für alle Bereiche gleich** (Reiter Mitte, `NeuKnopf` „+“ rechts – im Reiter Ziele legt er ein Sparziel an (`.neuAnlegen` → `.neuesZiel`), sonst einen Posten –, `UpdateKnopf` links, ab macOS 15
   ohne Titel): Ändern sich Einträge beim Wechsel, ruckelt die Glas-Animation (Timo, 3.1.0). Darum steht der Seitentitel wieder
   groß im Inhalt (`Seite`: `kopf` klein darüber, `aktionen` daneben, z. B. `MonatsUmschalter` „‹ Heute ›“ in Fälligkeiten).
   Alle fünf Bereiche bleiben in `RootView.inhalt` (ZStack) aufgebaut, nur der gewählte ist sichtbar: Laut Timos Bildschirmvideo
@@ -249,6 +249,8 @@ Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überho
   Seiten bekommen deshalb **keine Bindung an `auswahl`** (Übersicht wechselt per `.zeigeBereich`-Notification), sonst rechnen sie
   bei jedem Reiterwechsel neu (3.1.3 ruckelte so). Wechsel = Überblenden (0,22 s), passend zum Gleiten der Markierung.
   Achtung: `.dropDestination` nie um eine `List(selection:)` legen – schluckt die Klicks (Fehler in 3.0.0).
+  „Gerade wichtig“ brauchen Übersicht, Menüleisten-Symbol und -Fenster gleichzeitig: Die teuren Rechnungen darin laufen über
+  `Store.gemerkt(schluessel) { … }` (gilt, bis sich `daten` oder der Tag ändern; Einstellungen gehören in den Schlüssel).
 - **Farben**: `Theme` mit Apple-Systemwerten (Hintergrund #F5F5F7/#1E1E1E, Flächen weiß/#2A2A2C, Kategorien in Systemfarben).
   Akzent = **Systemfarbe des Macs** (`NSColor.controlAccentColor`, `Theme.akzent`/`akzentText`). **Kein `.tint`** an Fenstern/Blättern:
   das färbt in Formularen alle Auswahlwerte und „Abbrechen“ blau (Timo fand das unschön, 3.1.0). Großer freier Betrag in
@@ -256,8 +258,8 @@ Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überho
 - **Listen statt Karten**: `ListenAbschnitt` (Überschrift über der Fläche, Zeilen mit Trennlinien, `hoverHervorhebung()`) für Posten
   (je Kategorie, Beendet) und Verlauf-Monate; „Gerade wichtig“ und Tagesdetail mit Trennlinien. Rechtsklick auf jede Zeile, die den
   Editor öffnet (`oeffnetEditor` bringt „Bearbeiten …“ mit). Karten: Radius 12, Haarlinie statt Rand. Kalender: heute = Kreis in Akzentfarbe.
-- **Einstellungen als eigenes Fenster** (`Settings`-Szene, ⌘,); `Bereich.daten` bleibt im Enum, eine Auswahl davon öffnet per
-  `openSettings` das Fenster.
+- **Einstellungen als eigenes Fenster** (`Settings`-Szene, ⌘,); `Bereich` hat nur noch die fünf Reiter. Meldungen aus den Einstellungen
+  zeigt `DatenView` selbst (`hier { … }` holt `store.meldung` ab), nicht das Hauptfenster dahinter.
 - „Gerade wichtig“-Knöpfe `.bordered` (ruhig), Hauptaktionen in Blättern/Menüleiste `.borderedProminent`.
 - **Hilfe** (v3.1, Timo: „Hilfe-Knopf oben soll sinnvolle Tipps geben“): Hilfe-Menü → „Finanzmappe-Hilfe“ (⌘?) öffnet das Fenster
   `HilfeView` (Window-Szene `hilfe`, Ansichten/HilfeView.swift) mit kurzen Tipps je Thema. **Bei neuen Funktionen oder geänderten
