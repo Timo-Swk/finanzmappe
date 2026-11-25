@@ -138,6 +138,15 @@ struct MenueleistenView: View {
                     Text("+ Posten").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                // Ohne offenes Fenster gibt es kein App-Menü – hier lässt sich die App beenden.
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Image(systemName: "power")
+                }
+                .buttonStyle(.bordered)
+                .keyboardShortcut("q", modifiers: .command)
+                .help("Finanzmappe beenden (⌘Q)")
             }
         }
         .padding(18)

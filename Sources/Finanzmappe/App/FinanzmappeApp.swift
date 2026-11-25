@@ -16,9 +16,33 @@ extension Notification.Name {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var beobachter: [NSObjectProtocol] = []
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        let beimAnmelden = Autostart.gestartetBeimAnmelden
+        Autostart.abgleichen()
+        if beimAnmelden && Autostart.menueleisteAn {
+            // Beim Anmelden nur in der Menüleiste starten – das Fenster öffnest du, wenn du es brauchst.
+            DispatchQueue.main.async { DockSymbol.nurMenueleiste() }
+        } else {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        // Dock-Symbol nur, solange ein Fenster offen ist.
+        let mitte = NotificationCenter.default
+        beobachter.append(mitte.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { n in
+            MainActor.assumeIsolated {
+                guard let fenster = n.object as? NSWindow, DockSymbol.istAppFenster(fenster) else { return }
+                DockSymbol.zeigen()
+            }
+        })
+        beobachter.append(mitte.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
+            MainActor.assumeIsolated {
+                guard let fenster = n.object as? NSWindow, DockSymbol.istAppFenster(fenster) else { return }
+                // Erst nach dem Schließen zählen, sonst gilt das Fenster noch als offen.
+                DispatchQueue.main.async { DockSymbol.ausblendenWennKeinFenster() }
+            }
+        })
     }
 
     /// Mit Menüleisten-Symbol läuft die App weiter, wenn das Fenster geschlossen wird.

@@ -57,6 +57,8 @@ final class Updater {
     private(set) var letztePruefung: Date? = nil
     private(set) var meldung: String? = nil
     private(set) var hatSchluessel = TokenSpeicher.lesen() != nil
+    /// Version, die vor dem letzten Update installiert war (aufgehoben zum Zurückholen).
+    private(set) var vorherigeVersion: String? = Updater.versionDerSicherung()
 
     @ObservationIgnored private var assetID: Int? = nil
 
@@ -73,6 +75,19 @@ final class Updater {
     /// Nur eine echte .app kann sich selbst ersetzen (nicht beim Start aus Xcode).
     var kannInstallieren: Bool {
         Bundle.main.bundleURL.pathExtension == "app"
+    }
+
+    /// Hier hebt jedes Update die bisherige Version auf (wie beim Papierkram-Butler).
+    static var sicherung: URL {
+        URL.applicationSupportDirectory
+            .appendingPathComponent("Finanzmappe", isDirectory: true)
+            .appendingPathComponent("Vorherige Version.app", isDirectory: true)
+    }
+
+    private static func versionDerSicherung() -> String? {
+        let plist = sicherung.appendingPathComponent("Contents/Info.plist")
+        guard let info = NSDictionary(contentsOf: plist) else { return nil }
+        return info["CFBundleShortVersionString"] as? String
     }
 
     private struct Release: Decodable {
@@ -199,26 +214,61 @@ final class Updater {
             let neu = arbeit.appendingPathComponent("Finanzmappe.app")
             guard entpacken.terminationStatus == 0, fm.fileExists(atPath: neu.path) else { throw Fehler.entpacken }
 
+            // Die bisherige Version wird aufgehoben statt gelöscht – so lässt sie sich zurückholen.
             let ziel = Bundle.main.bundleURL.path
-            let pid = ProcessInfo.processInfo.processIdentifier
-            let skript = """
-            #!/bin/sh
-            while kill -0 \(pid) 2>/dev/null; do sleep 0.3; done
-            rm -rf "\(ziel)"
+            let alt = Updater.sicherung.path
+            try nachDemBeenden("""
+            mkdir -p "\(Updater.sicherung.deletingLastPathComponent().path)"
+            rm -rf "\(alt)"
+            mv "\(ziel)" "\(alt)" 2>/dev/null || rm -rf "\(ziel)"
             mv "\(neu.path)" "\(ziel)"
             xattr -dr com.apple.quarantine "\(ziel)" 2>/dev/null
             open "\(ziel)"
             rm -rf "\(arbeit.path)"
-            """
-            let skriptDatei = fm.temporaryDirectory.appendingPathComponent("finanzmappe-update.sh")
-            try skript.write(to: skriptDatei, atomically: true, encoding: .utf8)
-            let start = Process()
-            start.executableURL = URL(fileURLWithPath: "/bin/sh")
-            start.arguments = [skriptDatei.path]
-            try start.run()
-            NSApp.terminate(nil)
+            """)
         } catch {
             meldung = "Update fehlgeschlagen: \(error.localizedDescription)"
         }
+    }
+
+    // MARK: Zurück zur vorherigen Version
+
+    /// Setzt die aufgehobene Version wieder ein und startet sie. Die Daten bleiben, wie sie sind.
+    func vorherigeWiederherstellen() {
+        guard kannInstallieren, vorherigeVersion != nil else { return }
+        let ziel = Bundle.main.bundleURL.path
+        let alt = Updater.sicherung.path
+        do {
+            // Erst tauschen, wenn alles klappt – sonst bleibt die jetzige Version stehen.
+            try nachDemBeenden("""
+            rm -rf "\(ziel).weg"
+            if mv "\(ziel)" "\(ziel).weg" && mv "\(alt)" "\(ziel)"; then
+                rm -rf "\(ziel).weg"
+            else
+                [ -d "\(ziel)" ] || mv "\(ziel).weg" "\(ziel)"
+            fi
+            xattr -dr com.apple.quarantine "\(ziel)" 2>/dev/null
+            open "\(ziel)"
+            """)
+        } catch {
+            meldung = "Zurückholen fehlgeschlagen: \(error.localizedDescription)"
+        }
+    }
+
+    /// Führt ein kleines Skript aus, sobald die App beendet ist, und beendet sie.
+    private func nachDemBeenden(_ befehle: String) throws {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let skript = """
+        #!/bin/sh
+        while kill -0 \(pid) 2>/dev/null; do sleep 0.3; done
+        \(befehle)
+        """
+        let skriptDatei = FileManager.default.temporaryDirectory.appendingPathComponent("finanzmappe-update.sh")
+        try skript.write(to: skriptDatei, atomically: true, encoding: .utf8)
+        let start = Process()
+        start.executableURL = URL(fileURLWithPath: "/bin/sh")
+        start.arguments = [skriptDatei.path]
+        try start.run()
+        NSApp.terminate(nil)
     }
 }

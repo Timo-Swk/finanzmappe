@@ -265,6 +265,25 @@ Danach am selben Tag korrigiert: **keine Seitenleiste** („wirkt billig/überho
   `HilfeView` (Window-Szene `hilfe`, Ansichten/HilfeView.swift) mit kurzen Tipps je Thema. **Bei neuen Funktionen oder geänderten
   Abläufen die Tipps dort mitpflegen.**
 
+## Autostart und Rückweg (v3.2, vorbereitet 25.11.2026)
+
+Timo fragte, warum ⌘Q auch die Menüleiste beendet, und welcher Update-Weg (Finanzmappe oder Papierkram-Butler) klüger ist.
+Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
+- **Beim Anmelden starten** (`SMAppService.mainApp`), gekoppelt an den Menüleisten-Schalter, **kein eigener Schalter**. Eingetragen
+  wird nur einmal (`UserDefaults` `autostartEingerichtet`), damit es nach dem Herausnehmen in Systemeinstellungen → Anmeldeobjekte
+  nicht wiederkommt. Beim Anmelden (`Autostart.gestartetBeimAnmelden`, Apple-Event `keyAELaunchedAsLogInItem`) startet die App
+  ohne Fenster.
+- **Dock-Symbol nur mit offenem Fenster** (`DockSymbol`, Beobachter in `AppDelegate`): Fenster zu → `.accessory`, Fenster auf → `.regular`.
+  Das Menüleisten-Fenster zählt nicht (NSPanel). Dort gibt es deshalb einen Beenden-Knopf (⏻, ⌘Q).
+- **Vorherige Version aufheben** (vom Butler übernommen): Das Update verschiebt die alte App nach
+  `~/Library/Application Support/Finanzmappe/Vorherige Version.app`; Einstellungen → Updates → „Zurück zu Version …“
+  (`Updater.vorherigeWiederherstellen`). Achtung: Eine ältere Version kennt neuere Datenfelder nicht und lässt sie beim Speichern weg –
+  darum Datenformat-Erweiterungen weiter klein halten (tägliche Sicherungen gibt es).
+Der Update-Weg selbst (CI-Release + Lese-Schlüssel als Datei, nicht im Schlüsselbund wegen Ad-hoc-Signatur) ist laut Timo
+**Standard für alle seine Projekte**; der Butler wird in seinem eigenen Chat darauf umgebaut.
+GitHub-Actions-Kontingent (private Repos, Mac-Rechner zählen ein Vielfaches) war im November aufgebraucht: **Änderungen pro Runde in
+einem Push auf main bündeln.**
+
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
 - **Budget-Töpfe**: frei verfügbares Geld auf variable Ausgaben (Lebensmittel, Tanken, Freizeit) verteilen.

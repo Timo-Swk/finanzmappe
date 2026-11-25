@@ -40,6 +40,7 @@ struct DatenView: View {
     @State private var zeigeExporter = false
     @State private var exportDokument: JSONDokument?
     @State private var loeschenBestaetigen = false
+    @State private var zurueckBestaetigen = false
     /// Meldungen aus den Einstellungen erscheinen hier im Fenster, nicht im Hauptfenster dahinter.
     @State private var hinweis: String?
 
@@ -97,11 +98,12 @@ struct DatenView: View {
             }
             Section {
                 Toggle("Finanzmappe in der Menüleiste zeigen", isOn: $menueleisteAn)
+                    .onChange(of: menueleisteAn) { Autostart.abgleichen() }
                 Toggle("Mitteilungen", isOn: $erinnerungenAn)
             } header: {
                 Text("Menüleiste & Mitteilungen")
             } footer: {
-                Text("Mitteilungen nur, wenn es zählt: am Vorabend vor Jahres-, Quartals- und einmaligen Zahlungen (18 Uhr), wenn das Girokonto laut Plan knapp wird, und am Monatsersten zum Abschluss und Umbuchen (10 Uhr). Monatliche Abbuchungen kennst du – dafür kommt keine Mitteilung. Offene Monate schließt die App nach \(Store.autoAbschlussTage) Tagen selbst ab.")
+                Text("Mit Menüleiste startet die Finanzmappe beim Anmelden von selbst und bleibt oben, wenn du das Fenster schließt (abschalten: Systemeinstellungen → Allgemein → Anmeldeobjekte). Mitteilungen nur, wenn es zählt: am Vorabend vor Jahres-, Quartals- und einmaligen Zahlungen (18 Uhr), wenn das Girokonto laut Plan knapp wird, und am Monatsersten zum Abschluss und Umbuchen (10 Uhr). Monatliche Abbuchungen kennst du – dafür kommt keine Mitteilung. Offene Monate schließt die App nach \(Store.autoAbschlussTage) Tagen selbst ab.")
             }
             Section {
                 LabeledContent("Ordner") {
@@ -174,6 +176,12 @@ struct DatenView: View {
         } message: {
             Text("Der bisherige Stand wird vorher gesichert.")
         }
+        .confirmationDialog("Zurück zu Version \(updater.vorherigeVersion ?? "")?", isPresented: $zurueckBestaetigen,
+                            titleVisibility: .visible) {
+            Button("Zurück zu \(updater.vorherigeVersion ?? "")") { updater.vorherigeWiederherstellen() }
+        } message: {
+            Text("Die Finanzmappe startet danach in der Version vor dem letzten Update neu. Deine Daten bleiben, wie sie sind. Das nächste Update bietet sie dir wieder an.")
+        }
         .confirmationDialog("Wirklich alle Daten löschen?", isPresented: $loeschenBestaetigen, titleVisibility: .visible) {
             Button("Alles löschen", role: .destructive) { hier { store.allesLoeschen() } }
         }
@@ -232,6 +240,10 @@ struct DatenView: View {
                         .disabled(updater.laedt)
                     }
                 }
+                if let alt = updater.vorherigeVersion, updater.kannInstallieren {
+                    Button("Zurück zu Version \(alt) …") { zurueckBestaetigen = true }
+                        .help("Falls mit dem letzten Update etwas nicht stimmt: holt die vorherige Version zurück.")
+                }
                 if updater.updateVerfuegbar && !updater.neueNotizen.isEmpty {
                     Text(updater.neueNotizen)
                         .font(.callout)
@@ -258,7 +270,7 @@ struct DatenView: View {
         } header: {
             Text("Updates")
         } footer: {
-            Text("Neue Versionen werden auf GitHub gebaut. Der Schlüssel braucht nur Leserechte auf das Repository „finanzmappe“ und liegt nur auf diesem Mac.")
+            Text("Neue Versionen werden auf GitHub gebaut und getestet. Die vorherige Version hebt die App auf, falls du zurück willst. Der Schlüssel braucht nur Leserechte auf das Repository „finanzmappe“ und liegt nur auf diesem Mac.")
         }
     }
 }

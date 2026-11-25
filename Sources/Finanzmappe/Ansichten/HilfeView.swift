@@ -70,6 +70,8 @@ struct HilfeView: View {
             "Deine Daten liegen nur auf diesem Mac im Ordner **Dokumente/Finanzmappe**. Jeden Tag entsteht automatisch eine Sicherung.",
             "Sichern, Importieren und den Speicherort ändern kannst du in den **Einstellungen (⌘,)**.",
             "Gibt es eine neue Version, erscheint oben links ein **Update**-Knopf.",
+            "Stimmt nach einem Update etwas nicht: Einstellungen → Updates → **„Zurück zu Version …“** holt die vorherige Version zurück.",
+            "Mit Menüleiste startet die Finanzmappe beim Anmelden von selbst. Schließt du das Fenster, bleibt sie oben in der Menüleiste; **⌘Q** beendet sie ganz.",
         ]),
     ]
 
