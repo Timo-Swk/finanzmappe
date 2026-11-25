@@ -279,7 +279,7 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   `~/Library/Application Support/Finanzmappe/Vorherige Version.app`; Einstellungen → Updates → „Zurück zu Version …“
   (`Updater.vorherigeWiederherstellen`). Achtung: Eine ältere Version kennt neuere Datenfelder nicht und lässt sie beim Speichern weg –
   darum Datenformat-Erweiterungen weiter klein halten (tägliche Sicherungen gibt es).
-- **Restlos deinstallieren** (Standard für Timos Apps, Skill `mac-app-update-standard`): Einstellungen ganz unten
+- **Restlos deinstallieren** (Standard für Timos Apps, Skill `mac-app-standard`): Einstellungen ganz unten
   „Finanzmappe restlos deinstallieren …“ (`Dienste/Deinstallation.swift`) bzw. `scripts/Finanzmappe deinstallieren.command`.
   Entfernt App, Application Support (Schlüssel, Vorversion), UserDefaults, Caches, Autostart, Mitteilungen, `tccutil`-Freigaben.
   Finanzdaten + Sicherungen bleiben, außer „Deinstallieren und Finanzdaten löschen“ (nur eigene Datei/Sicherungen, Ordner nur wenn leer).
