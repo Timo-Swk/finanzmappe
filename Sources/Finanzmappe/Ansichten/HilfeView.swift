@@ -72,6 +72,7 @@ struct HilfeView: View {
             "Gibt es eine neue Version, erscheint oben links ein **Update**-Knopf.",
             "Stimmt nach einem Update etwas nicht: Einstellungen → Updates → **„Zurück zu Version …“** holt die vorherige Version zurück.",
             "Mit Menüleiste startet die Finanzmappe beim Anmelden von selbst. Schließt du das Fenster, bleibt sie oben in der Menüleiste; **⌘Q** beendet sie ganz.",
+            "Ganz unten in den Einstellungen: **„Finanzmappe restlos deinstallieren …“** entfernt die App ohne Reste. Deine Finanzdaten bleiben, wenn du es so wählst.",
         ]),
     ]
 

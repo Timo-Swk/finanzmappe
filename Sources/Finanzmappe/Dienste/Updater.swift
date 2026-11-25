@@ -217,7 +217,7 @@ final class Updater {
             // Die bisherige Version wird aufgehoben statt gelöscht – so lässt sie sich zurückholen.
             let ziel = Bundle.main.bundleURL.path
             let alt = Updater.sicherung.path
-            try nachDemBeenden("""
+            try NachDemBeenden.ausfuehren("""
             mkdir -p "\(Updater.sicherung.deletingLastPathComponent().path)"
             rm -rf "\(alt)"
             mv "\(ziel)" "\(alt)" 2>/dev/null || rm -rf "\(ziel)"
@@ -225,7 +225,7 @@ final class Updater {
             xattr -dr com.apple.quarantine "\(ziel)" 2>/dev/null
             open "\(ziel)"
             rm -rf "\(arbeit.path)"
-            """)
+            """, name: "update")
         } catch {
             meldung = "Update fehlgeschlagen: \(error.localizedDescription)"
         }
@@ -240,7 +240,7 @@ final class Updater {
         let alt = Updater.sicherung.path
         do {
             // Erst tauschen, wenn alles klappt – sonst bleibt die jetzige Version stehen.
-            try nachDemBeenden("""
+            try NachDemBeenden.ausfuehren("""
             rm -rf "\(ziel).weg"
             if mv "\(ziel)" "\(ziel).weg" && mv "\(alt)" "\(ziel)"; then
                 rm -rf "\(ziel).weg"
@@ -249,26 +249,9 @@ final class Updater {
             fi
             xattr -dr com.apple.quarantine "\(ziel)" 2>/dev/null
             open "\(ziel)"
-            """)
+            """, name: "zurueck")
         } catch {
             meldung = "Zurückholen fehlgeschlagen: \(error.localizedDescription)"
         }
-    }
-
-    /// Führt ein kleines Skript aus, sobald die App beendet ist, und beendet sie.
-    private func nachDemBeenden(_ befehle: String) throws {
-        let pid = ProcessInfo.processInfo.processIdentifier
-        let skript = """
-        #!/bin/sh
-        while kill -0 \(pid) 2>/dev/null; do sleep 0.3; done
-        \(befehle)
-        """
-        let skriptDatei = FileManager.default.temporaryDirectory.appendingPathComponent("finanzmappe-update.sh")
-        try skript.write(to: skriptDatei, atomically: true, encoding: .utf8)
-        let start = Process()
-        start.executableURL = URL(fileURLWithPath: "/bin/sh")
-        start.arguments = [skriptDatei.path]
-        try start.run()
-        NSApp.terminate(nil)
     }
 }

@@ -41,6 +41,7 @@ struct DatenView: View {
     @State private var exportDokument: JSONDokument?
     @State private var loeschenBestaetigen = false
     @State private var zurueckBestaetigen = false
+    @State private var deinstallierenBestaetigen = false
     /// Meldungen aus den Einstellungen erscheinen hier im Fenster, nicht im Hauptfenster dahinter.
     @State private var hinweis: String?
 
@@ -152,6 +153,15 @@ struct DatenView: View {
             } footer: {
                 Text("Vorher wird automatisch eine Sicherung angelegt.")
             }
+            if Deinstallation.moeglich {
+                Section {
+                    Button("Finanzmappe restlos deinstallieren …", role: .destructive) {
+                        deinstallierenBestaetigen = true
+                    }
+                } footer: {
+                    Text("Entfernt die App mit Einstellungen, Autostart, Mitteilungen, GitHub-Schlüssel, aufgehobener Vorversion und macOS-Freigaben. Deine Finanzdaten und Sicherungen bleiben, außer du wählst ausdrücklich, sie mitzulöschen.")
+                }
+            }
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $zeigeImporter, allowedContentTypes: [.json]) { ergebnis in
@@ -181,6 +191,17 @@ struct DatenView: View {
             Button("Zurück zu \(updater.vorherigeVersion ?? "")") { updater.vorherigeWiederherstellen() }
         } message: {
             Text("Die Finanzmappe startet danach in der Version vor dem letzten Update neu. Deine Daten bleiben, wie sie sind. Das nächste Update bietet sie dir wieder an.")
+        }
+        .confirmationDialog("Finanzmappe restlos deinstallieren?", isPresented: $deinstallierenBestaetigen,
+                            titleVisibility: .visible) {
+            Button("Deinstallieren, Daten behalten", role: .destructive) {
+                deinstallieren(mitDaten: false)
+            }
+            Button("Deinstallieren und Finanzdaten löschen", role: .destructive) {
+                deinstallieren(mitDaten: true)
+            }
+        } message: {
+            Text("Die App beendet sich und entfernt sich mit allem, was zu ihr gehört. Deine Finanzdaten liegen in „\(lesbarerPfad(store.datenOrdner))“ – behältst du sie, kannst du sie später wieder einlesen.")
         }
         .confirmationDialog("Wirklich alle Daten löschen?", isPresented: $loeschenBestaetigen, titleVisibility: .visible) {
             Button("Alles löschen", role: .destructive) { hier { store.allesLoeschen() } }
@@ -218,6 +239,14 @@ struct DatenView: View {
         panel.directoryURL = store.datenOrdner.deletingLastPathComponent()
         if panel.runModal() == .OK, let url = panel.url {
             hier { store.verschiebeSpeicherort(nach: url) }
+        }
+    }
+
+    private func deinstallieren(mitDaten: Bool) {
+        do {
+            try Deinstallation.ausfuehren(datenOrdner: store.datenOrdner, mitDaten: mitDaten)
+        } catch {
+            hinweis = "Deinstallieren fehlgeschlagen: \(error.localizedDescription)"
         }
     }
 

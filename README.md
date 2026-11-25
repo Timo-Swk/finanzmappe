@@ -17,7 +17,17 @@ Deine Daten bleiben ausschließlich auf deinem Mac – dieses Repository enthäl
 
 1. `scripts/Finanzmappe installieren.command` auf den Mac laden.
 2. Rechtsklick → **Öffnen**. Beim ersten Mal fragt das Skript nach einem GitHub-Lese-Schlüssel.
-3. Danach kommen Updates über den Knopf **„Jetzt aktualisieren“** in der App.
+3. Danach kommen Updates über den Knopf **„Jetzt aktualisieren“** in der App. Jedes Update hebt die bisherige Version auf:
+   Einstellungen → Updates → **„Zurück zu Version …“** holt sie zurück.
+
+Mit eingeschalteter Menüleiste startet die Finanzmappe beim Anmelden von selbst (abschalten: Systemeinstellungen →
+Allgemein → Anmeldeobjekte). Fenster zu = nur noch Menüleiste, ⌘Q beendet ganz.
+
+### Deinstallieren
+
+Einstellungen → **„Finanzmappe restlos deinstallieren …“** oder `scripts/Finanzmappe deinstallieren.command`.
+Entfernt werden die App, Einstellungen, Autostart, Mitteilungen, GitHub-Schlüssel, die aufgehobene Vorversion und die
+macOS-Freigaben. Deine Finanzdaten (`Finanzmappe.json` + `Sicherungen`) bleiben, außer du wählst ausdrücklich, sie mitzulöschen.
 
 ### GitHub-Lese-Schlüssel erstellen
 

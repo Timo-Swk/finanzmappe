@@ -279,6 +279,12 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   `~/Library/Application Support/Finanzmappe/Vorherige Version.app`; Einstellungen → Updates → „Zurück zu Version …“
   (`Updater.vorherigeWiederherstellen`). Achtung: Eine ältere Version kennt neuere Datenfelder nicht und lässt sie beim Speichern weg –
   darum Datenformat-Erweiterungen weiter klein halten (tägliche Sicherungen gibt es).
+- **Restlos deinstallieren** (Standard für Timos Apps, Skill `mac-app-update-standard`): Einstellungen ganz unten
+  „Finanzmappe restlos deinstallieren …“ (`Dienste/Deinstallation.swift`) bzw. `scripts/Finanzmappe deinstallieren.command`.
+  Entfernt App, Application Support (Schlüssel, Vorversion), UserDefaults, Caches, Autostart, Mitteilungen, `tccutil`-Freigaben.
+  Finanzdaten + Sicherungen bleiben, außer „Deinstallieren und Finanzdaten löschen“ (nur eigene Datei/Sicherungen, Ordner nur wenn leer).
+  **Neue Speicherorte, Freigaben oder Schlüsselbund-Einträge dort und im Skript mitpflegen.** `NachDemBeenden` führt die
+  Skripte für Update, Zurückholen und Deinstallieren nach dem Beenden aus.
 Der Update-Weg selbst (CI-Release + Lese-Schlüssel als Datei, nicht im Schlüsselbund wegen Ad-hoc-Signatur) ist laut Timo
 **Standard für alle seine Projekte**; der Butler wird in seinem eigenen Chat darauf umgebaut.
 GitHub-Actions-Kontingent (private Repos, Mac-Rechner zählen ein Vielfaches) war im November aufgebraucht: **Änderungen pro Runde in
