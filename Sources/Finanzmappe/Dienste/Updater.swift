@@ -78,13 +78,13 @@ final class Updater {
     }
 
     /// Hier hebt jedes Update die bisherige Version auf (wie beim Papierkram-Butler).
-    static var sicherung: URL {
+    nonisolated static var sicherung: URL {
         URL.applicationSupportDirectory
             .appendingPathComponent("Finanzmappe", isDirectory: true)
             .appendingPathComponent("Vorherige Version.app", isDirectory: true)
     }
 
-    private static func versionDerSicherung() -> String? {
+    nonisolated private static func versionDerSicherung() -> String? {
         let plist = sicherung.appendingPathComponent("Contents/Info.plist")
         guard let info = NSDictionary(contentsOf: plist) else { return nil }
         return info["CFBundleShortVersionString"] as? String
