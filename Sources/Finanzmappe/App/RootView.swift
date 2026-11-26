@@ -113,6 +113,7 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.3), value: store.letzteAenderung)
+        .tagesaktuell()
         .sheet(item: $editor) { auftrag in
             PostenEditor(posten: auftrag.posten, istNeu: auftrag.istNeu)
         }
@@ -174,6 +175,7 @@ struct RootView: View {
     }
 
     private func monatePruefen() {
+        store.tagPruefen()
         store.pruefen()
         let geschlossen = store.automatischAbschliessen(nachTagen: Store.autoAbschlussTage)
         if !geschlossen.isEmpty {
@@ -196,6 +198,8 @@ struct RootView: View {
     /// würde die Seite erst beim Klick gebaut, hinge die Glas-Animation der Reiter so lange fest (Timo, 3.1.2).
     /// Nebenbei bleibt z. B. der gewählte Monat in den Fälligkeiten erhalten.
     private var inhalt: some View {
+        // Neuer Tag → Seiten neu aufbauen, damit „heute“, „Gerade wichtig“ und Fälligkeiten stimmen,
+        // auch wenn das Fenster tagelang offen bleibt.
         ZStack {
             seite(.uebersicht) { UebersichtView() }
             seite(.kalender) { KalenderView() }
@@ -203,6 +207,7 @@ struct RootView: View {
             seite(.ziele) { ZieleView() }
             seite(.verlauf) { VerlaufView() }
         }
+        .id(store.tagesStand)
         // Weicher Übergang: alte Seite blendet aus, neue ein – zeitgleich mit dem Gleiten der Reiter-Markierung.
         .animation(.easeInOut(duration: 0.22), value: auswahl)
     }

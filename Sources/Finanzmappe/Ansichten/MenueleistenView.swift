@@ -151,6 +151,7 @@ struct MenueleistenView: View {
         }
         .padding(18)
         .frame(width: 340)
+        .id(store.tagesStand)
     }
 
     // MARK: Wichtigster Hinweis
@@ -319,14 +320,11 @@ struct MenueleistenView: View {
 struct MenueleistenSymbol: View {
     @Environment(Store.self) private var store
     private var wichtig = GeradeWichtig()
-    /// Neu rechnen beim Tageswechsel, damit der Punkt z. B. am Monatsersten auch ohne Änderung erscheint.
-    @State private var tag = Monate.heute().tag
 
     var body: some View {
+        // Gleicher Tagesstand wie das Hauptfenster (`Store.tagesStand`), damit Punkt und „Gerade wichtig“ zusammenpassen.
         Text("\(Image(systemName: "chart.bar.fill")) \(store.kennzahlen.frei.euroGerundet)\(wichtig.stehtEtwasAn ? " •" : "")")
-            .id(tag)
-            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-                tag = Monate.heute().tag
-            }
+            .id(store.tagesStand)
+            .tagesaktuell()
     }
 }

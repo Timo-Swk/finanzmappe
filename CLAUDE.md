@@ -285,6 +285,11 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   Finanzdaten + Sicherungen bleiben, außer „Deinstallieren und Finanzdaten löschen“ (nur eigene Datei/Sicherungen, Ordner nur wenn leer).
   **Neue Speicherorte, Freigaben oder Schlüsselbund-Einträge dort und im Skript mitpflegen.** `NachDemBeenden` führt die
   Skripte für Update, Zurückholen und Deinstallieren nach dem Beenden aus.
+- **Tagesaktuell** (Fehler vom 26.11.2026: Fenster tagelang offen, Menüleiste zeigte „•“, „Gerade wichtig“ war leer, erst ⌘Q half):
+  Ansichten rechneten nur bei Datenänderungen neu, nur das Menüleisten-Symbol hörte auf den Tageswechsel. Jetzt `Store.tagesStand`
+  + `tagPruefen()`, ausgelöst über `.tagesaktuell()` (Dienste/Tageswechsel.swift: Tageswechsel, Aufwachen, Uhr umgestellt, App aktiviert)
+  an `RootView` und `MenueleistenSymbol` plus alle 5 Minuten in `monatePruefen`. Seiten in `RootView.inhalt` und das Menüleisten-Fenster
+  hängen an `.id(store.tagesStand)`, `Store.gemerkt` liest den Tagesstand mit. **Neue Ansichten, die von „heute“ abhängen, dort einhängen.**
 Der Update-Weg selbst (CI-Release + Lese-Schlüssel als Datei, nicht im Schlüsselbund wegen Ad-hoc-Signatur) ist laut Timo
 **Standard für alle seine Projekte**; der Butler wird in seinem eigenen Chat darauf umgebaut.
 GitHub-Actions-Kontingent (private Repos, Mac-Rechner zählen ein Vielfaches) war im November aufgebraucht: **Änderungen pro Runde in

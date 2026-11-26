@@ -18,6 +18,9 @@ final class Store {
     var letzteAenderung: String? = nil
     private(set) var kannRueckgaengig = false
     private(set) var kannWiederholen = false
+    /// Heutiger Tag (Tagesnummer). Wechselt er, rechnen alle Ansichten neu, die von „heute“ abhängen –
+    /// auch wenn das Fenster tagelang offen bleibt (Timo, 26.11.2026: Menüleiste zeigte den Punkt, „Gerade wichtig“ war leer).
+    private(set) var tagesStand = Tage.heute()
 
     @ObservationIgnored private var rueckgaengigStapel: [AppDaten] = []
     @ObservationIgnored private var wiederholenStapel: [AppDaten] = []
@@ -349,6 +352,7 @@ final class Store {
     /// Menüleisten-Fenster gleichzeitig brauchen), bis sich die Daten oder der Tag ändern.
     /// `schluessel` muss alle weiteren Eingaben enthalten (Einstellungen o. Ä.).
     func gemerkt<T>(_ schluessel: String, _ rechne: () -> T) -> T {
+        _ = tagesStand  // Ansichten, die hierüber rechnen, hängen damit auch vom Tag ab.
         let tag = Tage.heute()
         if tag != merkerTag || merkerDaten != daten {
             merker.removeAll()
@@ -574,6 +578,14 @@ final class Store {
     }
 
     /// Hält den aktuellen Monat im Verlauf fest (z. B. nach einem Monatswechsel).
+    /// Beim Tageswechsel, Aufwachen, Umstellen der Uhr und Aktivieren der App: neuen Tag übernehmen.
+    func tagPruefen() {
+        let tag = Tage.heute()
+        guard tag != tagesStand else { return }
+        tagesStand = tag
+        pruefen()
+    }
+
     func pruefen() {
         guard !istLeer else { return }
         if verlaufAktualisieren() { speichernLokal() }
