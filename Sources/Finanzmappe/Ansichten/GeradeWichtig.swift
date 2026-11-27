@@ -16,6 +16,19 @@ struct Hinweis: Identifiable {
     var einrichtung = false
 }
 
+/// Zustand des Menüleisten-Symbols (bewusst nur drei Symbole, damit sie eindeutig bleiben).
+enum MenueleistenLage {
+    case normal, hinweis, abschluss, achtung
+
+    var symbol: String {
+        switch self {
+        case .normal, .hinweis: return "chart.bar.fill"
+        case .abschluss: return "checklist"
+        case .achtung: return "exclamationmark.triangle.fill"
+        }
+    }
+}
+
 /// Wohin ein Hinweis-Knopf führt, wenn er nicht direkt etwas erledigt.
 enum HinweisZiel {
     case bereich(Bereich)
@@ -94,6 +107,17 @@ struct GeradeWichtig: DynamicProperty {
     /// Punkt am Menüleisten-Symbol: Im Fenster steht etwas, um das du dich kümmern solltest.
     var stehtEtwasAn: Bool {
         abschlussZiel != nil || !fuerMenueleiste(gehe: { _ in }).isEmpty
+    }
+
+    /// Welches Symbol die Menüleiste zeigt: Warndreieck bei Gefahr fürs Geld, Liste mit Haken, wenn ein
+    /// Abschluss ansteht, sonst die Balken (mit Punkt, wenn etwas anderes ansteht).
+    var menueleistenLage: MenueleistenLage {
+        let ids = fuerMenueleiste(gehe: { _ in }).map(\.id)
+        if ids.contains(where: { $0 == "engpass" || $0 == "ruecklagen-luecke" || $0.hasPrefix("vorschlag-ruecklage-") }) {
+            return .achtung
+        }
+        if abschlussZiel != nil || ids.contains("rest-vor-gehalt") { return .abschluss }
+        return ids.isEmpty ? .normal : .hinweis
     }
 
     // MARK: Alle Hinweise

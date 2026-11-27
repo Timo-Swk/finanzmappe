@@ -261,3 +261,89 @@ extension AppDaten {
         return r
     }
 }
+
+// MARK: - Was bis zum Gehalt noch abgeht (Menüleiste)
+
+/// „noch 240 €“ in der Menüleiste: feste Abbuchungen vom Girokonto, die bis zum nächsten Gehalt noch kommen.
+/// Wird mit jeder Abbuchung kleiner – ohne dass Alltagseinkäufe eingetragen werden müssen.
+struct NochBisGehalt: Equatable {
+    let betrag: Double
+    /// Letzter mitgezählter Tag (der Tag vor dem Gehalt bzw. – ohne Gehalt – der Monatsletzte).
+    let bisIndex: Int
+    let bisTag: Int
+    /// Tag, an dem das Gehalt kommt; nil, wenn kein Gehalt eingetragen ist.
+    let gehaltTag: Int?
+    let gehaltIndex: Int?
+
+    var gehaltText: String? {
+        guard let tag = gehaltTag, let i = gehaltIndex else { return nil }
+        return "\(tag). \(Monate.name(Monate.ausIndex(i).monat))"
+    }
+}
+
+extension AppDaten {
+    /// Summe der Abbuchungen mit festem Tag von heute bis vor dem nächsten Gehalt (kommt es heute, bis vor dem
+    /// übernächsten). Wie in der Girokonto-Vorschau laufen Jahreszahlungen und markierte Sparposten übers
+    /// Rücklagenkonto, dafür zählt am 1. die Umbuchung. Was laut Kontoauszug schon abgebucht ist, fällt heraus.
+    /// Ohne Gehalt zählt der Rest des Monats.
+    func nochBisGehalt(jahr: Int, monat: Int, tag: Int, mitRuecklagenkonto: Bool, abgleich: Abgleich) -> NochBisGehalt {
+        let jetzt = Monate.index(jahr: jahr, monat: monat)
+        let heute = Tage.nummer(jahr, monat, tag)
+        var i = jetzt
+        var d = tag
+        var summe = 0.0
+        var letzter = (index: jetzt, tag: tag)
+        for schritt in 0..<70 {
+            let t = Monate.ausIndex(i)
+            let tage = Monate.anzahlTage(jahr: t.jahr, monat: t.monat)
+            let gehalt = gehaltsposten(jetzt: i)
+            if let g = gehalt, schritt > 0, d == min(g.tag ?? tage, tage) {
+                return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: letzter.index, bisTag: letzter.tag,
+                                     gehaltTag: d, gehaltIndex: i)
+            }
+            // Ohne Gehalt nur bis zum Monatsende.
+            if gehalt == nil && i > jetzt { break }
+            summe += offeneAbbuchungen(index: i, tag: d, mitRuecklagenkonto: mitRuecklagenkonto, abgleich: abgleich, heute: heute)
+            letzter = (i, d)
+            d += 1
+            if d > tage { d = 1; i += 1 }
+        }
+        return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: letzter.index, bisTag: letzter.tag,
+                             gehaltTag: nil, gehaltIndex: nil)
+    }
+
+    /// Abbuchungen mit festem Tag an einem Tag, die noch nicht abgebucht sind (`istAbgebucht`).
+    private func offeneAbbuchungen(index: Int, tag: Int, mitRuecklagenkonto: Bool, abgleich: Abgleich, heute: Int) -> Double {
+        let t = Monate.ausIndex(index)
+        var summe = 0.0
+        for b in posten.buchungen(jahr: t.jahr, monat: t.monat) where b.posten.art != .einnahme && b.tag == tag {
+            let p = b.posten
+            if mitRuecklagenkonto {
+                if p.art == .ausgabe && p.rhythmus != .monatlich { continue }
+                if p.art == .sparen && p.aufRuecklagenkonto { continue }
+            }
+            if istAbgebucht(b, jahr: t.jahr, monat: t.monat, abgleich: abgleich, heute: heute) { continue }
+            summe += b.betrag
+        }
+        if mitRuecklagenkonto && tag == 1 {
+            // Die Umbuchung ist durch, sobald der Auszug sie für einen Rücklagenkonto-Sparposten gefunden hat.
+            let umgebucht = posten.contains {
+                $0.art == .sparen && $0.aufRuecklagenkonto && abgleich.umsatz(fuer: $0.id, monat: index) != nil
+            }
+            if !umgebucht { summe += posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat) }
+        }
+        return summe
+    }
+}
+
+extension Store {
+    /// Für die Menüleiste: was bis zum Gehalt noch abgeht (gemerkt bis zur nächsten Änderung oder zum nächsten Tag).
+    func nochBisGehalt(mitRuecklagenkonto: Bool) -> NochBisGehalt {
+        let dauerauftrag = UserDefaults.standard.double(forKey: "dauerauftragRuecklagen")
+        return gemerkt("nochBisGehalt-\(mitRuecklagenkonto)-\(dauerauftrag)") {
+            let h = Monate.heute()
+            return daten.nochBisGehalt(jahr: h.jahr, monat: h.monat, tag: h.tag,
+                                       mitRuecklagenkonto: mitRuecklagenkonto, abgleich: abgleich)
+        }
+    }
+}

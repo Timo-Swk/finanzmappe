@@ -290,6 +290,13 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   + `tagPruefen()`, ausgelöst über `.tagesaktuell()` (Dienste/Tageswechsel.swift: Tageswechsel, Aufwachen, Uhr umgestellt, App aktiviert)
   an `RootView` und `MenueleistenSymbol` plus alle 5 Minuten in `monatePruefen`. Seiten in `RootView.inhalt` und das Menüleisten-Fenster
   hängen an `.id(store.tagesStand)`, `Store.gemerkt` liest den Tagesstand mit. **Neue Ansichten, die von „heute“ abhängen, dort einhängen.**
+- **Menüleiste zeigt, was bis zum Gehalt noch abgeht** (Timo, 27.11.2026, statt des freien Betrags, der sich nie bewegte):
+  `AppDaten.nochBisGehalt` (Model/RestVorGehalt.swift) = Abbuchungen mit festem Tag von heute bis vor dem nächsten Gehalt
+  (kommt es heute, bis vor dem übernächsten; ohne Gehalt bis Monatsende), Rücklagenkonto-Regeln wie `girokontoAbbuchungen`,
+  laut Auszug Abgebuchtes fällt heraus. Anzeige **nur die Zahl, ohne „noch“ und ohne Minus** (Timo); bei 0 nur das Symbol.
+  Das Symbol zeigt die Lage (`GeradeWichtig.menueleistenLage`, **nur drei Symbole**, Timo wollte Symbole statt Wörter):
+  Balken (+ „•“ bei sonstigem Hinweis), `checklist` = Abschluss steht an, Warndreieck = Engpass/Rücklagen-Lücke.
+  Das Menüleisten-Fenster sagt dasselbe als „Bis zum Gehalt am … gehen noch … ab“.
 Der Update-Weg selbst (CI-Release + Lese-Schlüssel als Datei, nicht im Schlüsselbund wegen Ad-hoc-Signatur) ist laut Timo
 **Standard für alle seine Projekte**; der Butler wird in seinem eigenen Chat darauf umgebaut.
 GitHub-Actions-Kontingent (private Repos, Mac-Rechner zählen ein Vielfaches) war im November aufgebraucht: **Änderungen pro Runde in

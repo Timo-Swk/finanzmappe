@@ -21,9 +21,8 @@ struct MenueleistenView: View {
         let heute = Monate.heute()
         // Monatliche Abbuchungen laufen von selbst – einzeln gezeigt werden nur die seltenen (wie bei den Mitteilungen).
         let seltene = store.daten.posten.anstehendeJahreszahlungen()
-        let nochAb = store.daten.posten.naechsteBuchungen(monate: 1)
-            .filter { $0.monat == heute.monat && $0.jahr == heute.jahr }
-            .reduce(0.0) { $0 + $1.betrag }
+        // Dieselbe Zahl wie in der Menüleiste.
+        let noch = store.nochBisGehalt(mitRuecklagenkonto: ruecklagenkontoAn)
         let ziel = wichtig.abschlussZiel
         // Höchstens ein Punkt zum Erledigen: der Monatsabschluss, sonst der wichtigste Hinweis.
         let hinweis = ziel == nil ? wichtig.fuerMenueleiste(gehe: gehe).first : nil
@@ -47,10 +46,10 @@ struct MenueleistenView: View {
                     .font(.zahl(32))
                     .monospacedDigit()
                     .foregroundStyle(k.frei >= 0 ? Theme.text : Theme.fehler)
-                Text(nochAb > 0 ? "Bis Monatsende gehen noch \(nochAb.euroGerundet) ab" : "Bis Monatsende keine Abbuchungen mehr")
+                Text(nochText(noch))
                     .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
-                    .help("Alle geplanten Abbuchungen mit festem Tag von heute bis zum Monatsende.")
+                    .help("Alle geplanten Abbuchungen mit festem Tag bis zum nächsten Gehalt, die noch nicht abgebucht sind (steht auch oben in der Menüleiste).")
             }
 
             if let ziel {
@@ -152,6 +151,11 @@ struct MenueleistenView: View {
         .padding(18)
         .frame(width: 340)
         .id(store.tagesStand)
+    }
+
+    private func nochText(_ n: NochBisGehalt) -> String {
+        let bis = n.gehaltText.map { "Bis zum Gehalt am \($0)" } ?? "Bis Monatsende"
+        return n.betrag >= 0.5 ? "\(bis) gehen noch \(n.betrag.euroGerundet) ab" : "\(bis) keine Abbuchungen mehr"
     }
 
     // MARK: Wichtigster Hinweis
@@ -315,15 +319,21 @@ struct MenueleistenView: View {
     }
 }
 
-/// Symbol und frei verfügbarer Betrag in der Menüleiste – mit einem Punkt dahinter, sobald im Fenster
-/// etwas zu erledigen ist (Monatsabschluss oder ein Hinweis aus „Gerade wichtig“).
+/// Symbol und „240 €“ in der Menüleiste (bewusst ohne Minus, Timo 27.11.2026): was bis zum nächsten Gehalt noch abgeht (wird mit jeder Abbuchung
+/// kleiner, Alltagseinkäufe muss niemand eintragen). Ist bis dahin nichts mehr offen, nur das Symbol.
+/// Das Symbol zeigt die Lage (`MenueleistenLage`): Warndreieck, Liste mit Haken für den Abschluss,
+/// sonst Balken – mit „•“, wenn im Fenster etwas anderes zu erledigen ist.
 struct MenueleistenSymbol: View {
     @Environment(Store.self) private var store
+    @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
     private var wichtig = GeradeWichtig()
 
     var body: some View {
-        // Gleicher Tagesstand wie das Hauptfenster (`Store.tagesStand`), damit Punkt und „Gerade wichtig“ zusammenpassen.
-        Text("\(Image(systemName: "chart.bar.fill")) \(store.kennzahlen.frei.euroGerundet)\(wichtig.stehtEtwasAn ? " •" : "")")
+        let lage = wichtig.menueleistenLage
+        let noch = store.nochBisGehalt(mitRuecklagenkonto: ruecklagenkontoAn).betrag
+        let betrag = noch >= 0.5 ? " \(noch.euroGerundet)" : ""
+        // Gleicher Tagesstand wie das Hauptfenster (`Store.tagesStand`), damit Symbol und „Gerade wichtig“ zusammenpassen.
+        Text("\(Image(systemName: lage.symbol))\(betrag)\(lage == .hinweis ? " •" : "")")
             .id(store.tagesStand)
             .tagesaktuell()
     }
