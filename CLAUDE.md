@@ -293,8 +293,8 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   `MenueleistenBild` Symbol + Betrag als Vorlagen-Bild (`ImageRenderer`, `isTemplate`), das macOS selbst einfärbt. Seiten in `RootView.inhalt` und das Menüleisten-Fenster
   hängen an `.id(store.tagesStand)`, `Store.gemerkt` liest den Tagesstand mit. **Neue Ansichten, die von „heute“ abhängen, dort einhängen.**
 - **Menüleiste zeigt, was bis zum Gehalt noch abgeht** (Timo, 27.11.2026, statt des freien Betrags, der sich nie bewegte):
-  `AppDaten.nochBisGehalt` (Model/RestVorGehalt.swift) = Abbuchungen mit festem Tag von heute bis vor dem nächsten Gehalt
-  (kommt es heute, bis vor dem übernächsten; ohne Gehalt bis Monatsende), Rücklagenkonto-Regeln wie `girokontoAbbuchungen`,
+  `AppDaten.nochBisGehalt` (Model/RestVorGehalt.swift) = Abbuchungen mit festem Tag von heute bis einschließlich zum nächsten
+  Gehaltstag (Kontoführung am Monatsletzten zählt mit; kommt das Gehalt heute, bis zum übernächsten; ohne Gehalt bis Monatsende), Rücklagenkonto-Regeln wie `girokontoAbbuchungen`,
   laut Auszug Abgebuchtes fällt heraus. Anzeige **nur die Zahl, ohne „noch“ und ohne Minus** (Timo); bei 0 nur das Symbol.
   Das Symbol zeigt die Lage (`GeradeWichtig.menueleistenLage`, **nur vier Symbole, kein „•“ mehr**, Timo wollte Symbole statt Wörter):
   Balken = ruhig, Glühbirne = sonstiger Hinweis, `checklist` = Abschluss steht an, Warndreieck = Engpass/Rücklagen-Lücke.

@@ -338,11 +338,11 @@ final class ZielAutopilotTests: XCTestCase {
     func testNochBisGehalt() {
         let (daten, _, _) = gehaltDaten(gehaltTag: 28)
         let a = daten.abgleich()
-        // 25.11.: bis vor dem Gehalt am 28. nur noch das Handy am 26.
+        // 25.11.: bis zum Gehalt am 28. nur noch das Handy am 26.
         let vorher = daten.nochBisGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true, abgleich: a)
         XCTAssertEqual(vorher.betrag, 30, accuracy: 0.01)
         XCTAssertEqual(vorher.gehaltTag, 28)
-        XCTAssertEqual(vorher.bisTag, 27)
+        XCTAssertEqual(vorher.bisTag, 28)
         // Am Gehaltstag beginnt die neue Runde: Miete und Sparraten am 1., Handy am 26. Dezember.
         let neu = daten.nochBisGehalt(jahr: 2026, monat: 11, tag: 28, mitRuecklagenkonto: true, abgleich: a)
         XCTAssertEqual(neu.betrag, 1430, accuracy: 0.01)
@@ -356,5 +356,10 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(rest.betrag, 30, accuracy: 0.01)
         XCTAssertNil(rest.gehaltTag)
         XCTAssertEqual(rest.bisTag, 30)
+        // Eine Abbuchung am Gehaltstag selbst zählt noch mit.
+        var amGehaltstag = daten
+        amGehaltstag.posten.append(posten("Kontoführung", .ausgabe, 9, tag: 28))
+        let mit = amGehaltstag.nochBisGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true, abgleich: amGehaltstag.abgleich())
+        XCTAssertEqual(mit.betrag, 39, accuracy: 0.01)
     }
 }

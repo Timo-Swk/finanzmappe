@@ -268,7 +268,7 @@ extension AppDaten {
 /// Wird mit jeder Abbuchung kleiner – ohne dass Alltagseinkäufe eingetragen werden müssen.
 struct NochBisGehalt: Equatable {
     let betrag: Double
-    /// Letzter mitgezählter Tag (der Tag vor dem Gehalt bzw. – ohne Gehalt – der Monatsletzte).
+    /// Letzter mitgezählter Tag (der Gehaltstag bzw. – ohne Gehalt – der Monatsletzte).
     let bisIndex: Int
     let bisTag: Int
     /// Tag, an dem das Gehalt kommt; nil, wenn kein Gehalt eingetragen ist.
@@ -282,8 +282,8 @@ struct NochBisGehalt: Equatable {
 }
 
 extension AppDaten {
-    /// Summe der Abbuchungen mit festem Tag von heute bis vor dem nächsten Gehalt (kommt es heute, bis vor dem
-    /// übernächsten). Wie in der Girokonto-Vorschau laufen Jahreszahlungen und markierte Sparposten übers
+    /// Summe der Abbuchungen mit festem Tag von heute bis einschließlich zum nächsten Gehaltstag (kommt es heute,
+    /// bis zum übernächsten). Wie in der Girokonto-Vorschau laufen Jahreszahlungen und markierte Sparposten übers
     /// Rücklagenkonto, dafür zählt am 1. die Umbuchung. Was laut Kontoauszug schon abgebucht ist, fällt heraus.
     /// Ohne Gehalt zählt der Rest des Monats.
     func nochBisGehalt(jahr: Int, monat: Int, tag: Int, mitRuecklagenkonto: Bool, abgleich: Abgleich) -> NochBisGehalt {
@@ -297,14 +297,14 @@ extension AppDaten {
             let t = Monate.ausIndex(i)
             let tage = Monate.anzahlTage(jahr: t.jahr, monat: t.monat)
             let gehalt = gehaltsposten(jetzt: i)
-            if let g = gehalt, schritt > 0, d == min(g.tag ?? tage, tage) {
-                return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: letzter.index, bisTag: letzter.tag,
-                                     gehaltTag: d, gehaltIndex: i)
-            }
             // Ohne Gehalt nur bis zum Monatsende.
             if gehalt == nil && i > jetzt { break }
             summe += offeneAbbuchungen(index: i, tag: d, mitRuecklagenkonto: mitRuecklagenkonto, abgleich: abgleich, heute: heute)
             letzter = (i, d)
+            // Abbuchungen am Gehaltstag selbst zählen noch mit (z. B. Kontoführung am Monatsletzten, Timo 27.11.2026).
+            if let g = gehalt, schritt > 0, d == min(g.tag ?? tage, tage) {
+                return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: i, bisTag: d, gehaltTag: d, gehaltIndex: i)
+            }
             d += 1
             if d > tage { d = 1; i += 1 }
         }
