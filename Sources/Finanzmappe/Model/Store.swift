@@ -21,6 +21,7 @@ final class Store {
     /// Heutiger Tag (Tagesnummer). Wechselt er, rechnen alle Ansichten neu, die von „heute“ abhängen –
     /// auch wenn das Fenster tagelang offen bleibt (Timo, 26.11.2026: Menüleiste zeigte den Punkt, „Gerade wichtig“ war leer).
     private(set) var tagesStand = Tage.heute()
+    @ObservationIgnored private var tagesBeobachter: [NSObjectProtocol] = []
 
     @ObservationIgnored private var rueckgaengigStapel: [AppDaten] = []
     @ObservationIgnored private var wiederholenStapel: [AppDaten] = []
@@ -75,6 +76,7 @@ final class Store {
         }
         if vergleichsFristStarten() { speichernLokal() }
         pruefen()
+        tagesBeobachter = tagesBeobachtungStarten()
     }
 
     // MARK: Speicherort

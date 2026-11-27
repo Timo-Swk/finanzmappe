@@ -333,8 +333,8 @@ struct MenueleistenSymbol: View {
         let noch = store.nochBisGehalt(mitRuecklagenkonto: ruecklagenkontoAn).betrag
         let betrag = noch >= 0.5 ? " \(noch.euroGerundet)" : ""
         // Gleicher Tagesstand wie das Hauptfenster (`Store.tagesStand`), damit Symbol und „Gerade wichtig“ zusammenpassen.
+        // Nur schlichter Text: Eigene Modifier machen das Symbol in der Menüleiste unsichtbar (3.2.0).
         Text("\(Image(systemName: lage.symbol))\(betrag)")
             .id(store.tagesStand)
-            .tagesaktuell()
     }
 }

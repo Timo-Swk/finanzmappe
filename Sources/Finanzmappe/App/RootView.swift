@@ -113,7 +113,6 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.3), value: store.letzteAenderung)
-        .tagesaktuell()
         .sheet(item: $editor) { auftrag in
             PostenEditor(posten: auftrag.posten, istNeu: auftrag.istNeu)
         }

@@ -287,8 +287,9 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   Skripte für Update, Zurückholen und Deinstallieren nach dem Beenden aus.
 - **Tagesaktuell** (Fehler vom 26.11.2026: Fenster tagelang offen, Menüleiste zeigte „•“, „Gerade wichtig“ war leer, erst ⌘Q half):
   Ansichten rechneten nur bei Datenänderungen neu, nur das Menüleisten-Symbol hörte auf den Tageswechsel. Jetzt `Store.tagesStand`
-  + `tagPruefen()`, ausgelöst über `.tagesaktuell()` (Dienste/Tageswechsel.swift: Tageswechsel, Aufwachen, Uhr umgestellt, App aktiviert)
-  an `RootView` und `MenueleistenSymbol` plus alle 5 Minuten in `monatePruefen`. Seiten in `RootView.inhalt` und das Menüleisten-Fenster
+  + `tagPruefen()`, ausgelöst vom Store selbst (`tagesBeobachtungStarten`, Dienste/Tageswechsel.swift: Tageswechsel, Aufwachen,
+  Uhr umgestellt, App aktiviert) plus alle 5 Minuten in `monatePruefen`. **Am Menüleisten-Symbol (`MenuBarExtra`-Etikett) keine
+  eigenen Modifier** – mit `.tagesaktuell()` daran war das Symbol in 3.2.0 unsichtbar (nur klickbar). Seiten in `RootView.inhalt` und das Menüleisten-Fenster
   hängen an `.id(store.tagesStand)`, `Store.gemerkt` liest den Tagesstand mit. **Neue Ansichten, die von „heute“ abhängen, dort einhängen.**
 - **Menüleiste zeigt, was bis zum Gehalt noch abgeht** (Timo, 27.11.2026, statt des freien Betrags, der sich nie bewegte):
   `AppDaten.nochBisGehalt` (Model/RestVorGehalt.swift) = Abbuchungen mit festem Tag von heute bis vor dem nächsten Gehalt
