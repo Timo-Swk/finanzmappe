@@ -294,8 +294,8 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   `AppDaten.nochBisGehalt` (Model/RestVorGehalt.swift) = Abbuchungen mit festem Tag von heute bis vor dem nächsten Gehalt
   (kommt es heute, bis vor dem übernächsten; ohne Gehalt bis Monatsende), Rücklagenkonto-Regeln wie `girokontoAbbuchungen`,
   laut Auszug Abgebuchtes fällt heraus. Anzeige **nur die Zahl, ohne „noch“ und ohne Minus** (Timo); bei 0 nur das Symbol.
-  Das Symbol zeigt die Lage (`GeradeWichtig.menueleistenLage`, **nur drei Symbole**, Timo wollte Symbole statt Wörter):
-  Balken (+ „•“ bei sonstigem Hinweis), `checklist` = Abschluss steht an, Warndreieck = Engpass/Rücklagen-Lücke.
+  Das Symbol zeigt die Lage (`GeradeWichtig.menueleistenLage`, **nur vier Symbole, kein „•“ mehr**, Timo wollte Symbole statt Wörter):
+  Balken = ruhig, Glühbirne = sonstiger Hinweis, `checklist` = Abschluss steht an, Warndreieck = Engpass/Rücklagen-Lücke.
   Das Menüleisten-Fenster sagt dasselbe als „Bis zum Gehalt am … gehen noch … ab“.
 Der Update-Weg selbst (CI-Release + Lese-Schlüssel als Datei, nicht im Schlüsselbund wegen Ad-hoc-Signatur) ist laut Timo
 **Standard für alle seine Projekte**; der Butler wird in seinem eigenen Chat darauf umgebaut.

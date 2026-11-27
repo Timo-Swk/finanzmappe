@@ -322,7 +322,7 @@ struct MenueleistenView: View {
 /// Symbol und „240 €“ in der Menüleiste (bewusst ohne Minus, Timo 27.11.2026): was bis zum nächsten Gehalt noch abgeht (wird mit jeder Abbuchung
 /// kleiner, Alltagseinkäufe muss niemand eintragen). Ist bis dahin nichts mehr offen, nur das Symbol.
 /// Das Symbol zeigt die Lage (`MenueleistenLage`): Warndreieck, Liste mit Haken für den Abschluss,
-/// sonst Balken – mit „•“, wenn im Fenster etwas anderes zu erledigen ist.
+/// Glühbirne für einen anderen Hinweis im Fenster, sonst die Balken.
 struct MenueleistenSymbol: View {
     @Environment(Store.self) private var store
     @AppStorage("ruecklagenkontoAn") private var ruecklagenkontoAn = true
@@ -333,7 +333,7 @@ struct MenueleistenSymbol: View {
         let noch = store.nochBisGehalt(mitRuecklagenkonto: ruecklagenkontoAn).betrag
         let betrag = noch >= 0.5 ? " \(noch.euroGerundet)" : ""
         // Gleicher Tagesstand wie das Hauptfenster (`Store.tagesStand`), damit Symbol und „Gerade wichtig“ zusammenpassen.
-        Text("\(Image(systemName: lage.symbol))\(betrag)\(lage == .hinweis ? " •" : "")")
+        Text("\(Image(systemName: lage.symbol))\(betrag)")
             .id(store.tagesStand)
             .tagesaktuell()
     }
