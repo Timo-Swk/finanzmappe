@@ -72,7 +72,7 @@ struct HilfeView: View {
             "Gibt es eine neue Version, erscheint oben links ein **Update**-Knopf.",
             "Stimmt nach einem Update etwas nicht: Einstellungen → Updates → **„Zurück zu Version …“** holt die vorherige Version zurück.",
             "Mit Menüleiste startet die Finanzmappe beim Anmelden von selbst. Schließt du das Fenster, bleibt sie oben in der Menüleiste; **⌘Q** beendet sie ganz.",
-            "Die Zahl oben in der Menüleiste ist, was bis zum nächsten Gehalt noch abgebucht wird – sie wird mit jeder Abbuchung kleiner. Das Symbol davor zeigt die Lage: **Balken** = alles ruhig, **Glühbirne** = im Fenster wartet ein Hinweis, **Liste mit Haken** = Monat abschließen, **Warndreieck** = Konto oder Rücklagen werden knapp.",
+            "Die Zahl oben in der Menüleiste ist, was bis zum nächsten Gehalt noch abgebucht wird – sie wird mit jeder Abbuchung kleiner. Das Symbol davor zeigt die Lage: **drei Balken wie im App-Symbol** = alles ruhig, **Glühbirne** = im Fenster wartet ein Hinweis, **Liste mit Haken** = Monat abschließen, **Warndreieck** = Konto oder Rücklagen werden knapp.",
             "Ganz unten in den Einstellungen: **„Finanzmappe restlos deinstallieren …“** entfernt die App ohne Reste. Deine Finanzdaten bleiben, wenn du es so wählst.",
         ]),
     ]

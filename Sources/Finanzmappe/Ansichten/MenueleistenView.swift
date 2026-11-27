@@ -345,7 +345,11 @@ enum MenueleistenBild {
     static func bild(symbol: String, text: String?) -> NSImage {
         // Schwarz ist hier nur die Maske für das Vorlagen-Bild, keine sichtbare Farbe (darum nicht über `Theme`).
         let inhalt = HStack(spacing: 4) {
-            Image(systemName: symbol)
+            if symbol == MenueleistenLage.normal.symbol {
+                AppBalken(hoehe: 15)
+            } else {
+                Image(systemName: symbol)
+            }
             if let text {
                 Text(text).monospacedDigit()
             }
@@ -363,5 +367,22 @@ enum MenueleistenBild {
         bild.isTemplate = true
         bild.accessibilityDescription = text.map { "Finanzmappe, \($0)" } ?? "Finanzmappe"
         return bild
+    }
+}
+
+/// Die drei Balken aus dem App-Symbol (Resources/AppIcon.icon: Breite 178, Abstand 54, Höhen 306 / 582 / 426 bei 1024 px),
+/// abgerundet wie dort – statt `chart.bar.fill`, das in der Menüleiste wie der Mobilfunk-Empfang aussah (Timo, 27.11.2026).
+struct AppBalken: View {
+    /// Höhe des mittleren (höchsten) Balkens.
+    var hoehe: CGFloat
+
+    var body: some View {
+        let f = hoehe / 582
+        HStack(alignment: .bottom, spacing: 54 * f) {
+            ForEach([306.0, 582.0, 426.0], id: \.self) { h in
+                Capsule().frame(width: 178 * f, height: h * f)
+            }
+        }
+        .frame(height: hoehe, alignment: .bottom)
     }
 }

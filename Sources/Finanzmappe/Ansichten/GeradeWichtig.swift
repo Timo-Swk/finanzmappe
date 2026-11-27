@@ -22,7 +22,7 @@ enum MenueleistenLage {
 
     var symbol: String {
         switch self {
-        case .normal: return "chart.bar.fill"
+        case .normal: return "chart.bar.fill"   // wird in der Menüleiste als `AppBalken` gemalt
         case .hinweis: return "lightbulb.fill"
         case .abschluss: return "checklist"
         case .achtung: return "exclamationmark.triangle.fill"
