@@ -331,10 +331,37 @@ struct MenueleistenSymbol: View {
     var body: some View {
         let lage = wichtig.menueleistenLage
         let noch = store.nochBisGehalt(mitRuecklagenkonto: ruecklagenkontoAn).betrag
-        let betrag = noch >= 0.5 ? " \(noch.euroGerundet)" : ""
         // Gleicher Tagesstand wie das Hauptfenster (`Store.tagesStand`), damit Symbol und „Gerade wichtig“ zusammenpassen.
-        // Nur schlichter Text: Eigene Modifier machen das Symbol in der Menüleiste unsichtbar (3.2.0).
-        Text("\(Image(systemName: lage.symbol))\(betrag)")
+        // Als fertiges Vorlagen-Bild: Text mit eingebettetem Symbol blieb in 3.2.0/3.2.1 unsichtbar (nur klickbar).
+        Image(nsImage: MenueleistenBild.bild(symbol: lage.symbol, text: noch >= 0.5 ? noch.euroGerundet : nil))
             .id(store.tagesStand)
+    }
+}
+
+/// Malt Symbol und Betrag für die Menüleiste als Vorlagen-Bild (`isTemplate`): macOS färbt es dann selbst
+/// passend zur Menüleiste ein (hell/dunkel, ausgegraut) – der verlässlichste Weg für ein Menüleisten-Etikett.
+@MainActor
+enum MenueleistenBild {
+    static func bild(symbol: String, text: String?) -> NSImage {
+        // Schwarz ist hier nur die Maske für das Vorlagen-Bild, keine sichtbare Farbe (darum nicht über `Theme`).
+        let inhalt = HStack(spacing: 4) {
+            Image(systemName: symbol)
+            if let text {
+                Text(text).monospacedDigit()
+            }
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(Color.black)
+        .fixedSize()
+        .padding(.vertical, 1)
+
+        let maler = ImageRenderer(content: inhalt)
+        maler.scale = NSScreen.main?.backingScaleFactor ?? 2
+        let bild = maler.nsImage
+            ?? NSImage(systemSymbolName: symbol, accessibilityDescription: "Finanzmappe")
+            ?? NSImage(size: NSSize(width: 16, height: 16))
+        bild.isTemplate = true
+        bild.accessibilityDescription = text.map { "Finanzmappe, \($0)" } ?? "Finanzmappe"
+        return bild
     }
 }
