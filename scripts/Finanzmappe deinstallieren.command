@@ -21,6 +21,9 @@ echo "▸ Entferne App, Einstellungen, Autostart und Freigaben …"
 for APP in "/Applications/Finanzmappe.app" "$HOME/Applications/Finanzmappe.app"; do
     rm -rf "$APP" "$APP.weg"
 done
+# Aufgehobene Vorversion (seit 3.2.5 als Zip, früher als „Vorherige Version.app“) liegt hier mit drin.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+    -u "$HOME/Library/Application Support/Finanzmappe/Vorherige Version.app" >/dev/null 2>&1 || true
 rm -rf "$HOME/Library/Application Support/Finanzmappe"
 defaults delete "$BUNDLE_ID" >/dev/null 2>&1 || true
 rm -f  "$HOME/Library/Preferences/$BUNDLE_ID.plist"

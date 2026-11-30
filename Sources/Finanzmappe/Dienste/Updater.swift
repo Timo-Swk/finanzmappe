@@ -77,17 +77,71 @@ final class Updater {
         Bundle.main.bundleURL.pathExtension == "app"
     }
 
-    /// Hier hebt jedes Update die bisherige Version auf (wie beim Papierkram-Butler).
-    nonisolated static var sicherung: URL {
-        URL.applicationSupportDirectory
-            .appendingPathComponent("Finanzmappe", isDirectory: true)
-            .appendingPathComponent("Vorherige Version.app", isDirectory: true)
+    /// Hier hebt jedes Update die bisherige Version auf – als Zip-Archiv („Vorherige Version 3.2.4.zip“),
+    /// nicht als App: Eine zweite Finanzmappe.app tauchte sonst in Launchpad und Spotlight auf.
+    nonisolated static var ordner: URL {
+        URL.applicationSupportDirectory.appendingPathComponent("Finanzmappe", isDirectory: true)
+    }
+
+    nonisolated static let sicherungsPraefix = "Vorherige Version "
+
+    nonisolated static func sicherung(version: String) -> URL {
+        ordner.appendingPathComponent("\(sicherungsPraefix)\(version).zip")
+    }
+
+    /// So lag die Sicherung bis 3.2.4 – wird beim Start einmal zum Zip umgezogen.
+    nonisolated static var alteSicherung: URL {
+        ordner.appendingPathComponent("Vorherige Version.app", isDirectory: true)
+    }
+
+    /// Meldet eine App bei macOS ab, bevor sie gelöscht wird (sonst bleibt sie eine Weile in Launchpad stehen).
+    nonisolated static let lsregister =
+        "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+    /// Die aufgehobene Version: Zip-Datei und Versionsnummer aus dem Dateinamen.
+    nonisolated static func gefundeneSicherung() -> (datei: URL, version: String)? {
+        let namen = (try? FileManager.default.contentsOfDirectory(atPath: ordner.path)) ?? []
+        guard let name = namen.filter({ $0.hasPrefix(sicherungsPraefix) && $0.hasSuffix(".zip") }).sorted().last
+        else { return nil }
+        let version = String(name.dropFirst(sicherungsPraefix.count).dropLast(4))
+        return (ordner.appendingPathComponent(name), version)
+    }
+
+    nonisolated private static func versionDerAltenSicherung() -> String? {
+        let plist = alteSicherung.appendingPathComponent("Contents/Info.plist")
+        guard let info = NSDictionary(contentsOf: plist) else { return nil }
+        return info["CFBundleShortVersionString"] as? String
     }
 
     nonisolated private static func versionDerSicherung() -> String? {
-        let plist = sicherung.appendingPathComponent("Contents/Info.plist")
-        guard let info = NSDictionary(contentsOf: plist) else { return nil }
-        return info["CFBundleShortVersionString"] as? String
+        gefundeneSicherung()?.version ?? versionDerAltenSicherung()
+    }
+
+    init() {
+        alteSicherungUmziehen()
+    }
+
+    private static var umzugGestartet = false
+
+    /// Packt eine „Vorherige Version.app“ aus älteren Versionen einmalig als Zip ein und entfernt die App,
+    /// damit Launchpad und Spotlight nur noch eine Finanzmappe zeigen. „Zurück zu Version …“ geht weiter.
+    private func alteSicherungUmziehen() {
+        let alt = Updater.alteSicherung.path
+        guard !Updater.umzugGestartet, FileManager.default.fileExists(atPath: alt) else { return }
+        Updater.umzugGestartet = true
+        let zip = Updater.sicherung(version: Updater.versionDerAltenSicherung() ?? "unbekannt").path
+        let umzug = Process()
+        umzug.executableURL = URL(fileURLWithPath: "/bin/sh")
+        umzug.arguments = ["-c", """
+        ditto -c -k --keepParent "\(alt)" "\(zip).tmp" && mv -f "\(zip).tmp" "\(zip)"
+        rm -f "\(zip).tmp"
+        "\(Updater.lsregister)" -u "\(alt)" >/dev/null 2>&1
+        rm -rf "\(alt)"
+        """]
+        umzug.terminationHandler = { _ in
+            Task { @MainActor [weak self] in self?.vorherigeVersion = Updater.versionDerSicherung() }
+        }
+        try? umzug.run()
     }
 
     private struct Release: Decodable {
@@ -214,13 +268,25 @@ final class Updater {
             let neu = arbeit.appendingPathComponent("Finanzmappe.app")
             guard entpacken.terminationStatus == 0, fm.fileExists(atPath: neu.path) else { throw Fehler.entpacken }
 
-            // Die bisherige Version wird aufgehoben statt gelöscht – so lässt sie sich zurückholen.
+            // Die bisherige Version wird als Zip aufgehoben statt gelöscht – so lässt sie sich zurückholen,
+            // erscheint aber nicht als zweite App in Launchpad/Spotlight. Die alte Sicherung fällt erst weg,
+            // wenn die neue fertig gepackt ist.
             let ziel = Bundle.main.bundleURL.path
-            let alt = Updater.sicherung.path
+            let ordner = Updater.ordner.path
+            let zip = Updater.sicherung(version: aktuelleVersion).path
+            let altApp = Updater.alteSicherung.path
             try NachDemBeenden.ausfuehren("""
-            mkdir -p "\(Updater.sicherung.deletingLastPathComponent().path)"
-            rm -rf "\(alt)"
-            mv "\(ziel)" "\(alt)" 2>/dev/null || rm -rf "\(ziel)"
+            mkdir -p "\(ordner)"
+            if ditto -c -k --keepParent "\(ziel)" "\(zip).tmp"; then
+                rm -f "\(ordner)/\(Updater.sicherungsPraefix)"*.zip
+                mv -f "\(zip).tmp" "\(zip)"
+            fi
+            rm -f "\(zip).tmp"
+            if [ -d "\(altApp)" ]; then
+                "\(Updater.lsregister)" -u "\(altApp)" >/dev/null 2>&1
+                rm -rf "\(altApp)"
+            fi
+            rm -rf "\(ziel)"
             mv "\(neu.path)" "\(ziel)"
             xattr -dr com.apple.quarantine "\(ziel)" 2>/dev/null
             open "\(ziel)"
@@ -235,18 +301,27 @@ final class Updater {
 
     /// Setzt die aufgehobene Version wieder ein und startet sie. Die Daten bleiben, wie sie sind.
     func vorherigeWiederherstellen() {
-        guard kannInstallieren, vorherigeVersion != nil else { return }
+        guard kannInstallieren, let sicherung = Updater.gefundeneSicherung() else { return }
         let ziel = Bundle.main.bundleURL.path
-        let alt = Updater.sicherung.path
+        let zip = sicherung.datei.path
+        let auspacken = FileManager.default.temporaryDirectory
+            .appendingPathComponent("finanzmappe-zurueck-\(UUID().uuidString)").path
         do {
-            // Erst tauschen, wenn alles klappt – sonst bleibt die jetzige Version stehen.
+            // Erst tauschen, wenn alles klappt – sonst bleiben die jetzige Version und die Sicherung stehen.
             try NachDemBeenden.ausfuehren("""
-            rm -rf "\(ziel).weg"
-            if mv "\(ziel)" "\(ziel).weg" && mv "\(alt)" "\(ziel)"; then
-                rm -rf "\(ziel).weg"
-            else
-                [ -d "\(ziel)" ] || mv "\(ziel).weg" "\(ziel)"
+            rm -rf "\(auspacken)" "\(ziel).weg"
+            mkdir -p "\(auspacken)"
+            ditto -x -k "\(zip)" "\(auspacken)"
+            ALT="$(ls -d "\(auspacken)"/*.app 2>/dev/null | head -n 1)"
+            if [ -n "$ALT" ] && mv "\(ziel)" "\(ziel).weg"; then
+                if mv "$ALT" "\(ziel)"; then
+                    rm -rf "\(ziel).weg"
+                    rm -f "\(zip)"
+                else
+                    mv "\(ziel).weg" "\(ziel)"
+                fi
             fi
+            rm -rf "\(auspacken)"
             xattr -dr com.apple.quarantine "\(ziel)" 2>/dev/null
             open "\(ziel)"
             """, name: "zurueck")

@@ -275,9 +275,11 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
   ohne Fenster.
 - **Dock-Symbol nur mit offenem Fenster** (`DockSymbol`, Beobachter in `AppDelegate`): Fenster zu → `.accessory`, Fenster auf → `.regular`.
   Das Menüleisten-Fenster zählt nicht (NSPanel). Dort gibt es deshalb einen Beenden-Knopf (⏻, ⌘Q).
-- **Vorherige Version aufheben** (vom Butler übernommen): Das Update verschiebt die alte App nach
-  `~/Library/Application Support/Finanzmappe/Vorherige Version.app`; Einstellungen → Updates → „Zurück zu Version …“
-  (`Updater.vorherigeWiederherstellen`). Achtung: Eine ältere Version kennt neuere Datenfelder nicht und lässt sie beim Speichern weg –
+- **Vorherige Version aufheben**: Das Update packt die alte App als Zip nach
+  `~/Library/Application Support/Finanzmappe/Vorherige Version <Version>.zip`; Einstellungen → Updates → „Zurück zu Version …“
+  (`Updater.vorherigeWiederherstellen`, packt aus und tauscht). **Nie wieder als `.app` ablegen** (Timo, 30.11.2026: tauchte
+  als zweite Finanzmappe in Launchpad/Spotlight auf). Eine alte `Vorherige Version.app` (bis 3.2.4) zieht `Updater.init`
+  einmal ins Zip um und meldet sie per `lsregister -u` ab. Der Papierkram-Butler ist seit 30.11.2026 archiviert. Achtung: Eine ältere Version kennt neuere Datenfelder nicht und lässt sie beim Speichern weg –
   darum Datenformat-Erweiterungen weiter klein halten (tägliche Sicherungen gibt es).
 - **Restlos deinstallieren** (Standard für Timos Apps, Skill `mac-app-standard`): Einstellungen ganz unten
   „Finanzmappe restlos deinstallieren …“ (`Dienste/Deinstallation.swift`) bzw. `scripts/Finanzmappe deinstallieren.command`.

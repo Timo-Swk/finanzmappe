@@ -45,6 +45,7 @@ enum Deinstallation {
         let support = URL.applicationSupportDirectory.appendingPathComponent("Finanzmappe", isDirectory: true).path
         var befehle = """
         rm -rf "\(app)" "\(app).weg"
+        "\(Updater.lsregister)" -u "\(Updater.alteSicherung.path)" >/dev/null 2>&1
         rm -rf "\(support)"
         defaults delete \(bundleID) >/dev/null 2>&1
         rm -f "$HOME/Library/Preferences/\(bundleID).plist"
