@@ -273,15 +273,15 @@ final class Updater {
             // wenn die neue fertig gepackt ist.
             let ziel = Bundle.main.bundleURL.path
             let ordner = Updater.ordner.path
-            let zip = Updater.sicherung(version: aktuelleVersion).path
+            let sicherungsZip = Updater.sicherung(version: aktuelleVersion).path
             let altApp = Updater.alteSicherung.path
             try NachDemBeenden.ausfuehren("""
             mkdir -p "\(ordner)"
-            if ditto -c -k --keepParent "\(ziel)" "\(zip).tmp"; then
+            if ditto -c -k --keepParent "\(ziel)" "\(sicherungsZip).tmp"; then
                 rm -f "\(ordner)/\(Updater.sicherungsPraefix)"*.zip
-                mv -f "\(zip).tmp" "\(zip)"
+                mv -f "\(sicherungsZip).tmp" "\(sicherungsZip)"
             fi
-            rm -f "\(zip).tmp"
+            rm -f "\(sicherungsZip).tmp"
             if [ -d "\(altApp)" ]; then
                 "\(Updater.lsregister)" -u "\(altApp)" >/dev/null 2>&1
                 rm -rf "\(altApp)"
