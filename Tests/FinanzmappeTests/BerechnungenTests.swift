@@ -653,4 +653,31 @@ final class BerechnungenTests: XCTestCase {
         XCTAssertEqual(p.rhythmus, .monatlich)
         XCTAssertEqual(p.kategorie, .sonstiges)
     }
+
+    func testAbschlussInfoBleibtImDateiformat() throws {
+        var e = MonatsEintrag(id: "2026-11")
+        e.kontostand = 100
+        e.abschlussInfo = AbschlussInfo(tag: Tage.nummer(2026, 11, 30), jetzt: 250, genau: true, gehalt: 150,
+                                        umgebucht: [.init(name: "Ziel", betrag: 40)])
+        let wieder = try JSONDecoder().decode(MonatsEintrag.self, from: JSONEncoder().encode(e))
+        XCTAssertEqual(wieder.abschlussInfo, e.abschlussInfo)
+        XCTAssertEqual(wieder.abschlussInfo?.summeUmgebucht, 40)
+
+        let alt = Data(#"{"id":"2026-10","kontostand":12.5,"abgeschlossen":true}"#.utf8)
+        let altEintrag = try JSONDecoder().decode(MonatsEintrag.self, from: alt)
+        XCTAssertNil(altEintrag.abschlussInfo)
+        XCTAssertEqual(altEintrag.kontostand, 12.5)
+    }
+
+    func testAbschlussInfoNurWennUmgerechnetOderUmgebucht() {
+        var r = AbschlussRechnung(index: 0)
+        XCTAssertNil(r.info(jetzt: 500, mitUmbuchung: true, heute: 1), "Ohne Umrechnung und Umbuchung gibt es nichts zu merken")
+        r.monatsende = 480
+        r.genau = true
+        let info = r.info(jetzt: 500, mitUmbuchung: false, heute: 7)
+        XCTAssertEqual(info?.jetzt, 500)
+        XCTAssertEqual(info?.genau, true)
+        XCTAssertEqual(info?.tag, 7)
+        XCTAssertEqual(info?.umgebucht.isEmpty, true)
+    }
 }

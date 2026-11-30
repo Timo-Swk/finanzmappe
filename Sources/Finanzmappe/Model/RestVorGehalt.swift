@@ -168,6 +168,16 @@ struct AbschlussRechnung {
     var erledigtSchluessel: String?
 
     var summe: Double { teile.reduce(0.0) { $0 + $1.betrag } }
+
+    /// Was davon im Verlauf nachzulesen ist. `jetzt` nur, wenn daraus aufs Monatsende umgerechnet wurde;
+    /// Umbuchungen nur, wenn sie wirklich gebucht werden (`mitUmbuchung`).
+    func info(jetzt: Double?, mitUmbuchung: Bool, heute: Int) -> AbschlussInfo? {
+        let umgerechnet = monatsende != nil ? jetzt : nil
+        let teile = mitUmbuchung ? self.teile.filter { $0.betrag > 0 }.map { AbschlussInfo.Teil(name: $0.name, betrag: $0.betrag) } : []
+        guard umgerechnet != nil || !teile.isEmpty else { return nil }
+        return AbschlussInfo(tag: heute, jetzt: umgerechnet, genau: genau && umgerechnet != nil,
+                             gehalt: umgerechnet != nil ? gehalt?.betrag : nil, umgebucht: teile)
+    }
 }
 
 extension AppDaten {

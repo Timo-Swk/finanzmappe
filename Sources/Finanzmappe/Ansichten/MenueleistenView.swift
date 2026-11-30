@@ -294,7 +294,9 @@ struct MenueleistenView: View {
         store.schliesseMonat(jahr: e.jahr, monat: e.monat,
                              kontostand: kontostand ?? e.kontostand,
                              tagesgeld: ruecklagenkontoAn ? (Zahl.wert(tagesgeldText) ?? e.tagesgeld) : e.tagesgeld,
-                             notiz: e.notiz)
+                             notiz: e.notiz,
+                             info: r.kannUmrechnen ? r.info(jetzt: Zahl.wert(giroText), mitUmbuchung: false, heute: Tage.heute())
+                                                   : nil)
         giroText = ""
         tagesgeldText = ""
     }

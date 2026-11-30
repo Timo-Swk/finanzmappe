@@ -18,6 +18,8 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
     var abgeschlossen = false
     /// Von der App automatisch abgeschlossen (nicht von Hand).
     var automatisch = false
+    /// Was beim Monatsabschluss gerechnet und umgebucht wurde – nur zum Nachlesen im Verlauf.
+    var abschlussInfo: AbschlussInfo? = nil
 
     init(id: String) {
         self.id = id
@@ -25,6 +27,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, einnahmen, fixkosten, ruecklagen, sparen, kontostand, tagesgeld, notiz, bestaetigt, abgeschlossen, automatisch
+        case abschlussInfo
     }
 
     init(from decoder: Decoder) throws {
@@ -40,6 +43,7 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
         bestaetigt = try c.decodeIfPresent([UUID].self, forKey: .bestaetigt) ?? []
         abgeschlossen = try c.decodeIfPresent(Bool.self, forKey: .abgeschlossen) ?? false
         automatisch = try c.decodeIfPresent(Bool.self, forKey: .automatisch) ?? false
+        abschlussInfo = try? c.decodeIfPresent(AbschlussInfo.self, forKey: .abschlussInfo)
     }
 
     mutating func uebernehme(_ k: Kennzahlen) {
@@ -74,6 +78,28 @@ struct MonatsEintrag: Identifiable, Codable, Hashable {
         let c = Monate.kalender.dateComponents([.year, .month], from: datum)
         return schluessel(jahr: c.year ?? 2026, monat: c.month ?? 1)
     }
+}
+
+/// Was beim Monatsabschluss passiert ist: eingetragener Stand, herausgerechnetes Gehalt, Umbuchungen auf Ziele.
+/// Wird nur angezeigt (Verlauf → Monat), nie neu verrechnet – so kann nichts doppelt umgebucht werden.
+struct AbschlussInfo: Codable, Hashable {
+    struct Teil: Codable, Hashable {
+        var name: String
+        var betrag: Double
+    }
+
+    /// Tag des Abschlusses (`Tage`-Nummer).
+    var tag: Int
+    /// Girokonto-Stand laut Banking-App, wenn die App daraus aufs Monatsende umgerechnet hat.
+    var jetzt: Double?
+    /// Genau aus dem Kontoauszug zurückgerechnet (sonst nach Plan geschätzt).
+    var genau = false
+    /// Laut Kontoauszug schon eingegangenes Gehalt, das herausgerechnet wurde.
+    var gehalt: Double?
+    /// Auf Ziele bzw. Sparposten umgebuchter Rest über dem Puffer.
+    var umgebucht: [Teil] = []
+
+    var summeUmgebucht: Double { umgebucht.reduce(0.0) { $0 + $1.betrag } }
 }
 
 /// Ein Sparziel, z. B. Notgroschen oder Urlaub.

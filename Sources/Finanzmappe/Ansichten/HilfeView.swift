@@ -38,6 +38,7 @@ struct HilfeView: View {
             "Mit einem **Puffer** (Einstellungen → Girokonto) verteilt sie, was darüber liegt, auf deine Ziele.",
             "Ziehst du dabei den Kontoauszug hinein, wird die Rechnung genau.",
             "Vergisst du den Abschluss, erledigt die App ihn nach \(Store.autoAbschlussTage) Tagen selbst.",
+            "Danach steht im **Verlauf** beim Monat, was du eingetragen hast und was umgebucht wurde. Dort lassen sich die Kontostände korrigieren, ohne dass etwas doppelt verteilt wird. Direkt nach dem Abschluss macht **⌘Z** alles rückgängig.",
         ]),
         HilfeThema(symbol: "tray.and.arrow.down", farbe: Theme.fixkosten, titel: "Kontoauszug einlesen", tipps: [
             "Sparkasse: Umsätze → Exportieren → **„Excel (CSV-CAMT V2)“**. Andere Banken gehen meist auch.",

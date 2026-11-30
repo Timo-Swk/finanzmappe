@@ -201,6 +201,20 @@ struct MonatEditor: View {
         gueltig(kontostandText) && gueltig(tagesgeldText)
     }
 
+    /// Wie der Stand oben zustande kam – und dass Ändern nichts neu verteilt.
+    private func abschlussErklaerung(_ info: AbschlussInfo) -> String {
+        var saetze: [String] = []
+        if info.jetzt != nil {
+            saetze.append(info.genau
+                ? "Daraus hat die App den Stand am Monatsende mit dem Kontoauszug genau zurückgerechnet."
+                : "Daraus hat die App den Stand am Monatsende nach Plan geschätzt.")
+        }
+        if !info.umgebucht.isEmpty {
+            saetze.append("Die Umbuchungen sind schon bei deinen Zielen mitgezählt. Änderst du oben einen Kontostand, wird nichts neu verteilt.")
+        }
+        return saetze.joined(separator: " ")
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -230,6 +244,23 @@ struct MonatEditor: View {
                     Text("Tatsächlich")
                 } footer: {
                     Text("Kontostände vom Monatsende. Mit einem Kontostand gilt ein vergangener Monat als abgeschlossen.")
+                }
+                if let info = eintrag.abschlussInfo {
+                    Section {
+                        if let jetzt = info.jetzt {
+                            LabeledContent("Girokonto laut Banking", value: jetzt.euro)
+                        }
+                        if let gehalt = info.gehalt {
+                            LabeledContent("Gehalt herausgerechnet", value: "− " + gehalt.euro)
+                        }
+                        ForEach(Array(info.umgebucht.enumerated()), id: \.offset) { _, t in
+                            LabeledContent("Umgebucht auf \(t.name)", value: t.betrag.euroGerundet)
+                        }
+                    } header: {
+                        Text("Beim Abschluss am \(Tage.text(info.tag))")
+                    } footer: {
+                        Text(abschlussErklaerung(info))
+                    }
                 }
                 Section {
                     Button("Monat aus dem Verlauf löschen", role: .destructive) {

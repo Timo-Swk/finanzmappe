@@ -311,7 +311,7 @@ final class Store {
     /// Kurz vor dem Gehalt: Rest in die Ziele umbuchen und den Monat gleich mit abschließen
     /// (ein Schritt für ⌘Z). `kontostand` ist schon aufs Monatsende umgerechnet.
     func abschlussVorGehalt(monatIndex: Int, kontostand: Double, tagesgeld: Double?, teile: [MehrSparen],
-                            notiz: String? = nil) {
+                            notiz: String? = nil, info: AbschlussInfo? = nil) {
         let summe = teile.reduce(0.0) { $0 + $1.betrag }
         let t = Monate.ausIndex(monatIndex)
         merken(summe > 0 ? "\(summe.euroGerundet) umgebucht, \(Monate.name(t.monat)) abgeschlossen"
@@ -326,6 +326,7 @@ final class Store {
         e.kontostand = kontostand
         if let tagesgeld { e.tagesgeld = tagesgeld }
         if let notiz, !notiz.isEmpty { e.notiz = notiz }
+        e.abschlussInfo = info
         e.abgeschlossen = true
         e.automatisch = false
         daten.verlauf.removeAll { $0.id == s }
@@ -441,11 +442,13 @@ final class Store {
         geaendert()
     }
 
-    func schliesseMonat(jahr: Int, monat: Int, kontostand: Double?, tagesgeld: Double? = nil, notiz: String) {
+    func schliesseMonat(jahr: Int, monat: Int, kontostand: Double?, tagesgeld: Double? = nil, notiz: String,
+                        info: AbschlussInfo? = nil) {
         mitEintrag(jahr: jahr, monat: monat) { e in
             e.kontostand = kontostand
             e.tagesgeld = tagesgeld
             e.notiz = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
+            e.abschlussInfo = info
             e.abgeschlossen = true
             e.automatisch = false
         }

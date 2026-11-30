@@ -173,11 +173,14 @@ struct MonatsabschlussBlatt: View {
         let tagesgeld = ruecklagenkontoAn ? Zahl.wert(tagesgeldText) : e?.tagesgeld
         let kontostand = r.monatsende ?? Zahl.wert(kontostandText)
         let text = notiz.trimmingCharacters(in: .whitespacesAndNewlines)
+        let jetzt = Zahl.wert(jetztText)
         if let s = r.erledigtSchluessel, let k = kontostand {
-            store.abschlussVorGehalt(monatIndex: index, kontostand: k, tagesgeld: tagesgeld, teile: r.teile, notiz: text)
+            store.abschlussVorGehalt(monatIndex: index, kontostand: k, tagesgeld: tagesgeld, teile: r.teile, notiz: text,
+                                     info: r.info(jetzt: jetzt, mitUmbuchung: true, heute: Tage.heute()))
             restErledigt = s
         } else {
-            store.schliesseMonat(jahr: jahr, monat: monat, kontostand: kontostand, tagesgeld: tagesgeld, notiz: text)
+            store.schliesseMonat(jahr: jahr, monat: monat, kontostand: kontostand, tagesgeld: tagesgeld, notiz: text,
+                                 info: r.info(jetzt: jetzt, mitUmbuchung: false, heute: Tage.heute()))
         }
         dismiss()
     }

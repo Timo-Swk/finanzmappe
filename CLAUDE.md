@@ -229,6 +229,11 @@ Timo wollte eine ehrliche Bewertung der Oberfläche und hat dann alle drei Vorsc
   ab morgen, Vormonat bis zum 10. – heutige Buchungen gelten als erledigt). Später fragt es den Stand vom Monatsende.
   Das Rücklagenkonto wird nach Monatsende mit Datum abgefragt (am 1. kommt die Umbuchung dazu). Die Menüleiste rechnet genauso.
   Verlauf-Zeile ohne Stand zeigt „Kontostand fehlt“.
+  Seit 30.11.2026 (Timo: „Warum finde ich das Abschluss-Fenster im Verlauf nicht wieder?“): Das Abschluss-Fenster
+  öffnet sich bewusst **nicht** erneut (es würde den Rest doppelt auf die Ziele buchen, „Girokonto jetzt“ passt nur am Tag
+  selbst). Stattdessen merkt sich der Abschluss `MonatsEintrag.abschlussInfo` (`AbschlussInfo`: Tag, Stand laut Banking,
+  genau/geschätzt, herausgerechnetes Gehalt, Umbuchungen), und `MonatEditor` im Verlauf zeigt das unter „Beim Abschluss am …“
+  nur zum Nachlesen.
 - **„Abgebucht“ wie die Haken**: `AppDaten.istAbgebucht` – steht die Buchung im Auszug → ja; taucht der Posten sonst im Auszug
   auf (`Abgleich.kennt`) und reicht der Auszug über den Tag → noch offen; sonst nach Datum (Bar-/Kreditkarten-Posten).
   Gilt für die Summen in Fälligkeiten und „Als Nächstes“.
