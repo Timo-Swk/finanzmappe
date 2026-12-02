@@ -236,7 +236,10 @@ Timo wollte eine ehrliche Bewertung der Oberfläche und hat dann alle drei Vorsc
   nur zum Nachlesen.
 - **„Abgebucht“ wie die Haken**: `AppDaten.istAbgebucht` – steht die Buchung im Auszug → ja; taucht der Posten sonst im Auszug
   auf (`Abgleich.kennt`) und reicht der Auszug über den Tag → noch offen; sonst nach Datum (Bar-/Kreditkarten-Posten).
-  Gilt für die Summen in Fälligkeiten und „Als Nächstes“.
+  Gilt für die Summen in Fälligkeiten und „Als Nächstes“. Fehlt eine Buchung nur ganz am Ende des Auszugs (er reicht keine
+  `abbuchungsLuft` = 5 Tage, selten 10, über den Termin), gilt sie danach wieder nach Datum – Timo liest den Auszug nur einmal im
+  Monat ein (02.12.2026). Die Menüleiste (`nochBisGehalt`) zählt so offene Buchungen aus diesem Monat mit, damit sie und
+  „Noch offen“ dasselbe zeigen.
 - **Hero schlanker**: ohne „Frei“-Chip und Prozent-Plakette (Balken + drei Chips bleiben).
 
 ## Apple-Stil (v3.0, 08.11.2026)

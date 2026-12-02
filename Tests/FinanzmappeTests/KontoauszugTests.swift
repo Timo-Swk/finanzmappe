@@ -366,4 +366,28 @@ final class KontoauszugTests: XCTestCase {
         XCTAssertFalse(daten.istAbgebucht(Buchung(posten: bar, tag: 25), jahr: 2026, monat: 11,
                                           abgleich: abgleich, heute: heute))
     }
+
+    func testFehltNurAmEndeDesAuszugsGiltNachEinPaarTagenAlsAbgebucht() {
+        let strom = Posten(name: "Strom", art: .ausgabe, kategorie: .sonstiges, betrag: 80, tag: 1)
+        let handy = Posten(name: "Handy", art: .ausgabe, kategorie: .sonstiges, betrag: 20, tag: 10)
+        var daten = AppDaten(posten: [strom, handy])
+        let november = Monate.index(jahr: 2026, monat: 11)
+        let abgleich = Abgleich(proPosten: [strom.id: [november: Umsatz(datum: "2026-11-02", betrag: -80, name: "Strom")]])
+        func gebucht(heute: Int) -> Bool {
+            daten.istAbgebucht(Buchung(posten: strom, tag: 1), jahr: 2026, monat: 12, abgleich: abgleich, heute: heute)
+        }
+        // Auszug endet am 2.12., die Abbuchung vom 1. fehlt noch: erst offen, ein paar Tage später nach Datum durch.
+        daten.auszuege = [AuszugZeitraum(von: Tage.nummer(2026, 10, 1), bis: Tage.nummer(2026, 12, 2))]
+        XCTAssertFalse(gebucht(heute: Tage.nummer(2026, 12, 2)))
+        XCTAssertFalse(gebucht(heute: Tage.nummer(2026, 12, 6)))
+        XCTAssertTrue(gebucht(heute: Tage.nummer(2026, 12, 7)))
+        // Menüleiste zählt sie wie „Noch offen“ mit (dazu das Handy am 10.), später nicht mehr.
+        let am2 = daten.nochBisGehalt(jahr: 2026, monat: 12, tag: 2, mitRuecklagenkonto: true, abgleich: abgleich)
+        XCTAssertEqual(am2.betrag, 100, accuracy: 0.01)
+        let am8 = daten.nochBisGehalt(jahr: 2026, monat: 12, tag: 8, mitRuecklagenkonto: true, abgleich: abgleich)
+        XCTAssertEqual(am8.betrag, 20, accuracy: 0.01)
+        // Reicht der Auszug deutlich über den Termin hinaus, fehlt sie wirklich und bleibt offen.
+        daten.auszuege = [AuszugZeitraum(von: Tage.nummer(2026, 10, 1), bis: Tage.nummer(2026, 12, 8))]
+        XCTAssertFalse(gebucht(heute: Tage.nummer(2026, 12, 20)))
+    }
 }

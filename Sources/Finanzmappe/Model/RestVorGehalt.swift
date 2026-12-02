@@ -295,13 +295,18 @@ extension AppDaten {
     /// Summe der Abbuchungen mit festem Tag von heute bis einschließlich zum nächsten Gehaltstag (kommt es heute,
     /// bis zum übernächsten). Wie in der Girokonto-Vorschau laufen Jahreszahlungen und markierte Sparposten übers
     /// Rücklagenkonto, dafür zählt am 1. die Umbuchung. Was laut Kontoauszug schon abgebucht ist, fällt heraus.
-    /// Ohne Gehalt zählt der Rest des Monats.
+    /// Ohne Gehalt zählt der Rest des Monats. Was in diesem Monat schon fällig war, laut Kontoauszug aber noch fehlt
+    /// (`istAbgebucht`), geht auch noch ab – so zeigen Menüleiste und „Noch offen“ dasselbe (Timo, 02.12.2026).
     func nochBisGehalt(jahr: Int, monat: Int, tag: Int, mitRuecklagenkonto: Bool, abgleich: Abgleich) -> NochBisGehalt {
         let jetzt = Monate.index(jahr: jahr, monat: monat)
         let heute = Tage.nummer(jahr, monat, tag)
         var i = jetzt
         var d = tag
         var summe = 0.0
+        for frueher in stride(from: 1, to: tag, by: 1) {
+            summe += offeneAbbuchungen(index: jetzt, tag: frueher, mitRuecklagenkonto: mitRuecklagenkonto,
+                                       abgleich: abgleich, heute: heute, vergangen: true)
+        }
         var letzter = (index: jetzt, tag: tag)
         for schritt in 0..<70 {
             let t = Monate.ausIndex(i)
@@ -323,7 +328,9 @@ extension AppDaten {
     }
 
     /// Abbuchungen mit festem Tag an einem Tag, die noch nicht abgebucht sind (`istAbgebucht`).
-    private func offeneAbbuchungen(index: Int, tag: Int, mitRuecklagenkonto: Bool, abgleich: Abgleich, heute: Int) -> Double {
+    /// `vergangen`: Tag liegt vor heute – die Umbuchung zählt dann nur, wenn der Kontoauszug sie noch vermisst.
+    private func offeneAbbuchungen(index: Int, tag: Int, mitRuecklagenkonto: Bool, abgleich: Abgleich, heute: Int,
+                                   vergangen: Bool = false) -> Double {
         let t = Monate.ausIndex(index)
         var summe = 0.0
         for b in posten.buchungen(jahr: t.jahr, monat: t.monat) where b.posten.art != .einnahme && b.tag == tag {
@@ -340,7 +347,12 @@ extension AppDaten {
             let umgebucht = posten.contains {
                 $0.art == .sparen && $0.aufRuecklagenkonto && abgleich.umsatz(fuer: $0.id, monat: index) != nil
             }
-            if !umgebucht { summe += posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat) }
+            // Vergangen: wie die Rücklagenkonto-Sparposten in „Noch offen“ (fehlt im Auszug → offen, sonst nach Datum).
+            let offen = !umgebucht && (!vergangen || posten.buchungen(jahr: t.jahr, monat: t.monat).contains {
+                $0.posten.art == .sparen && $0.posten.aufRuecklagenkonto
+                    && !istAbgebucht(Buchung(posten: $0.posten, tag: 1), jahr: t.jahr, monat: t.monat, abgleich: abgleich, heute: heute)
+            })
+            if offen { summe += posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat) }
         }
         return summe
     }

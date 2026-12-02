@@ -425,13 +425,23 @@ extension Abgleich {
 extension AppDaten {
     /// Ist eine geplante Abbuchung schon durch? Steht sie im Kontoauszug, ja. Reicht der Auszug über den geplanten
     /// Tag hinaus und fehlt sie dort (obwohl der Posten sonst drinsteht), ist sie noch offen. Sonst nach Datum.
+    /// Fehlt sie nur ganz am Ende des Auszugs (er reicht keine `abbuchungsLuft` Tage über den Termin), kommt sie
+    /// meist nur ein paar Tage später (Wochenende, Bankarbeitstag): Dann gilt sie nach dieser Frist wieder nach Datum,
+    /// sonst bliebe sie bis zum nächsten Auszug offen (Timo liest ihn einmal im Monat ein, 02.12.2026).
     func istAbgebucht(_ b: Buchung, jahr: Int, monat: Int, abgleich: Abgleich, heute: Int) -> Bool {
         if abgleich.umsatz(fuer: b.posten.id, monat: Monate.index(jahr: jahr, monat: monat)) != nil { return true }
         let tage = Monate.anzahlTage(jahr: jahr, monat: monat)
         let geplant = Tage.nummer(jahr, monat, min(b.tag ?? tage, tage))
-        if abgleich.kennt(b.posten.id), abgedeckt(geplant) { return false }
+        if abgleich.kennt(b.posten.id), abgedeckt(geplant) {
+            let luft = AppDaten.abbuchungsLuft(b.posten)
+            if abgedeckt(geplant + luft) || heute <= geplant + luft { return false }
+        }
         return geplant < heute
     }
+
+    /// So viele Tage darf sich eine Abbuchung verspäten, bevor sie im Kontoauszug als fehlend gilt
+    /// (wie bei „Abbuchung fehlt“ in Gerade wichtig).
+    static func abbuchungsLuft(_ p: Posten) -> Int { p.rhythmus == .monatlich ? 5 : 10 }
 }
 
 extension AppDaten {
@@ -690,7 +700,7 @@ extension AppDaten {
                 let letzterTag = Monate.anzahlTage(jahr: t.jahr, monat: t.monat)
                 let tag = min(p.tag ?? (monatlich ? 28 : letzterTag), letzterTag)
                 let erwartet = Tage.nummer(t.jahr, t.monat, tag)
-                let luft = monatlich ? 5 : 10
+                let luft = AppDaten.abbuchungsLuft(p)
                 guard erwartet + luft <= bis, abgedeckt(erwartet - 3), abgedeckt(erwartet + luft) else { continue }
                 if gefunden.contains(k) { break }
                 liste.append(FehlendeAbbuchung(posten: p, monat: k, zuletzt: gefunden.filter { $0 < k }.max()))
