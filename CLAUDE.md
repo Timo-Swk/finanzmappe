@@ -7,8 +7,8 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
 
 - **Keine persönlichen Finanzdaten ins Repository** (keine Beträge, Namen von Verträgen o. Ä. im Code oder in Tests).
   Die Daten liegen nur lokal in `~/Documents/Finanzmappe/Finanzmappe.json` (Ordner in den Einstellungen änderbar,
-  Pfad in UserDefaults `datenOrdnerPfad`), tägliche Sicherungen in `Sicherungen/`. Version 1 lag unter
-  `~/Library/Application Support/Finanzmappe/daten.json` und wird beim ersten Start einmalig kopiert.
+  Pfad in UserDefaults `datenOrdnerPfad`), tägliche Sicherungen in `Sicherungen/`. (Die Übernahme aus Version 1
+  `~/Library/Application Support/Finanzmappe/daten.json` ist seit v4.1 entfernt.)
   Der GitHub-Lese-Schlüssel liegt bewusst getrennt in `~/Library/Application Support/Finanzmappe/github-token`.
 - Datenformat (`AppDaten`, `Posten`, `MonatsEintrag`, `Sparziel`) nur **abwärtskompatibel** erweitern:
   neue Felder mit `decodeIfPresent` und Standardwert. Nie Felder umbenennen.
@@ -296,8 +296,8 @@ Entschieden: **⌘Q bleibt echtes Beenden.** Dazu `Dienste/Autostart.swift`:
 - **Vorherige Version aufheben**: Das Update packt die alte App als Zip nach
   `~/Library/Application Support/Finanzmappe/Vorherige Version <Version>.zip`; Einstellungen → Updates → „Zurück zu Version …“
   (`Updater.vorherigeWiederherstellen`, packt aus und tauscht). **Nie wieder als `.app` ablegen** (Timo, 30.11.2026: tauchte
-  als zweite Finanzmappe in Launchpad/Spotlight auf). Eine alte `Vorherige Version.app` (bis 3.2.4) zieht `Updater.init`
-  einmal ins Zip um und meldet sie per `lsregister -u` ab. Der Papierkram-Butler ist seit 30.11.2026 archiviert. Achtung: Eine ältere Version kennt neuere Datenfelder nicht und lässt sie beim Speichern weg –
+  als zweite Finanzmappe in Launchpad/Spotlight auf). Der Umzug einer alten `Vorherige Version.app` (bis 3.2.4)
+  ist seit v4.1 entfernt (längst erledigt). Der Papierkram-Butler ist seit 30.11.2026 archiviert. Achtung: Eine ältere Version kennt neuere Datenfelder nicht und lässt sie beim Speichern weg –
   darum Datenformat-Erweiterungen weiter klein halten (tägliche Sicherungen gibt es).
 - **Restlos deinstallieren** (Standard für Timos Apps, Skill `mac-app-standard`): Einstellungen ganz unten
   „Finanzmappe restlos deinstallieren …“ (`Dienste/Deinstallation.swift`) bzw. `scripts/Finanzmappe deinstallieren.command`.
@@ -344,6 +344,27 @@ Vorschauen (Claude-Artefakt „Finanzmappe – neues Design mit Begleiter“), d
   `FuerDichKarte` (alle Hinweise untereinander, kein Blättern, max. 4 + „weitere“, darunter `AusblickZeilen`),
   dann `MonatsKarte` (drei Balken Fest/Frei/Sparen wie das Symbol), `NaechsteKarte`, `ZieleKurzKarte`, darunter
   `FaelligkeitenInhalt` (früher Reiter Fälligkeiten). Vergangene Monate: `AbschlussKarte` + Fälligkeiten, künftige nur Fälligkeiten.
+
+## Einfacher bedienen (v4.1, 15.12.2026)
+
+Timo fragte, ob es simpler geht, und wählte vier Vorschläge (Alltagswörter statt „Posten“/„Puffer“ ausdrücklich nicht):
+- **Ziel-Editor mit einer Frage** „Wie soll das Ziel voll werden?“ (`ZielEditor.Weg`, Radio-Gruppe): feste Sparrate / bis zu einem
+  Termin, App rechnet / bis zu einem Termin, wenn etwas übrig bleibt (`freiwillig`) / mit dem, was übrig bleibt (Wunsch, beim
+  Notgroschen: zuerst aufgefüllt). Gespeichert wird wie vorher (`bis`, `freiwillig`, `postenID`, `monatlich`), kein neues Feld.
+  Notgroschen (automatisch) hat keinen Termin.
+- **„Heute“ kürzer**: Fälligkeiten im laufenden Monat nur als Überschrift + Summen, Kalender per „Kalender zeigen“
+  (`@AppStorage("kalenderOffen")`, Hinweise mit Ziel `.kalender` klappen ihn auf), andere Monate immer offen.
+  `Jahresvorschau` steht unter Plan → Ausgaben.
+- **Monatsabschluss in drei Schritten** (`MonatsabschlussBlatt.schritt`, `SchrittLeiste` anklickbar): 1 Kontoauszug (optional,
+  nach dem Einlesen geht es selbst weiter), 2 Girokonto + Rücklagenkonto, 3 Verteilung bzw. Zusammenfassung + Notiz → Abschließen.
+  Rechnung unverändert (`AbschlussRechnung`). Das Menüleisten-Fenster behält seinen Kurz-Abschluss.
+- **Posten-Editor**: Mindestlaufzeit und Schlussrate nur bei Ausgaben, Schalter „In Berechnung einbeziehen“ ersetzt durch
+  „Pausieren“/„Wieder einschalten“ unten beim Löschen (`Posten.aktiv` wie bisher).
+- Fensterleiste: Reiter-Pille kleiner mit Luft nach außen (ragte über die Glas-Kapsel). Menüleisten-Fenster im neuen Stil
+  (Graphit-Kopf mit der Zahl aus der Menüleiste, `Logo`, Limetten-Knöpfe). `LimettenKnopf` zeigt `.disabled` blass.
+- Aufgeräumt: ungenutzte `FlussBalken`, `MonatsUmschalter`, `MonatsStand`, `stehtEtwasAn`, `heroVerlauf`, nur in Tests genutzte
+  Helfer, alte Umzüge (Version 1, `Vorherige Version.app`). Texte „Übersicht/Gerade wichtig“ → „Heute/Für dich“ (intern heißt
+  die Logik weiter `GeradeWichtig`).
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

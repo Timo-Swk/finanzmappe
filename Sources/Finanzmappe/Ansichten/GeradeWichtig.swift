@@ -105,11 +105,6 @@ struct GeradeWichtig: DynamicProperty {
         hinweise(gehe: gehe).filter { $0.id != "abschluss" && !$0.einrichtung }
     }
 
-    /// Punkt am Menüleisten-Symbol: Im Fenster steht etwas, um das du dich kümmern solltest.
-    var stehtEtwasAn: Bool {
-        abschlussZiel != nil || !fuerMenueleiste(gehe: { _ in }).isEmpty
-    }
-
     /// Welches Symbol die Menüleiste zeigt: Warndreieck bei Gefahr fürs Geld, Liste mit Haken, wenn ein
     /// Abschluss ansteht, Glühbirne bei einem anderen Hinweis, sonst die Balken.
     var menueleistenLage: MenueleistenLage {

@@ -662,30 +662,6 @@ private struct AusblickZeilen: View {
     }
 }
 
-// MARK: - Monatsfortschritt
-
-/// Werte für den laufenden Monat: was schon abgebucht ist (laut Kontoauszug, sonst Tag vorbei) und was noch kommt.
-struct MonatsStand {
-    let geplant: Double
-    let abgebucht: Double
-    var offen: Double { Zahl.cent(geplant - abgebucht) }
-    var anteil: Double { geplant > 0 ? abgebucht / geplant : 0 }
-
-    init(store: Store) {
-        let h = Monate.heute()
-        let buchungen = store.daten.posten.buchungen(jahr: h.jahr, monat: h.monat).filter { !$0.istEinnahme }
-        let abgleich = store.abgleich
-        let heute = Tage.heute()
-        var g = 0.0, a = 0.0
-        for b in buchungen {
-            g += b.betrag
-            if store.daten.istAbgebucht(b, jahr: h.jahr, monat: h.monat, abgleich: abgleich, heute: heute) { a += b.betrag }
-        }
-        geplant = Zahl.cent(g)
-        abgebucht = Zahl.cent(a)
-    }
-}
-
 // MARK: - Als Nächstes
 
 private struct NaechsteKarte: View {

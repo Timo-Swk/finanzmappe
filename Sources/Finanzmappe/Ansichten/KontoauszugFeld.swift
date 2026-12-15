@@ -86,7 +86,7 @@ enum KontoauszugImport {
     static func einlesen(_ url: URL, store: Store) {
         do {
             let a = try store.liesKontoauszug(von: url)
-            store.meldung = store.zusammenfassung(a) + " Was dabei auffällt, steht in der Übersicht unter „Gerade wichtig“."
+            store.meldung = store.zusammenfassung(a) + " Was dabei auffällt, steht auf „Heute“ unter „Für dich“."
         } catch {
             store.meldung = "Kontoauszug: " + error.localizedDescription
         }

@@ -2,11 +2,15 @@ import SwiftUI
 import Charts
 
 /// Fälligkeiten eines Monats (seit v4.0 auf „Heute“ unter den Karten, Monat über die `MonatsPille`):
-/// Summen, Monatskalender mit Tagesdetail und Jahresvorschau.
+/// Summen und Monatskalender mit Tagesdetail. Im laufenden Monat ist der Kalender eingeklappt (v4.1, „Heute“ kürzer –
+/// was als Nächstes abgeht, zeigen schon Zeitstrahl und „Als Nächstes“); die Jahresvorschau steht unter „Plan“.
 struct FaelligkeitenInhalt: View {
     @Environment(Store.self) private var store
     let versatz: Int
     @State private var gewaehlterTag: Int?
+    @AppStorage("kalenderOffen") private var kalenderOffen = false
+
+    private var zeigtKalender: Bool { versatz != 0 || kalenderOffen }
 
     var body: some View {
         let ym = Monate.verschoben(um: versatz)
@@ -22,18 +26,17 @@ struct FaelligkeitenInhalt: View {
 
         VStack(alignment: .leading, spacing: 16) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("Fälligkeiten im \(Monate.name(ym.monat))")
-                        .font(.title2.weight(.semibold))
+                HStack(alignment: .center, spacing: 10) {
+                    ueberschrift(ym.monat)
                     Spacer(minLength: 12)
                     kennwerte(geplant: geplant, offen: offen)
                 }
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Fälligkeiten im \(Monate.name(ym.monat))")
-                        .font(.title2.weight(.semibold))
+                    ueberschrift(ym.monat)
                     kennwerte(geplant: geplant, offen: offen)
                 }
             }
+            if zeigtKalender {
             HStack(alignment: .top, spacing: 18) {
                 Karte(polsterung: 18) {
                     Monatsraster(jahr: ym.jahr, monat: ym.monat, buchungen: buchungen,
@@ -48,9 +51,28 @@ struct FaelligkeitenInhalt: View {
                             buchungen: buchungen)
                     .frame(width: 320)
             }
-            Jahresvorschau()
+            .transition(.opacity)
+            }
         }
         .onChange(of: versatz) { _, _ in gewaehlterTag = nil }
+    }
+
+    @ViewBuilder
+    private func ueberschrift(_ monat: Int) -> some View {
+        HStack(spacing: 10) {
+            Text("Fälligkeiten im \(Monate.name(monat))")
+                .font(.title2.weight(.semibold))
+            if versatz == 0 {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { kalenderOffen.toggle() }
+                } label: {
+                    Label(kalenderOffen ? "Kalender ausblenden" : "Kalender zeigen",
+                          systemImage: kalenderOffen ? "chevron.up" : "calendar")
+                }
+                .buttonStyle(.link)
+                .help(kalenderOffen ? "Kalender einklappen" : "Alle Fälligkeiten des Monats im Kalender zeigen")
+            }
+        }
     }
 
     private func kennwerte(geplant: Double, offen: Double) -> some View {
@@ -293,7 +315,8 @@ private struct HakenLabelStil: LabelStyle {
 
 // MARK: - Jahresvorschau
 
-private struct Jahresvorschau: View {
+/// Jahres- und Quartalszahlungen der nächsten 12 Monate – seit v4.1 im Reiter „Plan“ (Ausgaben).
+struct Jahresvorschau: View {
     @Environment(Store.self) private var store
 
     var body: some View {

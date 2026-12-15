@@ -223,37 +223,6 @@ struct EintragFeld: View {
 
 // MARK: - Balken
 
-struct FlussSegment: Identifiable {
-    let id: String
-    let titel: String
-    let betrag: Double
-    let farbe: Color
-}
-
-/// Gestapelter Balken, z. B. Aufteilung des Einkommens.
-struct FlussBalken: View {
-    let segmente: [FlussSegment]
-    var hoehe: CGFloat = 14
-
-    private var sichtbar: [FlussSegment] { segmente.filter { $0.betrag > 0 } }
-
-    var body: some View {
-        let gesamt = sichtbar.reduce(0.0) { $0 + $1.betrag }
-        GeometryReader { geo in
-            let luecke: CGFloat = 4
-            let nutzbar = max(0, geo.size.width - CGFloat(max(sichtbar.count - 1, 0)) * luecke)
-            HStack(spacing: luecke) {
-                ForEach(sichtbar) { s in
-                    RoundedRectangle(cornerRadius: hoehe / 2, style: .continuous)
-                        .fill(s.farbe)
-                        .frame(width: gesamt > 0 ? nutzbar * CGFloat(s.betrag / gesamt) : 0)
-                }
-            }
-        }
-        .frame(height: hoehe)
-    }
-}
-
 struct Fortschrittsbalken: View {
     let anteil: Double
     var farbe: Color = Theme.fixkosten
@@ -349,32 +318,6 @@ struct MonatsPille: View {
         .padding(3)
         .background(Theme.flaeche2, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.rand.opacity(0.8), lineWidth: 0.5))
-    }
-}
-
-struct MonatsUmschalter: View {
-    @Binding var versatz: Int
-
-    var body: some View {
-        ControlGroup {
-            Button {
-                versatz -= 1
-            } label: {
-                Label("Voriger Monat", systemImage: "chevron.left")
-            }
-            .help("Voriger Monat")
-            Button("Heute") {
-                versatz = 0
-            }
-            .disabled(versatz == 0)
-            Button {
-                versatz += 1
-            } label: {
-                Label("Nächster Monat", systemImage: "chevron.right")
-            }
-            .help("Nächster Monat")
-        }
-        .labelStyle(.iconOnly)
     }
 }
 

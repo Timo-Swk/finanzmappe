@@ -40,13 +40,6 @@ final class Store {
         URL.documentsDirectory.appendingPathComponent("Finanzmappe", isDirectory: true)
     }
 
-    /// Speicherort von Version 1 – wird beim ersten Start übernommen.
-    private static var alteDatei: URL {
-        URL.applicationSupportDirectory
-            .appendingPathComponent("Finanzmappe", isDirectory: true)
-            .appendingPathComponent("daten.json")
-    }
-
     private static let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -63,11 +56,6 @@ final class Store {
         datenOrdner = ordner
 
         let datei = ordner.appendingPathComponent(Store.dateiname)
-        // Daten aus Version 1 einmalig an den neuen Ort übernehmen.
-        if !fm.fileExists(atPath: datei.path), fm.fileExists(atPath: Store.alteDatei.path) {
-            try? fm.copyItem(at: Store.alteDatei, to: datei)
-        }
-
         if let data = try? Data(contentsOf: datei),
            let geladen = try? Store.decoder.decode(AppDaten.self, from: data) {
             daten = geladen

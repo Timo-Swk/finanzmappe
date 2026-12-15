@@ -63,6 +63,7 @@ struct PostenListeView: View {
 
             if art == .ausgabe {
                 KategorienKarte()
+                Jahresvorschau()
             }
 
             if gruppen.isEmpty {

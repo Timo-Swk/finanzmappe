@@ -741,15 +741,6 @@ struct UmbuchungsHinweis: Equatable {
         a.monatIndex == b.monatIndex && a.dauerauftrag == b.dauerauftrag && a.zurueck == b.zurueck
     }
 
-    /// Betrag, den der Dauerauftrag nach „Erledigt“ hat (0 = keiner).
-    var neuerDauerauftrag: Double? {
-        switch dauerauftrag {
-        case .passt: return nil
-        case .einrichten(let b): return b
-        case .aendern(_, let auf): return auf
-        }
-    }
-
     func titel(kontoName: String) -> String {
         let monat = Monate.titel(index: monatIndex)
         switch dauerauftrag {

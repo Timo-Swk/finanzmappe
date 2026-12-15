@@ -208,13 +208,6 @@ struct RuecklagenPrognose {
     /// Erster Monat, in dem das Konto ins Minus rutschen würde.
     var ersterEngpass: RuecklagenMonat? { monate.first { $0.stand < 0 } }
 
-    /// Um wie viel die monatliche Rücklage ab jetzt steigen müsste, damit es bis zum Engpass reicht.
-    func mehrProMonat(abIndex jetzt: Int) -> Double? {
-        guard let e = ersterEngpass else { return nil }
-        let monateBisDahin = max(e.index - jetzt + 1, 1)
-        return Zahl.cent(-e.stand / Double(monateBisDahin))
-    }
-
     func stand(amEndeVon index: Int) -> Double? {
         if index == startIndex { return startStand }
         return monate.first { $0.index == index }?.stand

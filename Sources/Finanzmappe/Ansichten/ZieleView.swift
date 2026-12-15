@@ -176,11 +176,23 @@ struct ZielEditor: View {
     @State private var standText: String
     @State private var rateText: String
     @State private var loeschenBestaetigen = false
-    @State private var hatTermin: Bool
-    @State private var freiwillig: Bool
+    @State private var weg: Weg
     @State private var terminMonat: Int
     @State private var terminJahr: Int
     let istNeu: Bool
+
+    /// Wie das Ziel voll werden soll – eine Frage statt mehrerer Schalter (v4.1). Gespeichert wird wie bisher
+    /// über `bis`, `freiwillig`, `postenID` und `monatlich`.
+    enum Weg: Hashable {
+        /// Feste Sparrate: Sparposten vom Girokonto oder selbst eingetragene Rate.
+        case rate
+        /// Bis zu einem Termin, die App rechnet die nötige Rate aus (Autopilot).
+        case termin
+        /// Bis zu einem Termin, aber nur aus dem, was beim Abschluss übrig bleibt („kein Muss“).
+        case terminFrei
+        /// Ohne Rate und Termin: Wunsch bzw. Notgroschen aus dem Übrigen.
+        case uebrig
+    }
 
     private let symbole = ["shield.lefthalf.filled", "target", "airplane", "car.fill", "house.fill", "gift.fill", "graduationcap.fill", "heart.fill"]
 
@@ -192,8 +204,15 @@ struct ZielEditor: View {
         _rateText = State(initialValue: ziel.monatlich == 0 ? "" : Zahl.text(ziel.monatlich))
         let h = Monate.heute()
         let termin = ziel.bisIndex.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
-        _hatTermin = State(initialValue: ziel.bis != nil)
-        _freiwillig = State(initialValue: ziel.freiwillig)
+        let weg: Weg
+        if ziel.bis != nil && ziel.zielbetrag != nil {
+            weg = ziel.freiwillig ? .terminFrei : .termin
+        } else if ziel.postenID != nil || ziel.monatlich >= 0.01 {
+            weg = .rate
+        } else {
+            weg = .uebrig
+        }
+        _weg = State(initialValue: weg)
         _terminMonat = State(initialValue: termin.monat)
         _terminJahr = State(initialValue: termin.jahr)
         self.istNeu = istNeu
@@ -211,13 +230,23 @@ struct ZielEditor: View {
         return liste.sorted()
     }
 
+    /// Der Notgroschen (automatisch drei Monatsausgaben) hat keinen Termin.
+    private var gewaehlterWeg: Weg {
+        automatisch && (weg == .termin || weg == .terminFrei) ? .rate : weg
+    }
+
+    private var hatTermin: Bool { gewaehlterWeg == .termin || gewaehlterWeg == .terminFrei }
+
     /// Termin ohne Pflicht: keine feste Sparrate, nur aus dem Übrigen.
-    private var ohnePflicht: Bool { hatTermin && freiwillig && !automatisch }
+    private var ohnePflicht: Bool { gewaehlterWeg == .terminFrei }
+
+    /// Sparrate wählen (Sparposten oder selbst eingetragen) – bei fester Rate und beim Termin mit Autopilot.
+    private var mitRate: Bool { gewaehlterWeg == .rate || gewaehlterWeg == .termin }
 
     /// Rate, die das Ziel mit den Eingaben im Editor bis zum Termin bräuchte
     /// (ohne Pflicht: der Monatsanteil, den es beim Monatsabschluss aus dem Übrigen bekommt).
     private var noetigeRate: Double? {
-        guard hatTermin, !automatisch, let betrag = Zahl.wert(zielText) else { return nil }
+        guard hatTermin, let betrag = Zahl.wert(zielText) else { return nil }
         var z = ziel
         z.zielbetrag = betrag
         z.stand = Zahl.wert(standText) ?? 0
@@ -254,23 +283,30 @@ struct ZielEditor: View {
                     }
                     TextField("Aktueller Stand in €", text: $standText, prompt: Text("0"))
                         .multilineTextAlignment(.trailing)
-                    if !automatisch {
-                        Toggle("Bis zu einem Termin", isOn: $hatTermin)
-                        if hatTermin {
-                            Picker("Fertig im", selection: $terminMonat) {
-                                ForEach(1...12, id: \.self) { m in Text(Monate.name(m)).tag(m) }
-                            }
-                            Picker("Jahr", selection: $terminJahr) {
-                                ForEach(jahre, id: \.self) { j in Text(String(j)).tag(j) }
-                            }
-                            Toggle("Kein Muss – ohne feste Sparrate", isOn: $freiwillig)
-                            if let rate = noetigeRate {
-                                LabeledContent(ohnePflicht ? "Im Schnitt" : "Nötig ab nächstem Monat",
-                                               value: "\(rate.euro) im Monat")
-                            }
+                }
+                Section {
+                    Picker("Wie soll das Ziel voll werden?", selection: $weg) {
+                        Text("Mit einer festen Sparrate").tag(Weg.rate)
+                        if !automatisch {
+                            Text("Bis zu einem Termin – die App rechnet die Rate aus").tag(Weg.termin)
+                            Text("Bis zu einem Termin, wenn etwas übrig bleibt").tag(Weg.terminFrei)
+                        }
+                        Text("Mit dem, was übrig bleibt").tag(Weg.uebrig)
+                    }
+                    .pickerStyle(.radioGroup)
+                    if hatTermin {
+                        Picker("Fertig im", selection: $terminMonat) {
+                            ForEach(1...12, id: \.self) { m in Text(Monate.name(m)).tag(m) }
+                        }
+                        Picker("Jahr", selection: $terminJahr) {
+                            ForEach(jahre, id: \.self) { j in Text(String(j)).tag(j) }
+                        }
+                        if let rate = noetigeRate {
+                            LabeledContent(ohnePflicht ? "Im Schnitt" : "Nötig ab nächstem Monat",
+                                           value: "\(rate.euro) im Monat")
                         }
                     }
-                    if !ohnePflicht {
+                    if mitRate {
                         Picker("Sparrate", selection: $ziel.postenID) {
                             Text("Selbst eintragen").tag(UUID?.none)
                             ForEach(sparposten) { p in
@@ -278,24 +314,13 @@ struct ZielEditor: View {
                             }
                         }
                         if ziel.postenID == nil {
-                            TextField("Monatliche Sparrate in €", text: $rateText, prompt: Text("z. B. 100"))
+                            TextField("Monatliche Sparrate in €", text: $rateText,
+                                      prompt: Text(gewaehlterWeg == .termin ? "optional" : "z. B. 100"))
                                 .multilineTextAlignment(.trailing)
                         }
                     }
                 } footer: {
-                    if ohnePflicht {
-                        Text("Kein Muss: Die App plant keine Sparrate ein. Bleibt beim Monatsabschluss etwas über deinem Girokonto-Puffer übrig, bekommt dieses Ziel davon seinen Monatsanteil bis zum Termin – nach Zielen mit festem Termin und dem Notgroschen, aber vor Zielen ohne Termin. Ab dem Monat vor dem Termin erinnert dich „Gerade wichtig“, danach startet es aufs nächste Jahr neu.")
-                    } else if hatTermin && !automatisch {
-                        Text("Mit Termin rechnet die App jeden Monat selbst aus, wie viel du brauchst, und schlägt in „Gerade wichtig“ die passende Sparrate vor – auch einen neuen Sparposten, falls noch keiner gewählt ist.")
-                    } else if ziel.postenID != nil {
-                        Text("Der Stand wächst jeden Monat automatisch um die Rate dieses Sparpostens. Weicht er mal ab, trag einfach den echten Stand ein.")
-                    } else if (Zahl.wert(rateText) ?? 0) >= 0.01 {
-                        Text("Der Stand wächst jeden Monat von selbst um diese Rate – zum Beispiel für Gutscheine vom Arbeitgeber. Vom Girokonto geht dabei nichts ab. Kommt das Geld vom Konto, wähle oben einen Sparposten.")
-                    } else if automatisch {
-                        Text("Ohne Sparrate füllt die App den Notgroschen aus dem, was beim Monatsabschluss über deinem Girokonto-Puffer übrig bleibt – gleich nach Zielen mit Termin.")
-                    } else {
-                        Text("Ohne Sparrate ist es ein Wunsch: Bleibt beim Monatsabschluss etwas über deinem Girokonto-Puffer übrig, bekommt er die Hälfte davon – nach Zielen mit Termin und dem Notgroschen. Mehrere Wünsche kommen der Reihe nach dran.")
-                    }
+                    Text(wegErklaerung)
                 }
                 if !istNeu {
                     Section {
@@ -304,6 +329,10 @@ struct ZielEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .onChange(of: automatisch) { _, an in
+                // Der Notgroschen hat keinen Termin.
+                if an && (weg == .termin || weg == .terminFrei) { weg = .rate }
+            }
             .navigationTitle(istNeu ? "Neues Sparziel" : "Sparziel bearbeiten")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -326,16 +355,34 @@ struct ZielEditor: View {
         .frame(minWidth: 460, idealWidth: 500, minHeight: 480, idealHeight: 580)
     }
 
+    private var wegErklaerung: String {
+        switch gewaehlterWeg {
+        case .rate:
+            if ziel.postenID != nil {
+                return "Der Stand wächst jeden Monat um die Rate dieses Sparpostens. Weicht er mal ab, trag einfach den echten Stand ein."
+            }
+            return "Der Stand wächst jeden Monat von selbst um diese Rate, zum Beispiel für Gutscheine vom Arbeitgeber. Vom Girokonto geht dabei nichts ab. Kommt das Geld vom Konto, wähle oben einen Sparposten."
+        case .termin:
+            return "Die App rechnet jeden Monat aus, wie viel bis zum Termin nötig ist, und schlägt dir die passende Sparrate vor, auch einen neuen Sparposten."
+        case .terminFrei:
+            return "Kein Muss: Es gibt keine feste Sparrate. Bleibt beim Monatsabschluss etwas über deinem Puffer übrig, bekommt das Ziel seinen Anteil bis zum Termin. Kurz vorher erinnert dich die App, danach startet es aufs nächste Jahr neu."
+        case .uebrig:
+            return automatisch
+                ? "Bleibt beim Monatsabschluss etwas über deinem Puffer übrig, füllt die App zuerst den Notgroschen, gleich nach Zielen mit Termin."
+                : "Bleibt beim Monatsabschluss etwas über deinem Puffer übrig, bekommt dieses Ziel davon etwas ab. Mehrere solche Ziele kommen der Reihe nach dran."
+        }
+    }
+
     private func sichern() {
         var z = ziel
         z.name = z.name.trimmingCharacters(in: .whitespacesAndNewlines)
         z.zielbetrag = automatisch ? nil : Zahl.wert(zielText)
-        z.bis = hatTermin && !automatisch ? Monate.schluessel(jahr: terminJahr, monat: terminMonat) : nil
+        z.bis = hatTermin ? Monate.schluessel(jahr: terminJahr, monat: terminMonat) : nil
         z.freiwillig = ohnePflicht
         z.stand = Zahl.wert(standText) ?? 0
         let h = Monate.heute()
         z.standAm = Monate.schluessel(jahr: h.jahr, monat: h.monat)
-        if ohnePflicht {
+        if !mitRate {
             z.postenID = nil
             z.monatlich = 0
         } else if let pid = z.postenID, let p = store.daten.posten.first(where: { $0.id == pid }) {

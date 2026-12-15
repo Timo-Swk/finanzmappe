@@ -98,8 +98,6 @@ struct AbschlussInfo: Codable, Hashable {
     var gehalt: Double?
     /// Auf Ziele bzw. Sparposten umgebuchter Rest über dem Puffer.
     var umgebucht: [Teil] = []
-
-    var summeUmgebucht: Double { umgebucht.reduce(0.0) { $0 + $1.betrag } }
 }
 
 /// Ein Sparziel, z. B. Notgroschen oder Urlaub.

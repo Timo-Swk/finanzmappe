@@ -134,8 +134,6 @@ final class BerechnungenTests: XCTestCase {
         let knapp = liste.ruecklagenPrognose(startIndex: start, startStand: 0, bisIndex: start + 6)
         XCTAssertEqual(knapp.ersterEngpass?.index, start + 5)
         XCTAssertEqual(knapp.luecke, 450, accuracy: 0.001)
-        // 450 € auf Nov–März (5 Monate) verteilt → 90 € mehr pro Monat.
-        XCTAssertEqual(knapp.mehrProMonat(abIndex: start + 1) ?? 0, 90, accuracy: 0.001)
     }
 
     func testMonatlicheAusgabenLaufenNichtUebersRuecklagenkonto() {
@@ -250,14 +248,12 @@ final class BerechnungenTests: XCTestCase {
         let maerz = liste.umbuchungsHinweis(jahr: 2027, monat: 3, tag: 2, dauerauftrag: 0)
         XCTAssertEqual(maerz?.dauerauftrag, .einrichten(50))
         XCTAssertEqual(maerz?.zurueck, 600)
-        XCTAssertEqual(maerz?.neuerDauerauftrag, 50)
 
         // Dauerauftrag läuft und passt: im April nichts zu tun, im März nur zurückholen.
         XCTAssertNil(liste.umbuchungsHinweis(jahr: 2027, monat: 4, tag: 2, dauerauftrag: 50))
         let nurZurueck = liste.umbuchungsHinweis(jahr: 2027, monat: 3, tag: 2, dauerauftrag: 50)
         XCTAssertEqual(nurZurueck?.dauerauftrag, .passt)
         XCTAssertEqual(nurZurueck?.zurueck, 600)
-        XCTAssertNil(nurZurueck?.neuerDauerauftrag)
 
         // Betrag passt nicht mehr.
         XCTAssertEqual(liste.umbuchungsHinweis(jahr: 2027, monat: 4, tag: 2, dauerauftrag: 40)?.dauerauftrag,
@@ -661,7 +657,6 @@ final class BerechnungenTests: XCTestCase {
                                         umgebucht: [.init(name: "Ziel", betrag: 40)])
         let wieder = try JSONDecoder().decode(MonatsEintrag.self, from: JSONEncoder().encode(e))
         XCTAssertEqual(wieder.abschlussInfo, e.abschlussInfo)
-        XCTAssertEqual(wieder.abschlussInfo?.summeUmgebucht, 40)
 
         let alt = Data(#"{"id":"2026-10","kontostand":12.5,"abgeschlossen":true}"#.utf8)
         let altEintrag = try JSONDecoder().decode(MonatsEintrag.self, from: alt)

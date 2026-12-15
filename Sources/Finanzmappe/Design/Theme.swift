@@ -46,8 +46,6 @@ enum Theme {
     static let heroText = Color(hell: 0xF2F3F0, dunkel: 0xF2F3F0)
     static let heroGedaempft = Color(hell: 0xA9ABB2, dunkel: 0xA9ABB2)
     static let heroSpur = Color(hell: 0x2C2D32, dunkel: 0x2C2D32)
-    /// Früher Schimmer in der Übersichtskarte – bleibt für ältere Stellen bestehen.
-    static let heroVerlauf = Color(hell: 0xD6FF4D, dunkel: 0xD6FF4D).opacity(0.10)
 
     // Systemfarben von Apple (Hell / Dunkel).
     static let einnahmen = Color(hell: 0x0A9396, dunkel: 0x40CBE0)
@@ -103,14 +101,24 @@ extension Font {
 /// In Blättern und Formularen bleiben die Standardknöpfe von macOS.
 struct LimettenKnopf: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(Theme.aufAkzent)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .background(Theme.akzent, in: Capsule())
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .contentShape(Capsule())
+        Inhalt(configuration: configuration)
+    }
+
+    /// Eigene Ansicht, damit der Knopf `.disabled` sieht (blass statt Limette).
+    private struct Inhalt: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var aktiv
+
+        var body: some View {
+            configuration.label
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(aktiv ? Theme.aufAkzent : Theme.leise)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(aktiv ? Theme.akzent : Theme.flaeche2, in: Capsule())
+                .opacity(configuration.isPressed ? 0.75 : 1)
+                .contentShape(Capsule())
+        }
     }
 }
 

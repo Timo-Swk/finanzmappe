@@ -41,7 +41,7 @@ struct PostenEditor: View {
         _laufzeit = State(initialValue: posten.endetAm != nil ? .endet : (posten.bindungBis != nil ? .bindung : .unbefristet))
         // Aufgeklappt, wenn schon etwas eingetragen ist oder die Laufzeit hier typischerweise zählt.
         _weitereOptionen = State(initialValue: posten.endetAm != nil || posten.bindungBis != nil
-            || !posten.notiz.isEmpty || !posten.aktiv || posten.deutetAufLaufzeit || posten.kuendigungsfrist != nil || posten.istTypischWechselbar)
+            || !posten.notiz.isEmpty || posten.deutetAufLaufzeit || posten.kuendigungsfrist != nil || posten.istTypischWechselbar)
         _endeMonat = State(initialValue: ende.monat)
         _endeJahr = State(initialValue: ende.jahr)
         _hatSchlussrate = State(initialValue: posten.schlussrate != nil)
@@ -306,8 +306,11 @@ struct PostenEditor: View {
                     Section {
                         Picker("Laufzeit", selection: $laufzeit) {
                             Text("Unbefristet").tag(LaufzeitArt.unbefristet)
-                            Text("Zahlung endet (z. B. Finanzierung)").tag(LaufzeitArt.endet)
-                            Text("Mindestlaufzeit, läuft danach weiter").tag(LaufzeitArt.bindung)
+                            Text(posten.art == .ausgabe ? "Zahlung endet (z. B. Finanzierung)" : "Endet").tag(LaufzeitArt.endet)
+                            // Mindestlaufzeit gibt es nur bei Verträgen (Ausgaben).
+                            if posten.art == .ausgabe || laufzeit == .bindung {
+                                Text("Mindestlaufzeit, läuft danach weiter").tag(LaufzeitArt.bindung)
+                            }
                         }
                         if laufzeit != .unbefristet {
                             Picker(laufzeit == .endet ? "Letzte Zahlung im" : "Gebunden bis einschließlich", selection: $endeMonat) {
@@ -335,7 +338,7 @@ struct PostenEditor: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        if laufzeit == .endet {
+                        if laufzeit == .endet && (posten.art == .ausgabe || hatSchlussrate) {
                             Toggle("Am Ende bleibt eine Schlussrate", isOn: $hatSchlussrate)
                             if hatSchlussrate {
                                 TextField("Schlussrate in €", text: $schlussrateText, prompt: Text("z. B. 9.800"))
@@ -349,7 +352,7 @@ struct PostenEditor: View {
                                 let faellig = Monate.titel(index: faelligIndex)
                                 switch schlussrateZahlung {
                                 case .offen:
-                                    Text("Kein Druck: Ab \(Monate.titel(index: faelligIndex - Posten.schlussrateVorlaufMonate)) erinnert dich die Übersicht, bis du dich entschieden hast.")
+                                    Text("Kein Druck: Ab \(Monate.titel(index: faelligIndex - Posten.schlussrateVorlaufMonate)) erinnert dich die App auf „Heute“, bis du dich entschieden hast.")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 case .ansparen:
@@ -373,11 +376,15 @@ struct PostenEditor: View {
                     } footer: {
                         switch laufzeit {
                         case .endet:
-                            Text("Nach der letzten Zahlung zählt der Posten nicht mehr mit. Bleibt eine Schlussrate (typisch bei Autofinanzierungen), trag sie ein – sonst verspricht die App mehr freies Geld, als du wirklich hast.")
+                            Text(posten.art == .ausgabe
+                                 ? "Nach der letzten Zahlung zählt der Posten nicht mehr mit. Bleibt eine Schlussrate (typisch bei Autofinanzierungen), trag sie ein – sonst verspricht die App mehr freies Geld, als du wirklich hast."
+                                 : "Nach dem letzten Monat zählt der Posten nicht mehr mit.")
                         case .bindung:
                             Text("Der Vertrag läuft nach der Bindung weiter und kostet weiter Geld. Der Wechsel-Wecker erinnert dich zwei Monate vor Ende der Bindung – mit Kündigungsfrist zwei Monate vor dem letzten Kündigungstag –, damit du vergleichen, neu verhandeln oder kündigen kannst.")
                         case .unbefristet:
-                            if posten.rhythmus != .monatlich && posten.art == .ausgabe {
+                            if posten.art != .ausgabe {
+                                Text("Läuft das irgendwann aus? Dann „Endet“ wählen.")
+                            } else if posten.rhythmus != .monatlich {
                                 Text("Verlängert sich der Vertrag jedes Jahr (Versicherung, Mitgliedschaft)? Mit Kündigungsfrist erinnert dich die App rechtzeitig, solange du noch kündigen kannst.")
                             } else {
                                 Text("Hat der Vertrag eine Mindestlaufzeit (Handy, Internet, Strom) oder endet die Zahlung (Finanzierung, Ratenkauf)? Dann hier auswählen.")
@@ -396,19 +403,17 @@ struct PostenEditor: View {
 
                 if weitereOptionen {
                     Section {
-                        Toggle("In Berechnung einbeziehen", isOn: $posten.aktiv)
                         TextField("Notiz", text: $posten.notiz, prompt: Text("optional"), axis: .vertical)
                             .lineLimit(1...4)
-                    } footer: {
-                        Text("Ausgeschaltete Posten (z. B. pausierte Abos) bleiben gespeichert, zählen aber nicht mit.")
                     }
                 } else {
                     Section {
                         Button {
                             withAnimation { weitereOptionen = true }
                         } label: {
-                            Label(posten.istEinmalig ? "Weitere Optionen: Notiz, pausieren"
-                                                     : "Weitere Optionen: Laufzeit, Kündigung, Notiz, pausieren",
+                            Label(posten.istEinmalig ? "Notiz hinzufügen"
+                                  : posten.art == .ausgabe ? "Weitere Optionen: Laufzeit, Kündigung, Notiz"
+                                  : "Weitere Optionen: Laufzeit, Notiz",
                                   systemImage: "chevron.down")
                         }
                         .buttonStyle(.plain)
@@ -418,8 +423,16 @@ struct PostenEditor: View {
 
                 if !istNeu {
                     Section {
+                        // Pausieren statt eigenem Schalter (v4.1): z. B. ein Abo, das gerade ruht – bleibt gespeichert, zählt nicht mit.
+                        Button(posten.aktiv ? "Pausieren" : "Wieder einschalten") {
+                            posten.aktiv.toggle()
+                        }
                         Button("Posten löschen", role: .destructive) {
                             loeschenBestaetigen = true
+                        }
+                    } footer: {
+                        if !posten.aktiv {
+                            Text("Pausiert: Der Posten bleibt gespeichert, zählt aber nirgends mit. Gilt nach „Sichern“.")
                         }
                     }
                 }

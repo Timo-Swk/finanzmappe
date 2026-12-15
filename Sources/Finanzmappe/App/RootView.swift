@@ -152,6 +152,8 @@ struct RootView: View {
             guard let b = n.object as? Bereich else { return }
             switch b {
             case .kalender:
+                // Hinweise, die zu den Fälligkeiten führen, klappen den Kalender auf „Heute“ auf.
+                UserDefaults.standard.set(true, forKey: "kalenderOffen")
                 auswahl = .uebersicht
             case .verlauf:
                 auswahl = .uebersicht
@@ -298,8 +300,8 @@ struct BereichsReiter: View {
                         .labelStyle(.titleAndIcon)
                         .font(.callout.weight(gewaehlt ? .semibold : .medium))
                         .foregroundStyle(gewaehlt ? Theme.aufAkzent : Theme.gedaempft)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 3)
                         .background {
                             if gewaehlt {
                                 Capsule()
@@ -314,7 +316,9 @@ struct BereichsReiter: View {
                 .accessibilityAddTraits(gewaehlt ? .isSelected : [])
             }
         }
-        .padding(3)
+        // Etwas Luft nach außen, damit die Pille innerhalb der Glas-Kapsel der Fensterleiste bleibt (Timo, 4.0.0).
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
     }
 }
 

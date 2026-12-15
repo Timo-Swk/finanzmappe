@@ -28,29 +28,41 @@ struct MenueleistenView: View {
         let hinweis = ziel == nil ? wichtig.fuerMenueleiste(gehe: gehe).first : nil
 
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Finanzmappe · \(Monate.name(heute.monat))")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Theme.gedaempft)
-                Spacer()
-                Text(Monate.resttage() == 1 ? "noch 1 Tag" : "noch \(Monate.resttage()) Tage")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.leise)
+            // Kopf wie auf „Heute“: Graphit-Karte, die Zahl aus der Menüleiste groß (seit v4.1).
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Logo(groesse: 20)
+                    Text("Finanzmappe · \(Monate.name(heute.monat))")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Theme.heroGedaempft)
+                    Spacer()
+                    Text(Monate.resttage() == 1 ? "noch 1 Tag" : "noch \(Monate.resttage()) Tage")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.heroGedaempft)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(nochTitel(noch))
+                        .font(.callout)
+                        .foregroundStyle(Theme.heroGedaempft)
+                    Text(noch.betrag.euro)
+                        .font(.zahl(32))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.heroText)
+                }
+                .help("Alle geplanten Abbuchungen mit festem Tag bis zum nächsten Gehalt, die noch nicht abgebucht sind (dieselbe Zahl wie oben in der Menüleiste).")
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(k.frei >= 0 ? Theme.akzent : Theme.fehler)
+                        .frame(width: 7, height: 7)
+                    Text("Frei im Monat \(k.frei.euro)")
+                        .font(.callout)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.heroText)
+                }
             }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Frei verfügbar")
-                    .font(.callout)
-                    .foregroundStyle(Theme.gedaempft)
-                Text(k.frei.euro)
-                    .font(.zahl(32))
-                    .monospacedDigit()
-                    .foregroundStyle(k.frei >= 0 ? Theme.text : Theme.fehler)
-                Text(nochText(noch))
-                    .font(.callout)
-                    .foregroundStyle(Theme.gedaempft)
-                    .help("Alle geplanten Abbuchungen mit festem Tag bis zum nächsten Gehalt, die noch nicht abgebucht sind (steht auch oben in der Menüleiste).")
-            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.hero, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
             if let ziel {
                 abschlussBereich(ziel)
@@ -129,7 +141,7 @@ struct MenueleistenView: View {
                 } label: {
                     Text("App öffnen").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.limette)
                 Button {
                     oeffnen()
                     NotificationCenter.default.post(name: .neuerPosten, object: nil)
@@ -153,9 +165,9 @@ struct MenueleistenView: View {
         .id(store.tagesStand)
     }
 
-    private func nochText(_ n: NochBisGehalt) -> String {
+    private func nochTitel(_ n: NochBisGehalt) -> String {
         let bis = n.gehaltText.map { "Bis zum Gehalt am \($0)" } ?? "Bis Monatsende"
-        return n.betrag >= 0.5 ? "\(bis) gehen noch \(n.betrag.euroGerundet) ab" : "\(bis) keine Abbuchungen mehr"
+        return n.betrag >= 0.5 ? "\(bis) geht noch ab" : "\(bis) keine Abbuchungen mehr"
     }
 
     // MARK: Wichtigster Hinweis
@@ -177,7 +189,7 @@ struct MenueleistenView: View {
                 Button(action: h.aktion) {
                     Text(h.knopf).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.limette)
                 if let neben = h.nebenKnopf, let nebenAktion = h.nebenAktion {
                     Button(neben, action: nebenAktion)
                         .buttonStyle(.plain)
@@ -186,9 +198,10 @@ struct MenueleistenView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(h.farbe.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.flaeche, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.rand, lineWidth: 0.5))
         .help(h.hilfe ?? h.titel)
     }
 
@@ -225,7 +238,7 @@ struct MenueleistenView: View {
         let r = rechnung(e)
         let stichtag = r.kannUmrechnen ? "Stand jetzt" : "Stand am \(Tage.text(Tage.monatsende(e.index)))"
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(Monate.name(e.monat)) abschließen")
+            Label("\(Monate.name(e.monat)) abschließen", systemImage: "checklist")
                 .font(.body.weight(.semibold))
             feld("Girokonto", hinweis: stichtag, text: $giroText)
             if let m = r.monatsende {
@@ -261,11 +274,12 @@ struct MenueleistenView: View {
             } label: {
                 Text("Abschließen").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.limette)
             .disabled(Zahl.wert(giroText) == nil && Zahl.wert(tagesgeldText) == nil)
         }
-        .padding(12)
-        .background(Theme.ruecklagen.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(14)
+        .background(Theme.flaeche, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.rand, lineWidth: 0.5))
         .task(id: e.id) {
             // Ein früher eingetragener Stand ist vom Monatsende – vorbelegt nur, wo auch danach gefragt wird.
             giroText = r.kannUmrechnen ? "" : (e.kontostand.map { Zahl.text($0) } ?? "")
