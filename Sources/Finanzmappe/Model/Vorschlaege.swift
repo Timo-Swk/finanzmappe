@@ -30,6 +30,7 @@ extension AppDaten {
         if let start = ruecklagenStart, let v = ruecklageAuffuellen(jetzt: jetzt, start: start, kontoName: kontoName) {
             liste.append(v)
         }
+        liste += terminOhnePflicht(jetzt: jetzt)
         // Liegt das Girokonto unter dem Puffer, schlägt die App nicht vor, mehr zu sparen – frei werdendes Geld füllt
         // dann erst das Girokonto auf. Der Autopilot schichtet nur noch zwischen Zielen um.
         let unter = unterPuffer(jetzt: jetzt, tag: tag, mitRuecklagenkonto: mitRuecklagenkonto, puffer: puffer)
@@ -196,6 +197,40 @@ extension AppDaten {
             })
     }
 
+    // MARK: Termin ohne Pflicht steht an
+
+    /// Ab dem Monat vor dem Termin eines Ziels ohne Pflicht (z. B. Sondertilgung) erinnert die App, was angespart ist.
+    /// „Erledigt“ setzt den Stand auf 0 und startet das Ziel mit demselben Betrag ein Jahr später neu
+    /// (die Sondertilgung ist jedes Jahr wieder möglich). „Nein danke“ gilt für diesen Termin.
+    func terminOhnePflicht(jetzt: Int) -> [Vorschlag] {
+        let h = Monate.ausIndex(jetzt)
+        let k = Kennzahlen(posten: posten, jahr: h.jahr, monat: h.monat)
+        return ziele.compactMap { z -> Vorschlag? in
+            guard z.freiwillig, let b = z.bisIndex, let bis = z.bis, jetzt >= b - 1 else { return nil }
+            let a = z.aktualisiert(posten: posten, jetzt: jetzt)
+            let neuBis = b + 12
+            let termin = jetzt > b ? "war im \(Monate.titel(index: b))" : "Ende \(Monate.titel(index: b))"
+            let stand = a.stand >= 1
+                ? "Angespart sind \(a.stand.euroGerundet) von \(a.ziel(bei: k).euroGerundet). Kein Muss – nimm davon, so viel du möchtest."
+                : "Angespart ist noch nichts – kein Problem, es ist kein Muss."
+            return Vorschlag(
+                id: "vorschlag-termin-\(z.id.uuidString)-\(bis)", symbol: "calendar.badge.clock",
+                titel: "„\(z.name)“: Termin \(termin)",
+                text: stand + " Danach auf „Erledigt“: Das Ziel startet bei 0 neu bis \(Monate.titel(index: neuBis)).",
+                knopf: "Erledigt",
+                erledigt: "„\(z.name)“ startet neu bis \(Monate.titel(index: neuBis))",
+                hilfe: "Setzt den Stand auf 0 und den Termin ein Jahr weiter. Nur einmal gebraucht? Dann das Ziel im Reiter Ziele löschen.",
+                anwenden: { d in
+                    var d = d
+                    guard let i = d.ziele.firstIndex(where: { $0.id == z.id }) else { return d }
+                    d.ziele[i].stand = 0
+                    d.ziele[i].standAm = Monate.schluessel(index: jetzt)
+                    d.ziele[i].bis = Monate.schluessel(index: neuBis)
+                    return d
+                })
+        }
+    }
+
     // MARK: Ziel erreicht → Sparrate umleiten
 
     /// Ist ein Sparziel mit verknüpftem Sparposten erreicht, schlägt die App vor, die Rate
@@ -209,7 +244,7 @@ extension AppDaten {
             guard a.ziel(bei: k) > 0, a.anteil(bei: k) >= 1, let pid = z.postenID,
                   let p = posten.first(where: { $0.id == pid }), p.art == .sparen, !p.istEinmalig,
                   p.ersetztDurch == nil, p.zaehlt(jahr: naechster.jahr, monat: naechster.monat) else { return nil }
-            guard let offen = offeneZiele(jetzt: jetzt).first(where: { o in o.id != z.id && o.postenID != pid })
+            guard let offen = offeneZiele(jetzt: jetzt).first(where: { o in o.id != z.id && o.postenID != pid && !o.freiwillig })
             else { return nil }
             let rate = Zahl.cent(p.monatsbetrag)
             let ab = Monate.titel(index: jetzt + 1)

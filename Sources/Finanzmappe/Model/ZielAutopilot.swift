@@ -12,10 +12,20 @@ extension Sparziel {
     /// auf 5 € aufgerundet. `nil` ohne Termin, wenn der Termin schon da ist oder das Ziel erreicht ist.
     /// Erwartet den heutigen Stand (`aktualisiert`).
     func noetigeRate(bei k: Kennzahlen, jetzt: Int) -> Double? {
-        guard let b = bisIndex, b > jetzt else { return nil }
+        guard !freiwillig, let b = bisIndex, b > jetzt else { return nil }
         let rest = ziel(bei: k) - stand
         guard rest > 0.5 else { return nil }
         return AppDaten.aufFuenfAufgerundet(rest / Double(b - jetzt))
+    }
+
+    /// Termin ohne Pflicht: was beim Monatsabschluss im Schnitt dazukommen müsste, damit das Ziel bis zum Termin
+    /// (einschließlich dieses Monats) voll ist – auf ganze Euro aufgerundet. Bleibt mal nichts übrig, wächst der Anteil
+    /// in den nächsten Monaten von selbst. `nil` bei anderen Zielen, nach dem Termin oder wenn das Ziel voll ist.
+    func kursRate(bei k: Kennzahlen, jetzt: Int) -> Double? {
+        guard freiwillig, let b = bisIndex, b >= jetzt else { return nil }
+        let rest = ziel(bei: k) - stand
+        guard rest > 0.5 else { return nil }
+        return (rest / Double(b - jetzt + 1)).rounded(.up)
     }
 
     /// Automatisches Ziel aus drei Monatsausgaben.
@@ -48,13 +58,14 @@ extension AppDaten {
     }
 
     /// Noch nicht erreichte Ziele mit heutigem Stand, nach Dringlichkeit:
-    /// Ziele mit Termin (frühester zuerst), dann der Notgroschen, dann Ziele ohne Termin.
+    /// Ziele mit Termin (frühester zuerst), dann der Notgroschen, dann Ziele mit Termin ohne Pflicht,
+    /// dann Ziele ohne Termin.
     func offeneZiele(jetzt: Int) -> [Sparziel] {
         let h = Monate.ausIndex(jetzt)
         let k = Kennzahlen(posten: posten, jahr: h.jahr, monat: h.monat)
         func rang(_ z: Sparziel) -> (Int, Int) {
-            if let b = z.bisIndex { return (0, b) }
-            return (z.istNotgroschen ? 1 : 2, 0)
+            if let b = z.bisIndex { return (z.freiwillig ? 2 : 0, b) }
+            return (z.istNotgroschen ? 1 : 3, 0)
         }
         return ziele.enumerated()
             .map { ($0.offset, $0.element.aktualisiert(posten: posten, jetzt: jetzt)) }
@@ -230,7 +241,7 @@ extension AppDaten {
         let offen = offeneZiele(jetzt: jetzt)
 
         // 1. Ziele mit Termin, die hinterherhängen
-        for z in offen where z.bisIndex != nil && rest >= 1 {
+        for z in offen where z.bisIndex != nil && !z.freiwillig && rest >= 1 {
             guard let p = sparposten(z), let b = z.bisIndex, let bedarf = z.noetigeRate(bei: k, jetzt: jetzt) else { continue }
             let luecke = z.ziel(bei: k) - z.stand - p.monatsbetrag * Double(b - jetzt)
             let fehlt = (einmalig ? luecke : bedarf - p.monatsbetrag).rounded(.up)
@@ -253,6 +264,18 @@ extension AppDaten {
             // Notgroschen ohne Sparrate: ebenfalls zuerst auffüllen.
             let gib = min(rest, (z.ziel(bei: k) - z.stand).rounded(.up))
             if gib >= 1 {
+                ergebnis.append(MehrSparen(posten: nil, ziel: z, betrag: gib))
+                rest -= gib
+            }
+            guard rest >= 1 else { return ergebnis }
+        }
+
+        // 2b. Ziele mit Termin ohne Pflicht (z. B. Sondertilgung, Timo 15.12.2026): nach den Pflicht-Zielen und dem
+        //     Notgroschen, vor allem ohne Termin – aber nur ihren Monatsanteil bis zum Termin, damit sie nicht alles schlucken.
+        if einmalig {
+            for z in offen where z.freiwillig && rest >= 1 {
+                guard let anteil = z.kursRate(bei: k, jetzt: jetzt) else { continue }
+                let gib = min(rest, anteil)
                 ergebnis.append(MehrSparen(posten: nil, ziel: z, betrag: gib))
                 rest -= gib
             }
@@ -308,7 +331,7 @@ extension AppDaten {
 }
 
 /// Ein Teil von zusätzlichem Sparen: Sparposten (ggf. mit Ziel) und Betrag pro Monat.
-/// Ohne Sparposten nur bei einem Wunsch-Ziel und einmaligem Rest.
+/// Ohne Sparposten nur bei einem Wunsch-Ziel oder Termin ohne Pflicht und einmaligem Rest.
 struct MehrSparen {
     let posten: Posten?
     let ziel: Sparziel?

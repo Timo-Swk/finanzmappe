@@ -62,7 +62,8 @@ private struct ZielKarte: View {
                             .font(.title3.weight(.semibold))
                         Text((ziel.zielbetrag == nil ? "3 Monatsausgaben" : "Eigenes Ziel")
                              + (ziel.bisIndex.map { " · bis \(Monate.titel(index: $0))" } ?? "")
-                             + (ziel.postenID != nil || ziel.monatlich >= 0.01 ? " · aktualisiert sich selbst"
+                             + (ziel.freiwillig ? " · kein Muss"
+                                : ziel.postenID != nil || ziel.monatlich >= 0.01 ? " · aktualisiert sich selbst"
                                 : ziel.istWunsch ? " · aus dem Übrigen" : ""))
                             .font(.callout)
                             .foregroundStyle(Theme.gedaempft)
@@ -97,6 +98,15 @@ private struct ZielKarte: View {
     }
 
     private func statusText(_ monate: Int?) -> String {
+        if ziel.freiwillig, let b = ziel.bisIndex {
+            let bis = Monate.titel(index: b)
+            let fehlt = ziel.ziel(bei: k) - ziel.stand
+            if fehlt <= 0.5 { return "Voll – bereit für \(bis)." }
+            guard let rate = ziel.kursRate(bei: k, jetzt: Monate.aktuellerIndex()) else {
+                return "Termin \(bis) – \(ziel.stand.euroGerundet) angespart. Kein Muss."
+            }
+            return "Bis \(bis) fehlen noch \(fehlt.euroGerundet) – rund \(rate.euroGerundet) im Monat. Die bekommt es beim Monatsabschluss aus dem, was über deinem Puffer übrig bleibt."
+        }
         if let b = ziel.bisIndex, monate != 0 {
             let jetzt = Monate.aktuellerIndex()
             let bis = Monate.titel(index: b)
@@ -167,6 +177,7 @@ struct ZielEditor: View {
     @State private var rateText: String
     @State private var loeschenBestaetigen = false
     @State private var hatTermin: Bool
+    @State private var freiwillig: Bool
     @State private var terminMonat: Int
     @State private var terminJahr: Int
     let istNeu: Bool
@@ -182,6 +193,7 @@ struct ZielEditor: View {
         let h = Monate.heute()
         let termin = ziel.bisIndex.map { Monate.ausIndex($0) } ?? (jahr: h.jahr + 1, monat: h.monat)
         _hatTermin = State(initialValue: ziel.bis != nil)
+        _freiwillig = State(initialValue: ziel.freiwillig)
         _terminMonat = State(initialValue: termin.monat)
         _terminJahr = State(initialValue: termin.jahr)
         self.istNeu = istNeu
@@ -199,14 +211,21 @@ struct ZielEditor: View {
         return liste.sorted()
     }
 
-    /// Rate, die das Ziel mit den Eingaben im Editor bis zum Termin bräuchte.
+    /// Termin ohne Pflicht: keine feste Sparrate, nur aus dem Übrigen.
+    private var ohnePflicht: Bool { hatTermin && freiwillig && !automatisch }
+
+    /// Rate, die das Ziel mit den Eingaben im Editor bis zum Termin bräuchte
+    /// (ohne Pflicht: der Monatsanteil, den es beim Monatsabschluss aus dem Übrigen bekommt).
     private var noetigeRate: Double? {
         guard hatTermin, !automatisch, let betrag = Zahl.wert(zielText) else { return nil }
         var z = ziel
         z.zielbetrag = betrag
         z.stand = Zahl.wert(standText) ?? 0
         z.bis = Monate.schluessel(jahr: terminJahr, monat: terminMonat)
-        return z.noetigeRate(bei: store.kennzahlen, jetzt: Monate.aktuellerIndex())
+        z.freiwillig = ohnePflicht
+        let jetzt = Monate.aktuellerIndex()
+        return ohnePflicht ? z.kursRate(bei: store.kennzahlen, jetzt: jetzt)
+                           : z.noetigeRate(bei: store.kennzahlen, jetzt: jetzt)
     }
 
     private var gueltig: Bool {
@@ -244,23 +263,29 @@ struct ZielEditor: View {
                             Picker("Jahr", selection: $terminJahr) {
                                 ForEach(jahre, id: \.self) { j in Text(String(j)).tag(j) }
                             }
+                            Toggle("Kein Muss – ohne feste Sparrate", isOn: $freiwillig)
                             if let rate = noetigeRate {
-                                LabeledContent("Nötig ab nächstem Monat", value: "\(rate.euro) im Monat")
+                                LabeledContent(ohnePflicht ? "Im Schnitt" : "Nötig ab nächstem Monat",
+                                               value: "\(rate.euro) im Monat")
                             }
                         }
                     }
-                    Picker("Sparrate", selection: $ziel.postenID) {
-                        Text("Selbst eintragen").tag(UUID?.none)
-                        ForEach(sparposten) { p in
-                            Text("\(p.anzeigeName) · \(p.monatsbetrag.euro)/Monat").tag(UUID?.some(p.id))
+                    if !ohnePflicht {
+                        Picker("Sparrate", selection: $ziel.postenID) {
+                            Text("Selbst eintragen").tag(UUID?.none)
+                            ForEach(sparposten) { p in
+                                Text("\(p.anzeigeName) · \(p.monatsbetrag.euro)/Monat").tag(UUID?.some(p.id))
+                            }
+                        }
+                        if ziel.postenID == nil {
+                            TextField("Monatliche Sparrate in €", text: $rateText, prompt: Text("z. B. 100"))
+                                .multilineTextAlignment(.trailing)
                         }
                     }
-                    if ziel.postenID == nil {
-                        TextField("Monatliche Sparrate in €", text: $rateText, prompt: Text("z. B. 100"))
-                            .multilineTextAlignment(.trailing)
-                    }
                 } footer: {
-                    if hatTermin && !automatisch {
+                    if ohnePflicht {
+                        Text("Kein Muss: Die App plant keine Sparrate ein. Bleibt beim Monatsabschluss etwas über deinem Girokonto-Puffer übrig, bekommt dieses Ziel davon seinen Monatsanteil bis zum Termin – nach Zielen mit festem Termin und dem Notgroschen, aber vor Zielen ohne Termin. Ab dem Monat vor dem Termin erinnert dich „Gerade wichtig“, danach startet es aufs nächste Jahr neu.")
+                    } else if hatTermin && !automatisch {
                         Text("Mit Termin rechnet die App jeden Monat selbst aus, wie viel du brauchst, und schlägt in „Gerade wichtig“ die passende Sparrate vor – auch einen neuen Sparposten, falls noch keiner gewählt ist.")
                     } else if ziel.postenID != nil {
                         Text("Der Stand wächst jeden Monat automatisch um die Rate dieses Sparpostens. Weicht er mal ab, trag einfach den echten Stand ein.")
@@ -306,10 +331,14 @@ struct ZielEditor: View {
         z.name = z.name.trimmingCharacters(in: .whitespacesAndNewlines)
         z.zielbetrag = automatisch ? nil : Zahl.wert(zielText)
         z.bis = hatTermin && !automatisch ? Monate.schluessel(jahr: terminJahr, monat: terminMonat) : nil
+        z.freiwillig = ohnePflicht
         z.stand = Zahl.wert(standText) ?? 0
         let h = Monate.heute()
         z.standAm = Monate.schluessel(jahr: h.jahr, monat: h.monat)
-        if let pid = z.postenID, let p = store.daten.posten.first(where: { $0.id == pid }) {
+        if ohnePflicht {
+            z.postenID = nil
+            z.monatlich = 0
+        } else if let pid = z.postenID, let p = store.daten.posten.first(where: { $0.id == pid }) {
             z.monatlich = Zahl.cent(p.monatsbetrag)
         } else {
             z.monatlich = Zahl.wert(rateText) ?? 0

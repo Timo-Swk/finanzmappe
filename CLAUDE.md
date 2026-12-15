@@ -219,6 +219,16 @@ Verteilen des Rests über dem Puffer (`verteileMehr(einmalig: true)`) etwas – 
 zuerst aufgefüllt. `MehrSparen.posten` ist dafür optional. Der Einrichtungs-Hinweis „Sparziel mit einem Sparposten
 verknüpfen“ ist entfallen (Timo hatte ihn für Wünsche zu Recht unpassend gefunden). Manuell dazulegen = Stand im Ziel erhöhen.
 
+## Termin ohne Pflicht (v3.3, 15.12.2026)
+
+Timo will die jährliche Sondertilgung seiner Wohnung als Ziel mit Termin, aber **ohne feste Sparrate** (muss nicht voll werden).
+Schalter im Ziel-Editor unter „Bis zu einem Termin“: „Kein Muss – ohne feste Sparrate“ (`Sparziel.freiwillig`, dann ohne
+Sparposten/Rate). Der Autopilot rührt es nicht an (`noetigeRate` = nil). Beim Monatsabschluss (`verteileMehr(einmalig:)`, Stufe 2b)
+bekommt es **nach Pflicht-Terminzielen und Notgroschen, vor allem ohne Termin** (Timo: höher als ohne Termin, aber nicht primär)
+seinen Monatsanteil `kursRate` = Rest / Monate bis zum Termin inkl. diesem – hinkt es hinterher, wächst der Anteil von selbst.
+Ab dem Monat vor dem Termin „Gerade wichtig“-Vorschlag (`terminOhnePflicht`): angespart X von Y, „Erledigt“ = Stand 0, Termin
++12 Monate (jährlich wiederkehrend); „Nein danke“ je Termin. Keine Warnung, wenn es nicht reicht.
+
 ## Oberfläche glattgezogen (v2.4.0, 08.11.2026)
 
 Timo wollte eine ehrliche Bewertung der Oberfläche und hat dann alle drei Vorschläge beauftragt:

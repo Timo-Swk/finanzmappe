@@ -120,9 +120,13 @@ struct Sparziel: Identifiable, Codable, Hashable {
     /// Bis wann das Geld da sein soll („JJJJ-MM“, einschließlich). `nil` = ohne Termin.
     /// Mit Termin rechnet der Ziel-Autopilot die nötige Rate aus.
     var bis: String?
+    /// Termin ohne Pflicht (z. B. Sondertilgung): keine feste Sparrate, der Autopilot rührt das Ziel nicht an.
+    /// Es bekommt beim Monatsabschluss seinen Monatsanteil bis zum Termin aus dem Übrigen (`verteileMehr`).
+    var freiwillig: Bool
 
     init(id: UUID = UUID(), name: String, symbol: String = "target", zielbetrag: Double?, stand: Double = 0,
-         monatlich: Double = 0, postenID: UUID? = nil, standAm: String? = nil, bis: String? = nil) {
+         monatlich: Double = 0, postenID: UUID? = nil, standAm: String? = nil, bis: String? = nil,
+         freiwillig: Bool = false) {
         self.id = id
         self.name = name
         self.symbol = symbol
@@ -132,10 +136,11 @@ struct Sparziel: Identifiable, Codable, Hashable {
         self.postenID = postenID
         self.standAm = standAm
         self.bis = bis
+        self.freiwillig = freiwillig
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, symbol, zielbetrag, stand, monatlich, postenID, standAm, bis
+        case id, name, symbol, zielbetrag, stand, monatlich, postenID, standAm, bis, freiwillig
     }
 
     init(from decoder: Decoder) throws {
@@ -149,6 +154,7 @@ struct Sparziel: Identifiable, Codable, Hashable {
         postenID = try c.decodeIfPresent(UUID.self, forKey: .postenID)
         standAm = try c.decodeIfPresent(String.self, forKey: .standAm)
         bis = try c.decodeIfPresent(String.self, forKey: .bis)
+        freiwillig = try c.decodeIfPresent(Bool.self, forKey: .freiwillig) ?? false
     }
 
     var bisIndex: Int? { bis.flatMap { Monate.index(schluessel: $0) } }

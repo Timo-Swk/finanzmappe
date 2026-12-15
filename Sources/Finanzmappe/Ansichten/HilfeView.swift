@@ -53,6 +53,7 @@ struct HilfeView: View {
         HilfeThema(symbol: "target", farbe: Theme.sparen, titel: "Ziele und Wünsche", tipps: [
             "Verknüpfst du ein Ziel mit einem **Sparposten**, wächst es jeden Monat von selbst.",
             "Mit **„Bis wann?“** rechnet die App die nötige Rate aus und schlägt sie dir vor.",
+            "**„Kein Muss – ohne feste Sparrate“** (z. B. Sondertilgung): Das Ziel bekommt beim Monatsabschluss seinen Monatsanteil aus dem übrigen Geld – vor Zielen ohne Termin. Vor dem Termin erinnert dich „Gerade wichtig“, mit **Erledigt** startet es fürs nächste Jahr neu.",
             "Ein Ziel ohne Termin und ohne Rate ist ein **Wunsch**: Er bekommt beim Monatsabschluss etwas vom übrigen Geld.",
         ]),
         HilfeThema(symbol: "calendar", farbe: Theme.abos, titel: "Fälligkeiten", tipps: [

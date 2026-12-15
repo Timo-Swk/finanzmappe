@@ -320,6 +320,72 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(teile.map { $0.posten?.id }, [anlage.id])
     }
 
+    // MARK: Termin ohne Pflicht
+
+    private func ohnePflicht(stand: Double = 0) -> Sparziel {
+        // November 2026 bis Oktober 2027 = 12 Monatsabschlüsse
+        Sparziel(name: "Sondertilgung", zielbetrag: 1200, stand: stand, standAm: "2026-11", bis: "2027-10", freiwillig: true)
+    }
+
+    func testTerminOhnePflichtBekommtKeineSparrate() {
+        let ziel = ohnePflicht()
+        XCTAssertNil(ziel.noetigeRate(bei: Kennzahlen(), jetzt: november))
+        XCTAssertEqual(ziel.kursRate(bei: Kennzahlen(), jetzt: november), 100)
+        XCTAssertFalse(ziel.istWunsch)
+        let daten = AppDaten(posten: [posten("Gehalt", .einnahme, 3000)], ziele: [ziel])
+        XCTAssertNil(daten.zielAutopilot(jetzt: november))
+        // Auch kein „mehr sparen“ im Monat und kein Umleiten einer Sparrate dorthin.
+        XCTAssertTrue(daten.verteileMehr(200, ab: november + 1, jetzt: november).isEmpty)
+    }
+
+    func testTerminOhnePflichtNachNotgroschenVorWuenschen() {
+        let spar = posten("Notgroschen-Konto", .sparen, 50)
+        let not = Sparziel(name: "Notgroschen", zielbetrag: nil, stand: 0, postenID: spar.id, standAm: "2026-11")
+        let wunsch = Sparziel(name: "Maus", zielbetrag: 1000)
+        let ziel = ohnePflicht()
+        let anlage = posten("Geldanlage", .sparen, 300)
+        let miete = posten("Miete", .ausgabe, 100)
+        let daten = AppDaten(posten: [posten("Gehalt", .einnahme, 3000), miete, spar, anlage],
+                             ziele: [wunsch, ziel, not])
+        // Notgroschen (3 × 100 € = 300 €) zuerst, dann der Monatsanteil (100 €), vom Rest die Hälfte für den Wunsch.
+        let teile = daten.verteileMehr(600, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(teile.first { $0.ziel?.id == not.id }?.betrag, 300)
+        XCTAssertEqual(teile.first { $0.ziel?.id == ziel.id }?.betrag, 100)
+        XCTAssertNil(teile.first { $0.ziel?.id == ziel.id }?.posten)
+        XCTAssertEqual(teile.first { $0.ziel?.id == wunsch.id }?.betrag, 100)
+        XCTAssertEqual(teile.first { $0.posten?.id == anlage.id }?.betrag, 100)
+
+        // Reicht es nur für einen Teil, bekommt das Ziel ohne Pflicht alles davon – vor den Wünschen.
+        let wenig = AppDaten(posten: [posten("Gehalt", .einnahme, 3000), anlage], ziele: [wunsch, ziel])
+            .verteileMehr(60, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(wenig.map { $0.betrag }, [60])
+        XCTAssertEqual(wenig.first?.ziel?.id, ziel.id)
+
+        // Hinkt es hinterher, wächst der Monatsanteil von selbst.
+        XCTAssertEqual(ohnePflicht().kursRate(bei: Kennzahlen(), jetzt: november + 6), 200)
+    }
+
+    func testTerminOhnePflichtErinnertUndStartetNeu() throws {
+        let ziel = ohnePflicht(stand: 700)
+        let daten = AppDaten(posten: [posten("Gehalt", .einnahme, 3000)], ziele: [ziel])
+        let oktober = Monate.index(jahr: 2027, monat: 10)
+        XCTAssertTrue(daten.terminOhnePflicht(jetzt: oktober - 2).isEmpty)
+        let v = try XCTUnwrap(daten.terminOhnePflicht(jetzt: oktober - 1).first)
+        XCTAssertTrue(v.text.contains("Kein Muss"))
+        XCTAssertNotNil(daten.terminOhnePflicht(jetzt: oktober + 1).first)
+
+        let neu = v.anwenden(daten)
+        let z = try XCTUnwrap(neu.ziele.first)
+        XCTAssertEqual(z.stand, 0)
+        XCTAssertEqual(z.bis, "2028-10")
+        XCTAssertTrue(z.freiwillig)
+        XCTAssertTrue(neu.terminOhnePflicht(jetzt: oktober).isEmpty)
+        // Ziele mit festem Termin erinnern so nicht.
+        var pflicht = ziel
+        pflicht.freiwillig = false
+        XCTAssertTrue(AppDaten(ziele: [pflicht]).terminOhnePflicht(jetzt: oktober).isEmpty)
+    }
+
     // MARK: Dateiformat
 
     func testAlteDateienOhneNeueFelder() throws {
@@ -331,6 +397,9 @@ final class ZielAutopilotTests: XCTestCase {
         mitTermin.bis = "2027-06"
         let wieder = try JSONDecoder().decode(Sparziel.self, from: JSONEncoder().encode(mitTermin))
         XCTAssertEqual(wieder.bisIndex, Monate.index(jahr: 2027, monat: 6))
+        XCTAssertFalse(d.ziele.first?.freiwillig ?? true)
+        mitTermin.freiwillig = true
+        XCTAssertTrue(try JSONDecoder().decode(Sparziel.self, from: JSONEncoder().encode(mitTermin)).freiwillig)
     }
 
     // MARK: Was bis zum Gehalt noch abgeht (Menüleiste)
