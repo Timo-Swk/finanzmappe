@@ -14,7 +14,13 @@ struct AboCheckBlatt: View {
         let abos = store.daten.posten.laufendeAbos(jetzt: jetzt)
         let summe = abos.reduce(0.0) { $0 + $1.jahresbetrag }
         let ersparnis = abos.filter { kuendigen.contains($0.id) }.reduce(0.0) { $0 + $1.jahresbetrag }
-        NavigationStack {
+        BlattRahmen(symbol: "arrow.triangle.2.circlepath", titel: "Abo-Check",
+                    untertitel: "Behalten oder kündigen?", hauptTitel: "Fertig", haupt: {
+            store.kuendige(abos.filter { kuendigen.contains($0.id) })
+            let h = Monate.heute()
+            aboCheckAm = Monate.schluessel(jahr: h.jahr, monat: h.monat)
+            dismiss()
+        }) {
             Form {
                 Section {
                     ForEach(abos) { p in
@@ -32,13 +38,9 @@ struct AboCheckBlatt: View {
                                 }
                             }
                             Spacer()
-                            Picker("", selection: auswahl(p.id)) {
-                                Text("Behalten").tag(false)
-                                Text("Kündigen").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .fixedSize()
+                            PillenUmschalter(auswahl: auswahl(p.id),
+                                             optionen: [(wert: false, titel: "Behalten"), (wert: true, titel: "Kündigen")],
+                                             klein: true)
                         }
                     }
                 } header: {
@@ -52,22 +54,6 @@ struct AboCheckBlatt: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Abo-Check")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
-                        store.kuendige(abos.filter { kuendigen.contains($0.id) })
-                        let h = Monate.heute()
-                        aboCheckAm = Monate.schluessel(jahr: h.jahr, monat: h.monat)
-                        dismiss()
-                    }
-                    .keyboardShortcut(.defaultAction)
-                }
-            }
         }
         .frame(minWidth: 480, idealWidth: 540, minHeight: 420, idealHeight: 560)
     }

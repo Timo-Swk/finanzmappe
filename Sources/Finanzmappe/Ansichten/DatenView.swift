@@ -164,6 +164,8 @@ struct DatenView: View {
             }
         }
         .formStyle(.grouped)
+        .appFormular()
+        .background(Theme.hintergrund)
         .fileImporter(isPresented: $zeigeImporter, allowedContentTypes: [.json]) { ergebnis in
             switch ergebnis {
             case .success(let url): importDatei = url
@@ -265,7 +267,7 @@ struct DatenView: View {
                         Button(updater.laedt ? "Wird installiert …" : "\(updater.neueVersion ?? "") installieren") {
                             Task { await updater.installieren() }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.limette)
                         .disabled(updater.laedt)
                     }
                 }
@@ -290,6 +292,7 @@ struct DatenView: View {
                 .disabled(tokenText.trimmingCharacters(in: .whitespaces).isEmpty)
                 Link("Schlüssel auf GitHub erstellen",
                      destination: URL(string: "https://github.com/settings/personal-access-tokens/new")!)
+                    .foregroundStyle(Theme.akzentText)
             }
             if let m = updater.meldung {
                 Text(m)

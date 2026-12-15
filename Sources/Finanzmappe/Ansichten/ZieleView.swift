@@ -56,7 +56,7 @@ private struct ZielKarte: View {
         Button(action: bearbeiten) {
             Karte(polsterung: 20) {
                 HStack(spacing: 14) {
-                    IconBadge(symbol: ziel.symbol, farbe: Theme.sparen, groesse: 40)
+                    MarkenBadge(symbol: ziel.symbol, groesse: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ziel.name)
                             .font(.title3.weight(.semibold))
@@ -80,9 +80,9 @@ private struct ZielKarte: View {
                     Spacer()
                     Text(ziel.anteil(bei: k).prozentGerundet)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.sparen)
+                        .foregroundStyle(Theme.akzentText)
                 }
-                Fortschrittsbalken(anteil: ziel.anteil(bei: k), farbe: Theme.sparen)
+                Fortschrittsbalken(anteil: ziel.anteil(bei: k), farbe: Theme.ring)
                 Text(statusText(monate))
                     .font(.callout)
                     .foregroundStyle(Theme.gedaempft)
@@ -263,7 +263,9 @@ struct ZielEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
+        BlattRahmen(symbol: ziel.symbol, titel: istNeu ? "Neues Sparziel" : "Sparziel bearbeiten",
+                    untertitel: istNeu ? nil : ziel.name,
+                    hauptTitel: "Sichern", hauptAktiv: gueltig, haupt: { sichern() }) {
             Form {
                 Section {
                     TextField("Name", text: $ziel.name, prompt: Text("z. B. Urlaub"))
@@ -294,6 +296,7 @@ struct ZielEditor: View {
                         Text("Mit dem, was übrig bleibt").tag(Weg.uebrig)
                     }
                     .pickerStyle(.radioGroup)
+                    .tint(Theme.akzentText)
                     if hatTermin {
                         Picker("Fertig im", selection: $terminMonat) {
                             ForEach(1...12, id: \.self) { m in Text(Monate.name(m)).tag(m) }
@@ -332,18 +335,6 @@ struct ZielEditor: View {
             .onChange(of: automatisch) { _, an in
                 // Der Notgroschen hat keinen Termin.
                 if an && (weg == .termin || weg == .terminFrei) { weg = .rate }
-            }
-            .navigationTitle(istNeu ? "Neues Sparziel" : "Sparziel bearbeiten")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { sichern() }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!gueltig)
-                }
             }
             .confirmationDialog("„\(ziel.name)“ löschen?", isPresented: $loeschenBestaetigen, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {

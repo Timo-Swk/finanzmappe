@@ -16,7 +16,8 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
 - Farben/Schriften nur über `Theme` (Design/Theme.swift); jede Farbe hat Hell- und Dunkel-Variante.
   Seit v4.0 eigenes Design aus dem App-Symbol (siehe „Neues Design (v4.0)“): Graphit + Limette, Text in
   System-Schriftstilen, `Font.zahl` (SF Rounded) für Beträge und Seitentitel. Hauptknöpfe auf „Heute“/in Hinweisen
-  `.buttonStyle(.limette)`, in Blättern/Formularen weiter Standardknöpfe (`.borderedProminent`/`.bordered`/`.link`).
+  `.buttonStyle(.limette)`. **Blätter** seit 4.1.4 immer mit `BlattRahmen` (siehe „Alles im neuen Design“), Nebenknöpfe in
+  Formularen Standard (`.bordered`), nie `.borderedProminent`/`.link` (systemblau).
 
 ## Aufbau
 
@@ -370,6 +371,21 @@ Timo fragte, ob es simpler geht, und wählte vier Vorschläge (Alltagswörter st
 - Aufgeräumt: ungenutzte `FlussBalken`, `MonatsUmschalter`, `MonatsStand`, `stehtEtwasAn`, `heroVerlauf`, nur in Tests genutzte
   Helfer, alte Umzüge (Version 1, `Vorherige Version.app`). Texte „Übersicht/Gerade wichtig“ → „Heute/Für dich“ (intern heißt
   die Logik weiter `GeradeWichtig`).
+
+## Alles im neuen Design (4.1.4, 15.12.2026)
+
+Timo: „Die Popups sehen immer noch so alt aus.“ Darum gibt es in `Design/Komponenten.swift` (Abschnitt „Blätter im neuen Design“):
+- **`BlattRahmen`** für jedes Blatt (statt `NavigationStack` + `.toolbar`, dort war der Hauptknopf systemblau): Graphit-Kopf
+  `BlattKopf` (Limetten-Symbol, Titel, Untertitel), Inhalt im App-Hintergrund, unten „Abbrechen“ (leise, Esc) und Hauptknopf in
+  Limette (Enter), optional `links:` (z. B. „Zurück“ im Monatsabschluss). Umgestellt: Posten-Editor, Neuer Betrag ab …,
+  Sparziel, Monatsabschluss, Monat im Verlauf, Abo-Check. **Neue Blätter genauso bauen.**
+- `appFormular()` = Form ohne Systemgrau + Schalter in Olive/Limette (`LimettenSchalter`), auch in den Einstellungen.
+- `PillenUmschalter` statt segmentiertem Picker (Plan: Einnahmen/Ausgaben/Sparen, Abo-Check: Behalten/Kündigen).
+- `MarkenBadge` (Graphit + Limetten-Symbol) für Kennzahl-Kacheln, Ziele und Hilfe. **Kategorie-Symbole bleiben farbig**
+  (`IconBadge`, Timo: Symbole wie bisher).
+- Ziele: Prozent in `akzentText`, Balken in `Theme.ring` (wie die Ringe auf „Heute“). Verlauf-Diagramm: Einnahmen Olive/Limette,
+  Ausgaben Text, Sparen gedämpft, Frei gestrichelt. Willkommen-Knopf und „installieren“ in den Einstellungen in Limette.
+- Vom System gezeichnet und bewusst so gelassen: Rückfragen (`confirmationDialog`), Datei-Fenster, Mitteilungen, Rechtsklick-Menüs.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

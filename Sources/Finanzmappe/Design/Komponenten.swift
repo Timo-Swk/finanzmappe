@@ -245,7 +245,7 @@ struct EintragFeld: View {
 
 struct Fortschrittsbalken: View {
     let anteil: Double
-    var farbe: Color = Theme.fixkosten
+    var farbe: Color = Theme.ring
     var hoehe: CGFloat = 10
 
     var body: some View {
@@ -267,12 +267,11 @@ struct KennzahlKachel: View {
     let titel: String
     let wert: String
     let symbol: String
-    let farbe: Color
 
     var body: some View {
         Karte(polsterung: 18) {
             HStack(spacing: 14) {
-                IconBadge(symbol: symbol, farbe: farbe, groesse: 40)
+                MarkenBadge(symbol: symbol, groesse: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titel)
                         .font(.callout)
@@ -380,5 +379,181 @@ private extension View {
         } else {
             self.background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
+    }
+}
+
+// MARK: - Blätter im neuen Design (seit 4.1.4)
+
+/// Graphit-Streifen oben in jedem Blatt – wie die Begleiter-Karte auf „Heute“.
+struct BlattKopf: View {
+    let symbol: String
+    let titel: String
+    var untertitel: String? = nil
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.akzent)
+                .frame(width: 32, height: 32)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titel)
+                    .font(.headline)
+                    .foregroundStyle(Theme.heroText)
+                    .lineLimit(1)
+                if let untertitel, !untertitel.isEmpty {
+                    Text(untertitel)
+                        .font(.caption)
+                        .foregroundStyle(Theme.heroGedaempft)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.hero)
+    }
+}
+
+/// Rahmen für alle Blätter: Graphit-Kopf, Inhalt (meist ein Formular), unten „Abbrechen“ und der Hauptknopf in Limette.
+/// Ersetzt `NavigationStack` + Toolbar (dort war der Hauptknopf systemblau). Esc und Enter funktionieren wie vorher.
+struct BlattRahmen<Inhalt: View, Links: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let symbol: String
+    let titel: String
+    let untertitel: String?
+    let hauptTitel: String
+    let hauptAktiv: Bool
+    let abbrechenTitel: String?
+    let haupt: () -> Void
+    let inhalt: Inhalt
+    let links: Links
+
+    init(symbol: String, titel: String, untertitel: String? = nil, hauptTitel: String, hauptAktiv: Bool = true,
+         abbrechenTitel: String? = "Abbrechen", haupt: @escaping () -> Void,
+         @ViewBuilder inhalt: () -> Inhalt, @ViewBuilder links: () -> Links) {
+        self.symbol = symbol
+        self.titel = titel
+        self.untertitel = untertitel
+        self.hauptTitel = hauptTitel
+        self.hauptAktiv = hauptAktiv
+        self.abbrechenTitel = abbrechenTitel
+        self.haupt = haupt
+        self.inhalt = inhalt()
+        self.links = links()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BlattKopf(symbol: symbol, titel: titel, untertitel: untertitel)
+            inhalt
+                .appFormular()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Rectangle()
+                .fill(Theme.rand)
+                .frame(height: 0.5)
+            HStack(spacing: 14) {
+                links
+                Spacer(minLength: 8)
+                if let abbrechenTitel {
+                    Button(abbrechenTitel) { dismiss() }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.gedaempft)
+                        .keyboardShortcut(.cancelAction)
+                }
+                Button(hauptTitel, action: haupt)
+                    .buttonStyle(.limette)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!hauptAktiv)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(Theme.flaeche)
+        }
+        .background(Theme.hintergrund)
+    }
+}
+
+extension BlattRahmen where Links == EmptyView {
+    init(symbol: String, titel: String, untertitel: String? = nil, hauptTitel: String, hauptAktiv: Bool = true,
+         abbrechenTitel: String? = "Abbrechen", haupt: @escaping () -> Void, @ViewBuilder inhalt: () -> Inhalt) {
+        self.init(symbol: symbol, titel: titel, untertitel: untertitel, hauptTitel: hauptTitel, hauptAktiv: hauptAktiv,
+                  abbrechenTitel: abbrechenTitel, haupt: haupt, inhalt: inhalt, links: { EmptyView() })
+    }
+}
+
+/// Schalter in Limette bzw. Olive statt Systemblau – nur der Schalter selbst, nicht das ganze Formular
+/// (ein `.tint` am Fenster färbt auch Auswahlwerte und „Abbrechen“, das wollte Timo nicht).
+struct LimettenSchalter: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(.switch)
+            .tint(Theme.akzentText)
+    }
+}
+
+extension ToggleStyle where Self == LimettenSchalter {
+    static var limette: LimettenSchalter { LimettenSchalter() }
+}
+
+extension View {
+    /// Formulare im App-Hintergrund statt Systemgrau, Schalter in Limette.
+    func appFormular() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .toggleStyle(.limette)
+    }
+}
+
+/// Umschalter wie die Reiter oben: Kapseln, die gewählte in Limette. Ersetzt den segmentierten Standard-Umschalter.
+struct PillenUmschalter<Wert: Hashable>: View {
+    @Binding var auswahl: Wert
+    let optionen: [(wert: Wert, titel: String)]
+    var klein = false
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(optionen.indices, id: \.self) { i in
+                let o = optionen[i]
+                let gewaehlt = o.wert == auswahl
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) { auswahl = o.wert }
+                } label: {
+                    Text(o.titel)
+                        .font((klein ? Font.callout : Font.body).weight(gewaehlt ? .semibold : .regular))
+                        .foregroundStyle(gewaehlt ? Theme.aufAkzent : Theme.gedaempft)
+                        .lineLimit(1)
+                        .padding(.horizontal, klein ? 10 : 14)
+                        .frame(height: klein ? 22 : 28)
+                        .background(Capsule().fill(Theme.akzent).opacity(gewaehlt ? 1 : 0))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(gewaehlt ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Theme.flaeche2, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.rand, lineWidth: 0.5))
+        .fixedSize()
+    }
+}
+
+/// Graphit-Quadrat mit Limetten-Symbol – wie das App-Symbol. Für Kacheln und Ziele.
+struct MarkenBadge: View {
+    let symbol: String
+    var groesse: CGFloat = 36
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: groesse * 0.44, weight: .semibold))
+            .foregroundStyle(Theme.akzent)
+            .frame(width: groesse, height: groesse)
+            .background(Theme.hero, in: RoundedRectangle(cornerRadius: groesse * 0.26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: groesse * 0.26, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
     }
 }

@@ -8,14 +8,18 @@ struct VerlaufBlatt: View {
     var body: some View {
         VStack(spacing: 0) {
             VerlaufView()
-            Divider()
+            Rectangle()
+                .fill(Theme.rand)
+                .frame(height: 0.5)
             HStack {
                 Spacer()
                 Button("Fertig") { dismiss() }
+                    .buttonStyle(.limette)
                     .keyboardShortcut(.defaultAction)
             }
-            .padding(12)
-            .background(Theme.hintergrund)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(Theme.flaeche)
         }
         .frame(minWidth: 860, idealWidth: 960, minHeight: 640, idealHeight: 760)
     }
@@ -77,13 +81,14 @@ struct VerlaufView: View {
                     LineMark(x: .value("Monat", m.datum, unit: .month), y: .value("Betrag", m.frei))
                         .foregroundStyle(by: .value("Reihe", "Frei"))
                         .symbol(.circle)
+                        .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
                 }
             }
             .chartForegroundStyleScale([
-                "Einnahmen": Theme.einnahmen,
-                "Ausgaben": Theme.fixkosten,
-                "Sparen": Theme.sparen,
-                "Frei": Theme.neutral,
+                "Einnahmen": Theme.akzentText,
+                "Ausgaben": Theme.text,
+                "Sparen": Theme.gedaempft,
+                "Frei": Theme.leise,
             ])
             .chartLegend(position: .bottom)
             .frame(height: 240)
@@ -236,7 +241,9 @@ struct MonatEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
+        BlattRahmen(symbol: "calendar", titel: eintrag.titel,
+                    untertitel: eintrag.abgeschlossen ? "Abgeschlossen" : nil,
+                    hauptTitel: "Sichern", hauptAktiv: eingabeGueltig, haupt: { sichern() }) {
             Form {
                 Section {
                     LabeledContent("Einnahmen", value: eintrag.einnahmen.euro)
@@ -289,30 +296,6 @@ struct MonatEditor: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(eintrag.titel)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
-                        var e = eintrag
-                        e.kontostand = Zahl.wert(kontostandText)
-                        if ruecklagenkontoAn { e.tagesgeld = Zahl.wert(tagesgeldText) }
-                        e.notiz = e.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
-                        // Nichts abzuhaken: Wer für einen vergangenen Monat einen Stand einträgt, hat ihn abgeschlossen.
-                        if e.id < MonatsEintrag.schluessel(fuer: Date()), e.kontostand != nil || e.tagesgeld != nil {
-                            e.abgeschlossen = true
-                            e.automatisch = false
-                        }
-                        store.speichere(e)
-                        dismiss()
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!eingabeGueltig)
-                }
-            }
             .confirmationDialog("\(eintrag.titel) aus dem Verlauf löschen?",
                                 isPresented: $loeschenBestaetigen,
                                 titleVisibility: .visible) {
@@ -322,6 +305,20 @@ struct MonatEditor: View {
                 }
             }
         }
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 520, idealHeight: 580)
+        .frame(minWidth: 460, idealWidth: 500, minHeight: 580, idealHeight: 660)
+    }
+
+    private func sichern() {
+        var e = eintrag
+        e.kontostand = Zahl.wert(kontostandText)
+        if ruecklagenkontoAn { e.tagesgeld = Zahl.wert(tagesgeldText) }
+        e.notiz = e.notiz.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Nichts abzuhaken: Wer für einen vergangenen Monat einen Stand einträgt, hat ihn abgeschlossen.
+        if e.id < MonatsEintrag.schluessel(fuer: Date()), e.kontostand != nil || e.tagesgeld != nil {
+            e.abgeschlossen = true
+            e.automatisch = false
+        }
+        store.speichere(e)
+        dismiss()
     }
 }

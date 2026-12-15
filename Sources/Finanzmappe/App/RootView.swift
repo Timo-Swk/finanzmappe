@@ -389,7 +389,7 @@ struct WillkommenView: View {
                 Button("Sicherung importieren …") {
                     zeigeImporter = true
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.limette)
                 Button("Mit leerer Mappe starten") {
                     fertig()
                 }

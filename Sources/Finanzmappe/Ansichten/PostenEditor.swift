@@ -173,7 +173,9 @@ struct PostenEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
+        BlattRahmen(symbol: posten.kategorie.symbol, titel: istNeu ? "Neuer Posten" : "Posten bearbeiten",
+                    untertitel: istNeu ? nil : posten.anzeigeName,
+                    hauptTitel: "Sichern", hauptAktiv: kannSichern, haupt: { sichern() }) {
             Form {
                 if zeigeSchnelleingabe {
                     Section {
@@ -438,18 +440,6 @@ struct PostenEditor: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(istNeu ? "Neuer Posten" : "Posten bearbeiten")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { sichern() }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!kannSichern)
-                }
-            }
             // Kategorie beim Tippen erkennen – nur bei neuen Posten und solange nicht selbst gewählt.
             .onChange(of: posten.name) { _, _ in erkenneKategorie() }
             .onChange(of: posten.anbieter) { _, _ in erkenneKategorie() }
@@ -532,7 +522,14 @@ struct BetragsaenderungView: View {
 
     var body: some View {
         let neu = Zahl.wert(betragText)
-        NavigationStack {
+        BlattRahmen(symbol: "arrow.up.arrow.down", titel: "Neuer Betrag ab …", untertitel: posten.anzeigeName,
+                    hauptTitel: "Übernehmen", hauptAktiv: neu != nil, haupt: {
+            guard let neu else { return }
+            vorher?()
+            store.aendereBetrag(posten, auf: neu, abIndex: abIndex)
+            dismiss()
+            danach?()
+        }) {
             Form {
                 Section {
                     LabeledContent("Bisher", value: "\(posten.betrag.euro) \(posten.rhythmus.kurz)")
@@ -556,25 +553,7 @@ struct BetragsaenderungView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("„\(posten.anzeigeName)“: neuer Betrag")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
-                        guard let neu else { return }
-                        vorher?()
-                        store.aendereBetrag(posten, auf: neu, abIndex: abIndex)
-                        dismiss()
-                        danach?()
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(neu == nil)
-                }
-            }
         }
-        .frame(minWidth: 440, idealWidth: 480, minHeight: 320, idealHeight: 360)
+        .frame(minWidth: 440, idealWidth: 480, minHeight: 400, idealHeight: 440)
     }
 }

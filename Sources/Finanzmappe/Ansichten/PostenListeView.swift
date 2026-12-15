@@ -36,28 +36,23 @@ struct PostenListeView: View {
     var body: some View {
         let k = store.kennzahlen
         Seite(kopf: "Plan", titel: art.titel) {
-            Picker("Art", selection: $art) {
-                ForEach(PostenArt.allCases) { a in
-                    Text("\(a.titel) · \(store.posten(art: a).filter { !$0.istAbgelaufenHeute }.count)").tag(a)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 460)
+            PillenUmschalter(auswahl: $art, optionen: PostenArt.allCases.map { a in
+                (wert: a, titel: "\(a.titel) · \(store.posten(art: a).filter { !$0.istAbgelaufenHeute }.count)")
+            })
 
             HStack(spacing: 18) {
                 switch art {
                 case .ausgabe:
-                    KennzahlKachel(titel: "Fixkosten pro Monat", wert: k.fixkosten.euro, symbol: "repeat", farbe: Theme.fixkosten)
-                    KennzahlKachel(titel: "Rücklage für Jahreszahlungen", wert: k.ruecklagen.euro, symbol: "calendar.badge.clock", farbe: Theme.ruecklagen)
-                    KennzahlKachel(titel: "Gesamt pro Jahr", wert: (k.ausgaben * 12).euroGerundet, symbol: "sum", farbe: Theme.neutral)
+                    KennzahlKachel(titel: "Fixkosten pro Monat", wert: k.fixkosten.euro, symbol: "repeat")
+                    KennzahlKachel(titel: "Rücklage für Jahreszahlungen", wert: k.ruecklagen.euro, symbol: "calendar.badge.clock")
+                    KennzahlKachel(titel: "Gesamt pro Jahr", wert: (k.ausgaben * 12).euroGerundet, symbol: "sum")
                 case .einnahme:
-                    KennzahlKachel(titel: "Pro Monat", wert: k.einnahmen.euro, symbol: "arrow.down", farbe: Theme.einnahmen)
-                    KennzahlKachel(titel: "Pro Jahr", wert: (k.einnahmen * 12).euroGerundet, symbol: "sum", farbe: Theme.neutral)
+                    KennzahlKachel(titel: "Pro Monat", wert: k.einnahmen.euro, symbol: "arrow.down")
+                    KennzahlKachel(titel: "Pro Jahr", wert: (k.einnahmen * 12).euroGerundet, symbol: "sum")
                 case .sparen:
-                    KennzahlKachel(titel: "Pro Monat", wert: k.sparen.euro, symbol: "banknote", farbe: Theme.sparen)
-                    KennzahlKachel(titel: "Sparquote", wert: k.sparquote.prozent, symbol: "percent", farbe: Theme.sparen)
-                    KennzahlKachel(titel: "Pro Jahr", wert: (k.sparen * 12).euroGerundet, symbol: "sum", farbe: Theme.neutral)
+                    KennzahlKachel(titel: "Pro Monat", wert: k.sparen.euro, symbol: "banknote")
+                    KennzahlKachel(titel: "Sparquote", wert: k.sparquote.prozent, symbol: "percent")
+                    KennzahlKachel(titel: "Pro Jahr", wert: (k.sparen * 12).euroGerundet, symbol: "sum")
                 }
             }
 

@@ -98,7 +98,7 @@ extension Font {
 // MARK: - Knöpfe
 
 /// Hauptknopf auf „Heute“ und in Hinweisen: Limette mit dunkler Schrift (seit v4.0).
-/// In Blättern und Formularen bleiben die Standardknöpfe von macOS.
+/// Seit 4.1.4 auch der Hauptknopf unten in jedem Blatt (`BlattRahmen`); Nebenknöpfe in Formularen bleiben Standard.
 struct LimettenKnopf: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Inhalt(configuration: configuration)

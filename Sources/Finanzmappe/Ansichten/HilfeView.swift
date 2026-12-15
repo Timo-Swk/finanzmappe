@@ -3,7 +3,6 @@ import SwiftUI
 /// Ein Thema in der Hilfe: kurze, praktische Tipps statt Handbuch.
 private struct HilfeThema: Identifiable {
     let symbol: String
-    let farbe: Color
     let titel: String
     /// Einzelne Tipps – **fett** und `Code` gehen (Markdown).
     let tipps: [String]
@@ -13,7 +12,7 @@ private struct HilfeThema: Identifiable {
 /// „Finanzmappe-Hilfe“ aus dem Hilfe-Menü (⌘?): die wichtigsten Abläufe auf einen Blick.
 struct HilfeView: View {
     private let themen: [HilfeThema] = [
-        HilfeThema(symbol: "list.bullet.rectangle", farbe: Theme.fixkosten, titel: "Posten anlegen", tipps: [
+        HilfeThema(symbol: "list.bullet.rectangle", titel: "Posten anlegen", tipps: [
             "Alles, was regelmäßig kommt oder geht, ist ein **Posten**: Einnahmen, Ausgaben und Sparen.",
             "Neuer Posten: **+** oben rechts oder **⌘N**. Im Reiter **Ziele** legt derselbe Knopf ein neues Sparziel an. Deine Posten stehen im Reiter **Plan**.",
             "Jahres-, Quartals- und Einmalzahlungen gibst du mit ihrem **echten Betrag** ein – die App rechnet sie auf den Monat um und plant die Rücklage dafür.",
@@ -22,7 +21,7 @@ struct HilfeView: View {
             "Ruht ein Abo gerade? Im Posten unten **„Pausieren“** – er bleibt gespeichert, zählt aber nicht mit.",
             "Unter **Plan → Ausgaben** siehst du ganz unten die großen Jahres- und Quartalszahlungen der nächsten 12 Monate.",
         ]),
-        HilfeThema(symbol: "text.cursor", farbe: Theme.sparen, titel: "Schnelleingabe in einer Zeile", tipps: [
+        HilfeThema(symbol: "text.cursor", titel: "Schnelleingabe in einer Zeile", tipps: [
             "Oben im Feld **„Eintragen …“** (**⌘K**), im „Neuer Posten“-Fenster und in der Menüleiste kannst du einfach losschreiben, zum Beispiel:",
             "`Netflix 13,99 monatlich am 15.`",
             "`Kfz-Versicherung 480 jährlich im März`",
@@ -30,42 +29,42 @@ struct HilfeView: View {
             "`Geschenk 50 einmalig 24.12.` – ohne Datum gilt heute.",
             "Ohne Rhythmus gilt **monatlich**. Enter legt den Posten sofort an; fehlt etwas, öffnet sich der Editor.",
         ]),
-        HilfeThema(symbol: "sun.max", farbe: Theme.einnahmen, titel: "Heute und dein Begleiter", tipps: [
+        HilfeThema(symbol: "sun.max", titel: "Heute und dein Begleiter", tipps: [
             "Oben sagt dir der **Begleiter** in einem Satz, wie es steht. Darunter der **Zeitstrahl** bis zum Gehalt: Jeder Punkt ist ein Tag mit Abbuchungen – ein Klick zeigt, was abgeht.",
             "**Für dich** zeigt nur, was jetzt ansteht – meist mit einem Klick erledigt. „Nein danke“ blendet einen Vorschlag aus. Steht nichts an, ist alles im Lot.",
             "**Dein Monat** zeigt drei Balken wie im App-Symbol: **Fest** (Fixkosten und Rücklagen), **Frei** (zum Ausgeben) und **Sparen**.",
             "Mit **‹ ›** oben rechts wechselst du den Monat: zurück siehst du den Monatsabschluss, vorwärts die kommenden Fälligkeiten. **Verlauf** daneben zeigt deine Entwicklung über alle Monate.",
         ]),
-        HilfeThema(symbol: "checkmark.seal", farbe: Theme.ruecklagen, titel: "Monatsabschluss", tipps: [
+        HilfeThema(symbol: "checkmark.seal", titel: "Monatsabschluss", tipps: [
             "Einmal im Monat, am besten **kurz vor dem Gehalt**, in drei Schritten: **Kontoauszug** hineinziehen (optional), **Kontostand** eintragen, **Abschließen**.",
             "Beim Kontostand trägst du ein, was deine Banking-App **jetzt** zeigt. Die App rechnet selbst aufs Monatsende um – mit Kontoauszug auf den Cent genau.",
             "Mit einem **Puffer** (Einstellungen → Girokonto) verteilt sie im letzten Schritt, was darüber liegt, auf deine Ziele.",
             "Vergisst du den Abschluss, erledigt die App ihn nach \(Store.autoAbschlussTage) Tagen selbst.",
             "Danach steht beim Monat (auf **Heute** mit **‹** zurückblättern oder im **Verlauf**), was du eingetragen hast und was umgebucht wurde. Dort lassen sich die Kontostände korrigieren, ohne dass etwas doppelt verteilt wird. Direkt nach dem Abschluss macht **⌘Z** alles rückgängig.",
         ]),
-        HilfeThema(symbol: "tray.and.arrow.down", farbe: Theme.fixkosten, titel: "Kontoauszug einlesen", tipps: [
+        HilfeThema(symbol: "tray.and.arrow.down", titel: "Kontoauszug einlesen", tipps: [
             "Sparkasse: Umsätze → Exportieren → **„Excel (CSV-CAMT V2)“**. Andere Banken gehen meist auch.",
             "Die Datei einfach **ins Fenster ziehen** – oder im Monatsabschluss bzw. über Ablage → „Kontoauszug einlesen …“.",
             "Die App hakt gefundene Abbuchungen in den Fälligkeiten ab (✓) und meldet neue Beträge, fehlende Abbuchungen und Zahlungen, die noch nicht eingeplant sind.",
             "Die Umsätze bleiben nur in deiner Finanzmappe-Datei auf diesem Mac.",
         ]),
-        HilfeThema(symbol: "banknote", farbe: Theme.ruecklagen, titel: "Rücklagenkonto", tipps: [
+        HilfeThema(symbol: "banknote", titel: "Rücklagenkonto", tipps: [
             "Für Jahres- und Quartalszahlungen legst du jeden Monat etwas aufs Rücklagenkonto (z. B. Tagesgeld) – am einfachsten per Dauerauftrag.",
             "Mit dem Stand aus dem Monatsabschluss prüft die App, ob das Geld für alle anstehenden Zahlungen reicht, und schlägt sonst eine Lösung vor.",
         ]),
-        HilfeThema(symbol: "target", farbe: Theme.sparen, titel: "Ziele und Wünsche", tipps: [
+        HilfeThema(symbol: "target", titel: "Ziele und Wünsche", tipps: [
             "Beim Anlegen fragt die App nur: **Wie soll das Ziel voll werden?**",
             "**Mit einer festen Sparrate:** Verknüpfst du einen **Sparposten**, wächst das Ziel jeden Monat von selbst. Eine selbst eingetragene Rate (z. B. Gutscheine vom Arbeitgeber) geht nicht vom Girokonto ab.",
             "**Bis zu einem Termin – die App rechnet die Rate aus:** Sie schlägt dir die nötige Sparrate vor und passt sie an, wenn es hinterherhinkt.",
             "**Bis zu einem Termin, wenn etwas übrig bleibt** (z. B. Sondertilgung): kein Muss. Das Ziel bekommt beim Monatsabschluss seinen Anteil aus dem übrigen Geld, vor Zielen ohne Termin. Kurz vor dem Termin erinnert dich „Für dich“, mit **Erledigt** startet es fürs nächste Jahr neu.",
             "**Mit dem, was übrig bleibt:** ein Wunsch. Er bekommt beim Monatsabschluss etwas vom übrigen Geld.",
         ]),
-        HilfeThema(symbol: "calendar", farbe: Theme.abos, titel: "Fälligkeiten", tipps: [
+        HilfeThema(symbol: "calendar", titel: "Fälligkeiten", tipps: [
             "Der Monatskalender steht auf **Heute** unten, mit den Summen des Monats darüber.",
             "Mit **‹ ›** oben rechts blätterst du durch die Monate, ein Klick auf den Monat führt zurück zu heute.",
             "Ein Klick auf einen Tag zeigt die Zahlungen daneben; ✓ heißt: im Kontoauszug gefunden.",
         ]),
-        HilfeThema(symbol: "keyboard", farbe: Theme.neutral, titel: "Tastenkürzel", tipps: [
+        HilfeThema(symbol: "keyboard", titel: "Tastenkürzel", tipps: [
             "**⌘N** Neuer Posten (im Reiter Ziele: neues Sparziel)",
             "**⌘1** bis **⌘3** Heute, Plan, Ziele",
             "**⌘K** Schnell eintragen (Feld oben in der Fensterleiste)",
@@ -73,7 +72,7 @@ struct HilfeView: View {
             "**⌘,** Einstellungen",
             "**⌘?** Diese Hilfe",
         ]),
-        HilfeThema(symbol: "externaldrive", farbe: Theme.neutral, titel: "Daten, Sicherung und Updates", tipps: [
+        HilfeThema(symbol: "externaldrive", titel: "Daten, Sicherung und Updates", tipps: [
             "Deine Daten liegen nur auf diesem Mac im Ordner **Dokumente/Finanzmappe**. Jeden Tag entsteht automatisch eine Sicherung.",
             "Sichern, Importieren und den Speicherort ändern kannst du in den **Einstellungen (⌘,)**.",
             "Gibt es eine neue Version, erscheint oben links ein **Update**-Knopf.",
@@ -101,7 +100,7 @@ struct HilfeView: View {
                 ForEach(themen) { thema in
                     Karte(polsterung: 16) {
                         HStack(spacing: 10) {
-                            IconBadge(symbol: thema.symbol, farbe: thema.farbe, groesse: 26)
+                            MarkenBadge(symbol: thema.symbol, groesse: 26)
                             Text(thema.titel)
                                 .font(.headline)
                         }

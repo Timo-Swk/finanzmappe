@@ -48,7 +48,20 @@ struct MonatsabschlussBlatt: View {
         let ende = Tage.monatsende(index)
         let laeuft = ende >= Tage.heute()
         let erwartet = ruecklagenkontoAn ? store.erwartetesTagesgeld(jahr: jahr, monat: monat) : nil
-        NavigationStack {
+        let eingabenGueltig = gueltig(kontostandText) && gueltig(tagesgeldText) && gueltig(jetztText)
+        let hauptTitel = schritt < 3
+            ? (schritt == 1 && auszug == nil ? "Ohne Auszug weiter" : "Weiter")
+            : (r.teile.isEmpty ? "Abschließen" : "Umgebucht ✓")
+        BlattRahmen(symbol: "checklist", titel: "\(Monate.name(monat)) \(String(jahr)) abschließen",
+                    untertitel: ["Kontoauszug", "Kontostand", "Abschließen"][min(max(schritt, 1), 3) - 1],
+                    hauptTitel: hauptTitel, hauptAktiv: schritt == 1 || eingabenGueltig,
+                    haupt: {
+            if schritt < 3 {
+                withAnimation { schritt += 1 }
+            } else {
+                abschliessen(r)
+            }
+        }) {
             Form {
                 Section {
                     SchrittLeiste(schritt: $schritt)
@@ -60,34 +73,22 @@ struct MonatsabschlussBlatt: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("\(Monate.name(monat)) \(String(jahr)) abschließen")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if schritt < 3 {
-                        Button(schritt == 1 && auszug == nil ? "Ohne Auszug weiter" : "Weiter") {
-                            withAnimation { schritt += 1 }
-                        }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(schritt == 2 && (!gueltig(kontostandText) || !gueltig(tagesgeldText) || !gueltig(jetztText)))
-                    } else {
-                        Button(r.teile.isEmpty ? "Abschließen" : "Umgebucht ✓") {
-                            abschliessen(r)
-                        }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!gueltig(kontostandText) || !gueltig(tagesgeldText) || !gueltig(jetztText))
-                    }
-                }
-            }
             // Kontoauszug eingelesen → gleich weiter zum Kontostand.
             .onChange(of: auszug != nil) { _, da in
                 if da && schritt == 1 { withAnimation { schritt = 2 } }
             }
+        } links: {
+            if schritt > 1 {
+                Button {
+                    withAnimation { schritt -= 1 }
+                } label: {
+                    Label("Zurück", systemImage: "chevron.left")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.gedaempft)
+            }
         }
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 420, idealHeight: schritt == 3 && r.rest != nil ? 600 : 480)
+        .frame(minWidth: 460, idealWidth: 500, minHeight: 500, idealHeight: schritt == 3 && r.rest != nil ? 680 : 560)
         .onAppear {
             let e = store.eintrag(jahr: jahr, monat: monat)
             kontostandText = e?.kontostand.map { Zahl.text($0) } ?? ""
