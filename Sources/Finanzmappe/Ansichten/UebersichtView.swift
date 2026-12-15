@@ -36,6 +36,7 @@ struct UebersichtView: View {
             }
             FaelligkeitenInhalt(versatz: versatz)
                 .padding(.top, versatz == 0 ? 10 : 0)
+                .id(Seite<EmptyView, EmptyView>.faelligkeitenID)
         }
         .sheet(isPresented: $verlaufZeigen) {
             VerlaufBlatt()

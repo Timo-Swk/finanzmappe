@@ -44,8 +44,8 @@ struct MenueleistenView: View {
                     Text(nochTitel(noch))
                         .font(.callout)
                         .foregroundStyle(Theme.heroGedaempft)
-                    Text(noch.betrag.euro)
-                        .font(.zahl(32))
+                    Text(noch.betrag >= 0.5 ? noch.betrag.euro : "Nichts mehr offen")
+                        .font(.zahl(noch.betrag >= 0.5 ? 32 : 24))
                         .monospacedDigit()
                         .foregroundStyle(Theme.heroText)
                 }
@@ -167,7 +167,7 @@ struct MenueleistenView: View {
 
     private func nochTitel(_ n: NochBisGehalt) -> String {
         let bis = n.gehaltText.map { "Bis zum Gehalt am \($0)" } ?? "Bis Monatsende"
-        return n.betrag >= 0.5 ? "\(bis) geht noch ab" : "\(bis) keine Abbuchungen mehr"
+        return n.betrag >= 0.5 ? "\(bis) geht noch ab" : bis
     }
 
     // MARK: Wichtigster Hinweis

@@ -63,7 +63,6 @@ struct PostenListeView: View {
 
             if art == .ausgabe {
                 KategorienKarte()
-                Jahresvorschau()
             }
 
             if gruppen.isEmpty {
@@ -116,6 +115,8 @@ struct PostenListeView: View {
             }
 
             if art == .ausgabe {
+                // Unter der Liste, damit die Posten oben bleiben (seit v4.1 hier statt auf „Heute“).
+                Jahresvorschau()
                 Text("Jährliche und vierteljährliche Zahlungen gibst du mit ihrem echten Betrag ein – die App rechnet sie auf den Monat um.")
                     .font(.callout)
                     .foregroundStyle(Theme.leise)

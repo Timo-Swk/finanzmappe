@@ -12,6 +12,7 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
     @ViewBuilder var inhalt: Inhalt
 
     var body: some View {
+        ScrollViewReader { leser in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // Passt der Titel nicht neben die Knöpfe, rutschen die Knöpfe darunter.
@@ -36,7 +37,14 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
         }
         .scrollIndicators(.automatic)
         .background(Theme.hintergrund)
+        // Hinweis-Knopf „Fälligkeiten“: scrollt auf „Heute“ zum Kalender (nur dort gibt es die ID).
+        .onReceive(NotificationCenter.default.publisher(for: .zeigeFaelligkeiten)) { _ in
+            withAnimation(.easeInOut(duration: 0.3)) { leser.scrollTo(Seite.faelligkeitenID, anchor: .top) }
+        }
+        }
     }
+
+    static var faelligkeitenID: String { "faelligkeiten" }
 
     private var titelBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -207,8 +215,6 @@ struct EintragFeld: View {
         .padding(.vertical, 4)
         .frame(width: 240)
         .feldHintergrundVorGlas()
-        .contentShape(Rectangle())
-        .onTapGesture { fokus = true }
         .help(hilfe)
         .onReceive(NotificationCenter.default.publisher(for: .eintragFokus)) { _ in fokus = true }
     }

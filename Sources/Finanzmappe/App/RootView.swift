@@ -153,6 +153,9 @@ struct RootView: View {
             switch b {
             case .kalender:
                 auswahl = .uebersicht
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    NotificationCenter.default.post(name: .zeigeFaelligkeiten, object: nil)
+                }
             case .verlauf:
                 auswahl = .uebersicht
                 NotificationCenter.default.post(name: .zeigeVerlauf, object: nil)

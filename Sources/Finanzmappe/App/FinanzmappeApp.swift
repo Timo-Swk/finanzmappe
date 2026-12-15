@@ -15,6 +15,8 @@ extension Notification.Name {
     static let zeigeBereich = Notification.Name("finanzmappe.zeigeBereich")
     /// Öffnet auf „Heute“ das Blatt „Deine Entwicklung“ (früher eigener Reiter Verlauf).
     static let zeigeVerlauf = Notification.Name("finanzmappe.zeigeVerlauf")
+    /// Scrollt auf „Heute“ zu den Fälligkeiten (Hinweis-Knöpfe „Fälligkeiten“).
+    static let zeigeFaelligkeiten = Notification.Name("finanzmappe.zeigeFaelligkeiten")
     /// Setzt den Cursor ins Eintrag-Feld oben in der Fensterleiste (⌘K).
     static let eintragFokus = Notification.Name("finanzmappe.eintragFokus")
 }
