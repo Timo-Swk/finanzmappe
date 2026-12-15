@@ -6,16 +6,28 @@ enum Bereich: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
-    /// Die Reiter in der Fensterleiste, in dieser Reihenfolge (⌘1 bis ⌘5).
-    static let reiter: [Bereich] = [.uebersicht, .kalender, .posten, .ziele, .verlauf]
+    /// Die Reiter in der Fensterleiste, in dieser Reihenfolge (⌘1 bis ⌘3). Seit v4.0 nur noch drei:
+    /// Fälligkeiten stehen auf „Heute“ (Monat wechseln mit ‹ ›), der Verlauf öffnet sich dort als Blatt.
+    /// `kalender` und `verlauf` bleiben als Ziele für Hinweise bestehen und führen nach „Heute“.
+    static let reiter: [Bereich] = [.uebersicht, .posten, .ziele]
 
     var titel: String {
         switch self {
-        case .uebersicht: return "Übersicht"
+        case .uebersicht: return "Heute"
         case .kalender: return "Fälligkeiten"
-        case .posten: return "Posten"
+        case .posten: return "Plan"
         case .ziele: return "Ziele"
         case .verlauf: return "Verlauf"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .uebersicht: return "sun.max"
+        case .kalender: return "calendar"
+        case .posten: return "list.bullet"
+        case .ziele: return "flag"
+        case .verlauf: return "chart.xyaxis.line"
         }
     }
 }
@@ -87,6 +99,9 @@ struct RootView: View {
                                 BereichsReiter(auswahl: $auswahl)
                             }
                             ToolbarItem(placement: .primaryAction) {
+                                EintragFeld()
+                            }
+                            ToolbarItem(placement: .primaryAction) {
                                 NeuKnopf()
                             }
                             if updater.updateVerfuegbar {
@@ -134,7 +149,16 @@ struct RootView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .zeigeBereich)) { n in
-            if let b = n.object as? Bereich { auswahl = b }
+            guard let b = n.object as? Bereich else { return }
+            switch b {
+            case .kalender:
+                auswahl = .uebersicht
+            case .verlauf:
+                auswahl = .uebersicht
+                NotificationCenter.default.post(name: .zeigeVerlauf, object: nil)
+            default:
+                auswahl = b
+            }
         }
         .background(Color.clear.sheet(item: $abschluss) { a in
             MonatsabschlussBlatt(jahr: a.jahr, monat: a.monat)
@@ -201,10 +225,8 @@ struct RootView: View {
         // auch wenn das Fenster tagelang offen bleibt.
         ZStack {
             seite(.uebersicht) { UebersichtView() }
-            seite(.kalender) { KalenderView() }
             seite(.posten) { PostenListeView() }
             seite(.ziele) { ZieleView() }
-            seite(.verlauf) { VerlaufView() }
         }
         .id(store.tagesStand)
         // Weicher Übergang: alte Seite blendet aus, neue ein – zeitgleich mit dem Gleiten der Reiter-Markierung.
@@ -237,7 +259,7 @@ private struct RueckgaengigLeiste: View {
             Button("Rückgängig") {
                 withAnimation { store.rueckgaengig() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.limette)
             Button {
                 withAnimation { store.letzteAenderung = nil }
             } label: {
@@ -259,20 +281,40 @@ private struct RueckgaengigLeiste: View {
 
 // MARK: - Reiter
 
-/// Die fünf Bereiche als Reiter in der Fensterleiste (Einstellungen haben ihr eigenes Fenster).
+/// Die drei Bereiche als Reiter in der Fensterleiste (Einstellungen haben ihr eigenes Fenster).
+/// Der gewählte Reiter ist eine Limetten-Kapsel, die beim Wechsel hinübergleitet.
 struct BereichsReiter: View {
     @Binding var auswahl: Bereich
+    @Namespace private var markierung
 
     var body: some View {
-        Picker("Bereich", selection: $auswahl) {
-            ForEach(Bereich.reiter) { b in
-                Text(b.titel).tag(b)
+        HStack(spacing: 2) {
+            ForEach(Array(Bereich.reiter.enumerated()), id: \.element) { i, b in
+                let gewaehlt = auswahl == b
+                Button {
+                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { auswahl = b }
+                } label: {
+                    Label(b.titel, systemImage: b.symbol)
+                        .labelStyle(.titleAndIcon)
+                        .font(.callout.weight(gewaehlt ? .semibold : .medium))
+                        .foregroundStyle(gewaehlt ? Theme.aufAkzent : Theme.gedaempft)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 5)
+                        .background {
+                            if gewaehlt {
+                                Capsule()
+                                    .fill(Theme.akzent)
+                                    .matchedGeometryEffect(id: "reiter", in: markierung)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("\(b.titel) (⌘\(i + 1))")
+                .accessibilityAddTraits(gewaehlt ? .isSelected : [])
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
-        .help("Bereich wechseln (⌘1 bis ⌘5)")
+        .padding(3)
     }
 }
 
@@ -292,14 +334,18 @@ struct Logo: View {
     var groesse: CGFloat = 30
 
     var body: some View {
+        // Wie das App-Symbol: Graphit mit drei Balken, der mittlere in Limette.
         RoundedRectangle(cornerRadius: groesse * 0.3, style: .continuous)
-            .fill(Theme.akzent)
+            .fill(Theme.hero)
             .frame(width: groesse, height: groesse)
-            .overlay(
-                Image(systemName: "chart.bar.fill")
-                    .font(.system(size: groesse * 0.5, weight: .bold))
-                    .foregroundStyle(Theme.aufAkzent)
-            )
+            .overlay(alignment: .bottom) {
+                HStack(alignment: .bottom, spacing: groesse * 0.09) {
+                    Capsule().fill(Color.white).frame(width: groesse * 0.13, height: groesse * 0.26)
+                    Capsule().fill(Theme.akzent).frame(width: groesse * 0.13, height: groesse * 0.46)
+                    Capsule().fill(Color.white).frame(width: groesse * 0.13, height: groesse * 0.34)
+                }
+                .padding(.bottom, groesse * 0.24)
+            }
     }
 }
 
@@ -315,7 +361,7 @@ struct UpdateKnopf: View {
                   systemImage: "arrow.down.circle.fill")
                 .labelStyle(.titleAndIcon)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.limette)
         .disabled(updater.laedt)
         .help("Neue Version installieren")
     }

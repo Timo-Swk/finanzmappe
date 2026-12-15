@@ -1,9 +1,11 @@
 import SwiftUI
 import Charts
 
-struct KalenderView: View {
+/// Fälligkeiten eines Monats (seit v4.0 auf „Heute“ unter den Karten, Monat über die `MonatsPille`):
+/// Summen, Monatskalender mit Tagesdetail und Jahresvorschau.
+struct FaelligkeitenInhalt: View {
     @Environment(Store.self) private var store
-    @State private var versatz = 0
+    let versatz: Int
     @State private var gewaehlterTag: Int?
 
     var body: some View {
@@ -18,13 +20,19 @@ struct KalenderView: View {
             .filter { !store.daten.istAbgebucht($0, jahr: ym.jahr, monat: ym.monat, abgleich: abgleich, heute: heute) }
             .reduce(0.0) { $0 + $1.betrag }
 
-        Seite(kopf: "Fälligkeiten", titel: Monate.titel(jahr: ym.jahr, monat: ym.monat)) {
-            MonatsUmschalter(versatz: $versatz)
-        } inhalt: {
-            HStack(spacing: 10) {
-                Kennwert(titel: "Geplant", wert: geplant.euro)
-                Kennwert(titel: "Abgebucht", wert: Zahl.cent(geplant - offen).euro)
-                Kennwert(titel: "Noch offen", wert: offen.euro, hervorgehoben: true)
+        VStack(alignment: .leading, spacing: 16) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("Fälligkeiten im \(Monate.name(ym.monat))")
+                        .font(.title2.weight(.semibold))
+                    Spacer(minLength: 12)
+                    kennwerte(geplant: geplant, offen: offen)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Fälligkeiten im \(Monate.name(ym.monat))")
+                        .font(.title2.weight(.semibold))
+                    kennwerte(geplant: geplant, offen: offen)
+                }
             }
             HStack(alignment: .top, spacing: 18) {
                 Karte(polsterung: 18) {
@@ -38,11 +46,19 @@ struct KalenderView: View {
                 TagesDetail(jahr: ym.jahr, monat: ym.monat,
                             tag: tagAuswahl(ym: ym, buchungen: buchungen),
                             buchungen: buchungen)
-                    .frame(width: 340)
+                    .frame(width: 320)
             }
             Jahresvorschau()
         }
         .onChange(of: versatz) { _, _ in gewaehlterTag = nil }
+    }
+
+    private func kennwerte(geplant: Double, offen: Double) -> some View {
+        HStack(spacing: 10) {
+            Kennwert(titel: "Geplant", wert: geplant.euro)
+            Kennwert(titel: "Abgebucht", wert: Zahl.cent(geplant - offen).euro)
+            Kennwert(titel: "Noch offen", wert: offen.euro, hervorgehoben: true)
+        }
     }
 
     /// Ausgewählter Tag – sonst der nächste Tag mit Buchungen.

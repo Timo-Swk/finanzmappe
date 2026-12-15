@@ -14,9 +14,9 @@ Nutzer: Timo. Er entwickelt nicht selbst, sondern lässt Änderungen von Claude 
   neue Felder mit `decodeIfPresent` und Standardwert. Nie Felder umbenennen.
 - Swift-5-Sprachmodus (`swift-tools-version: 5.9`). Kein Xcode-Projekt, nur `Package.swift`.
 - Farben/Schriften nur über `Theme` (Design/Theme.swift); jede Farbe hat Hell- und Dunkel-Variante.
-  Seit v3.0 Apple-Stil (siehe unten): Systemfarben, Akzent = Systemfarbe des Macs, Text in System-Schriftstilen
-  (`.body`, `.callout`, `.headline` …), `Font.zahl` (SF Rounded) nur für große Beträge, Standardknöpfe
-  (`.borderedProminent`/`.bordered`/`.link`) – keine eigenen Knopfstile mehr.
+  Seit v4.0 eigenes Design aus dem App-Symbol (siehe „Neues Design (v4.0)“): Graphit + Limette, Text in
+  System-Schriftstilen, `Font.zahl` (SF Rounded) für Beträge und Seitentitel. Hauptknöpfe auf „Heute“/in Hinweisen
+  `.buttonStyle(.limette)`, in Blättern/Formularen weiter Standardknöpfe (`.borderedProminent`/`.bordered`/`.link`).
 
 ## Aufbau
 
@@ -323,6 +323,27 @@ Der Update-Weg selbst (CI-Release + Lese-Schlüssel als Datei, nicht im Schlüss
 **Standard für alle seine Projekte**; der Butler wird in seinem eigenen Chat darauf umgebaut.
 GitHub-Actions-Kontingent (private Repos, Mac-Rechner zählen ein Vielfaches) war im November aufgebraucht: **Änderungen pro Runde in
 einem Push auf main bündeln.**
+
+## Neues Design (v4.0, 15.12.2026)
+
+Timo wollte die App „marktfähig“: einfacher, moderner, „Apple modern“, mit einem **Begleiter** für Hinweise. Mehrere
+Vorschauen (Claude-Artefakt „Finanzmappe – neues Design mit Begleiter“), dann freie Hand und OK für 4.0.
+**Symbole bleiben die Systemsymbole wie bisher** (Timo), geändert wurden Farben, Aufbau und Navigation – keine Funktionen.
+- **Farben aus dem App-Symbol**: Graphit (`0x121315`) + Limette (`0xD6FF4D`, mittlerer Balken). `Theme.akzent` = Limette als
+  Fläche mit `aufAkzent` (Graphit) als Schrift; `akzentText` = Olivgrün `0x4A6400` im Hellen, Limette im Dunkeln;
+  `Theme.ring` für Zielringe; `Theme.hero*` = feste Graphit-Farben der großen Karte (immer dunkel, nicht per
+  `colorScheme`). Limette nur für Gutes/Aktives. Kein Systemakzent mehr (Abkehr von v3.0), kein `.tint` an Fenstern.
+- **Drei Reiter** `Heute · Plan · Ziele` (⌘1–⌘3, `Bereich.reiter`, `BereichsReiter` = eigene Kapseln mit gleitender
+  Limetten-Markierung). `Bereich.kalender`/`.verlauf` bleiben als Ziele für Hinweise: `.kalender` → Heute,
+  `.verlauf` → Heute + Blatt `VerlaufBlatt` (Notification `.zeigeVerlauf`). „Plan“ = Posten-Liste.
+- **Fensterleiste**: rechts `EintragFeld` (Schnelleingabe, ⌘K, `.eintragFokus`; Tooltip zeigt, was erkannt wurde) + „+“.
+  Die KI-Fragen („Frag die Finanzmappe“ mit Apples On-Device-Modell) sind **noch nicht gebaut** – nur besprochen.
+- **Heute** (`UebersichtView`): `MonatsPille` „‹ Nov · Dezember · Jan ›“ + Knopf Verlauf oben rechts. Laufender Monat:
+  `HeuteHero` (Begleiter-Satz aus `GeradeWichtig.menueleistenLage` – Gefahr → Hinweis, Abschluss → Abschluss, sonst
+  „Alles im Lot bis zum Gehalt am …“ – plus `Zeitstrahl` bis zum Gehalt aus `NochBisGehalt.punkte`, Punkte anklickbar),
+  `FuerDichKarte` (alle Hinweise untereinander, kein Blättern, max. 4 + „weitere“, darunter `AusblickZeilen`),
+  dann `MonatsKarte` (drei Balken Fest/Frei/Sparen wie das Symbol), `NaechsteKarte`, `ZieleKurzKarte`, darunter
+  `FaelligkeitenInhalt` (früher Reiter Fälligkeiten). Vergangene Monate: `AbschlussKarte` + Fälligkeiten, künftige nur Fälligkeiten.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 

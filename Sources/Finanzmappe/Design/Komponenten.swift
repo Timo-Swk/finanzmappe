@@ -28,10 +28,10 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
                 }
                 inhalt
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 18)
-            .padding(.bottom, 32)
-            .frame(maxWidth: 1240, alignment: .leading)
+            .padding(.horizontal, 32)
+            .padding(.top, 22)
+            .padding(.bottom, 36)
+            .frame(maxWidth: 1180, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.automatic)
@@ -44,7 +44,7 @@ struct Seite<Aktionen: View, Inhalt: View>: View {
                 .font(.callout)
                 .foregroundStyle(Theme.gedaempft)
             Text(titel)
-                .font(.largeTitle.weight(.bold))
+                .font(.zahl(32, .bold))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
         }
@@ -184,6 +184,43 @@ struct NeuKnopf: View {
     }
 }
 
+/// Eintrag-Feld in der Fensterleiste (⌘K): eine Zeile wie „Netflix 13,99 monatlich am 15.“ tippen, Enter – angelegt.
+/// Fehlt etwas (z. B. der Betrag), geht es im Editor weiter. Dieselbe Erkennung wie die Schnelleingabe.
+struct EintragFeld: View {
+    @Environment(Store.self) private var store
+    @State private var text = ""
+    @FocusState private var fokus: Bool
+
+    var body: some View {
+        TextField("Schnell eintragen", text: $text, prompt: Text("Eintragen, z. B. Netflix 13,99"))
+            .textFieldStyle(.roundedBorder)
+            .frame(width: 230)
+            .focused($fokus)
+            .onSubmit { absenden() }
+            .help(hilfe)
+            .onReceive(NotificationCenter.default.publisher(for: .eintragFokus)) { _ in fokus = true }
+    }
+
+    /// Beim Tippen steht im Tooltip, was die App verstanden hat.
+    private var hilfe: String {
+        guard let e = Schnelleingabe.verstehe(text) else {
+            return "Schnell eintragen (⌘K): z. B. „Netflix 13,99 monatlich am 15.“ oder „+ Gehalt 2400 am 30.“ – Enter legt an."
+        }
+        return e.vollstaendig ? e.beschreibung + " – Enter legt an" : e.beschreibung + " – Enter öffnet den Editor"
+    }
+
+    private func absenden() {
+        guard let e = Schnelleingabe.verstehe(text) else { return }
+        if e.vollstaendig {
+            store.legeAn(e.posten)
+        } else {
+            NotificationCenter.default.post(name: .neuerPosten, object: e.posten)
+        }
+        text = ""
+        fokus = false
+    }
+}
+
 // MARK: - Balken
 
 struct FlussSegment: Identifiable {
@@ -264,6 +301,56 @@ struct KennzahlKachel: View {
 }
 
 // MARK: - Monatsauswahl
+
+/// Monat wechseln auf „Heute“: „‹ Nov · Dezember · Jan ›“ – ein Klick auf den Monat führt zurück zu heute.
+struct MonatsPille: View {
+    @Binding var versatz: Int
+
+    var body: some View {
+        let jetzt = Monate.verschoben(um: versatz)
+        let vor = Monate.verschoben(um: versatz - 1)
+        let nach = Monate.verschoben(um: versatz + 1)
+        HStack(spacing: 2) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { versatz -= 1 }
+            } label: {
+                Text("‹ \(Monate.kurz(vor.monat))")
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .contentShape(Capsule())
+            }
+            .help("Voriger Monat")
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { versatz = 0 }
+            } label: {
+                Text(jetzt.jahr == Monate.heute().jahr ? Monate.name(jetzt.monat) : Monate.titel(jahr: jetzt.jahr, monat: jetzt.monat))
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 14)
+                    .frame(height: 28)
+                    .background(Theme.flaeche, in: Capsule())
+                    .shadow(color: .black.opacity(0.08), radius: 1, y: 1)
+                    .contentShape(Capsule())
+            }
+            .help(versatz == 0 ? "Laufender Monat" : "Zurück zu heute")
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { versatz += 1 }
+            } label: {
+                Text("\(Monate.kurz(nach.monat)) ›")
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .contentShape(Capsule())
+            }
+            .help("Nächster Monat")
+        }
+        .buttonStyle(.plain)
+        .font(.callout)
+        .foregroundStyle(Theme.gedaempft)
+        .padding(3)
+        .background(Theme.flaeche2, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.rand.opacity(0.8), lineWidth: 0.5))
+    }
+}
 
 struct MonatsUmschalter: View {
     @Binding var versatz: Int

@@ -284,11 +284,23 @@ struct NochBisGehalt: Equatable {
     /// Tag, an dem das Gehalt kommt; nil, wenn kein Gehalt eingetragen ist.
     let gehaltTag: Int?
     let gehaltIndex: Int?
+    /// Die einzelnen Abbuchungen je Tag – für den Zeitstrahl auf „Heute“. Was in diesem Monat schon fällig war,
+    /// laut Kontoauszug aber noch fehlt, steht beim heutigen Tag.
+    var punkte: [AbbuchungsPunkt] = []
 
     var gehaltText: String? {
         guard let tag = gehaltTag, let i = gehaltIndex else { return nil }
         return "\(tag). \(Monate.name(Monate.ausIndex(i).monat))"
     }
+}
+
+/// Abbuchungen eines Tages auf dem Zeitstrahl bis zum Gehalt.
+struct AbbuchungsPunkt: Equatable, Identifiable {
+    let index: Int
+    let tag: Int
+    var namen: [String]
+    var betrag: Double
+    var id: String { "\(index)-\(tag)" }
 }
 
 extension AppDaten {
@@ -303,9 +315,22 @@ extension AppDaten {
         var i = jetzt
         var d = tag
         var summe = 0.0
+        var punkte: [AbbuchungsPunkt] = []
+        func vermerken(_ liste: [(name: String, betrag: Double)], index: Int, tag: Int) {
+            guard !liste.isEmpty else { return }
+            let b = liste.reduce(0.0) { $0 + $1.betrag }
+            summe += b
+            if let i = punkte.firstIndex(where: { $0.index == index && $0.tag == tag }) {
+                punkte[i].namen += liste.map(\.name)
+                punkte[i].betrag = Zahl.cent(punkte[i].betrag + b)
+            } else {
+                punkte.append(AbbuchungsPunkt(index: index, tag: tag, namen: liste.map(\.name), betrag: Zahl.cent(b)))
+            }
+        }
         for frueher in stride(from: 1, to: tag, by: 1) {
-            summe += offeneAbbuchungen(index: jetzt, tag: frueher, mitRuecklagenkonto: mitRuecklagenkonto,
-                                       abgleich: abgleich, heute: heute, vergangen: true)
+            // Überfällige Abbuchungen dieses Monats stehen auf dem Zeitstrahl bei heute.
+            vermerken(offeneAbbuchungen(index: jetzt, tag: frueher, mitRuecklagenkonto: mitRuecklagenkonto,
+                                        abgleich: abgleich, heute: heute, vergangen: true), index: jetzt, tag: tag)
         }
         var letzter = (index: jetzt, tag: tag)
         for schritt in 0..<70 {
@@ -314,25 +339,27 @@ extension AppDaten {
             let gehalt = gehaltsposten(jetzt: i)
             // Ohne Gehalt nur bis zum Monatsende.
             if gehalt == nil && i > jetzt { break }
-            summe += offeneAbbuchungen(index: i, tag: d, mitRuecklagenkonto: mitRuecklagenkonto, abgleich: abgleich, heute: heute)
+            vermerken(offeneAbbuchungen(index: i, tag: d, mitRuecklagenkonto: mitRuecklagenkonto, abgleich: abgleich, heute: heute),
+                      index: i, tag: d)
             letzter = (i, d)
             // Abbuchungen am Gehaltstag selbst zählen noch mit (z. B. Kontoführung am Monatsletzten, Timo 27.11.2026).
             if let g = gehalt, schritt > 0, d == min(g.tag ?? tage, tage) {
-                return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: i, bisTag: d, gehaltTag: d, gehaltIndex: i)
+                return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: i, bisTag: d, gehaltTag: d, gehaltIndex: i,
+                                     punkte: punkte)
             }
             d += 1
             if d > tage { d = 1; i += 1 }
         }
         return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: letzter.index, bisTag: letzter.tag,
-                             gehaltTag: nil, gehaltIndex: nil)
+                             gehaltTag: nil, gehaltIndex: nil, punkte: punkte)
     }
 
     /// Abbuchungen mit festem Tag an einem Tag, die noch nicht abgebucht sind (`istAbgebucht`).
     /// `vergangen`: Tag liegt vor heute – die Umbuchung zählt dann nur, wenn der Kontoauszug sie noch vermisst.
     private func offeneAbbuchungen(index: Int, tag: Int, mitRuecklagenkonto: Bool, abgleich: Abgleich, heute: Int,
-                                   vergangen: Bool = false) -> Double {
+                                   vergangen: Bool = false) -> [(name: String, betrag: Double)] {
         let t = Monate.ausIndex(index)
-        var summe = 0.0
+        var liste: [(name: String, betrag: Double)] = []
         for b in posten.buchungen(jahr: t.jahr, monat: t.monat) where b.posten.art != .einnahme && b.tag == tag {
             let p = b.posten
             if mitRuecklagenkonto {
@@ -340,7 +367,7 @@ extension AppDaten {
                 if p.art == .sparen && p.aufRuecklagenkonto { continue }
             }
             if istAbgebucht(b, jahr: t.jahr, monat: t.monat, abgleich: abgleich, heute: heute) { continue }
-            summe += b.betrag
+            liste.append((name: p.anzeigeName, betrag: b.betrag))
         }
         if mitRuecklagenkonto && tag == 1 {
             // Die Umbuchung ist durch, sobald der Auszug sie für einen Rücklagenkonto-Sparposten gefunden hat.
@@ -352,9 +379,9 @@ extension AppDaten {
                 $0.posten.art == .sparen && $0.posten.aufRuecklagenkonto
                     && !istAbgebucht(Buchung(posten: $0.posten, tag: 1), jahr: t.jahr, monat: t.monat, abgleich: abgleich, heute: heute)
             })
-            if offen { summe += posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat) }
+            if offen { liste.append((name: "Umbuchung Rücklagen", betrag: posten.ruecklagenZufluss(jahr: t.jahr, monat: t.monat))) }
         }
-        return summe
+        return liste
     }
 }
 

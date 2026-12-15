@@ -1,6 +1,26 @@
 import SwiftUI
 import Charts
 
+/// „Deine Entwicklung“ als Blatt auf „Heute“ (seit v4.0 kein eigener Reiter mehr).
+struct VerlaufBlatt: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VerlaufView()
+            Divider()
+            HStack {
+                Spacer()
+                Button("Fertig") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(12)
+            .background(Theme.hintergrund)
+        }
+        .frame(minWidth: 860, idealWidth: 960, minHeight: 640, idealHeight: 760)
+    }
+}
+
 struct VerlaufView: View {
     @Environment(Store.self) private var store
     @AppStorage("ruecklagenkontoName") private var kontoName = "Tagesgeld"
@@ -105,7 +125,7 @@ struct VerlaufView: View {
     }
 }
 
-private struct MonatsZeile: View {
+struct MonatsZeile: View {
     let eintrag: MonatsEintrag
     let istAktuell: Bool
     let kontoName: String

@@ -20,27 +20,34 @@ extension Color {
     }
 }
 
-/// Farben und Schriften der Finanzmappe – angelehnt an die Systemfarben von macOS.
-/// Hell: helles Grau mit weißen Flächen. Dunkel: Graphit mit etwas helleren Flächen. Akzent: Systemfarbe des Macs.
+/// Farben und Schriften der Finanzmappe (seit v4.0 aus dem App-Symbol abgeleitet: Graphit + Limette).
+/// Hell: warmes Hellgrau mit weißen Flächen. Dunkel: tiefes Graphit. Akzent: die Limette vom mittleren Balken des Symbols –
+/// nur für Gutes und Aktives (freies Geld, gewählter Reiter, Hauptknopf eines Hinweises).
 enum Theme {
-    static let hintergrund = Color(hell: 0xF5F5F7, dunkel: 0x1E1E1E)
-    static let flaeche = Color(hell: 0xFFFFFF, dunkel: 0x2A2A2C)
-    static let flaeche2 = Color(hell: 0xF0F0F3, dunkel: 0x363638)
-    static let rand = Color(hell: 0xE3E3E8, dunkel: 0x3A3A3C)
-    static let spur = Color(hell: 0xE5E5EA, dunkel: 0x3A3A3C)
+    static let hintergrund = Color(hell: 0xF4F4F1, dunkel: 0x0E0F11)
+    static let flaeche = Color(hell: 0xFFFFFF, dunkel: 0x18191C)
+    static let flaeche2 = Color(hell: 0xECECE7, dunkel: 0x232428)
+    static let rand = Color(hell: 0xE0E0DA, dunkel: 0x2E2F34)
+    static let spur = Color(hell: 0xE4E4DE, dunkel: 0x2E2F34)
 
-    static let text = Color(hell: 0x1D1D1F, dunkel: 0xF5F5F7)
-    static let gedaempft = Color(hell: 0x6E6E73, dunkel: 0x98989D)
-    static let leise = Color(hell: 0x86868B, dunkel: 0x8D8D92)
+    static let text = Color(hell: 0x121315, dunkel: 0xF2F3F0)
+    static let gedaempft = Color(hell: 0x5C5E65, dunkel: 0x9C9EA5)
+    static let leise = Color(hell: 0x7A7C82, dunkel: 0x85878E)
 
-    /// Akzentfarbe aus den Systemeinstellungen des Macs (wie bei Apple-Apps) – passt sich Hell/Dunkel selbst an.
-    /// Als Fläche (Knöpfe, Auswahl, „heute“) – Text darauf immer `aufAkzent`.
-    static let akzent = Color(nsColor: .controlAccentColor)
-    static let aufAkzent = Color(hell: 0xFFFFFF, dunkel: 0xFFFFFF)
-    /// Akzent als Schrift.
-    static let akzentText = Color(nsColor: .controlAccentColor)
-    /// Leichter Schimmer oben rechts in der großen Übersichtskarte.
-    static let heroVerlauf = Color(nsColor: .controlAccentColor).opacity(0.10)
+    /// Limette aus dem App-Symbol. Als Fläche (Knöpfe, gewählter Reiter, „heute“) – Text darauf immer `aufAkzent`.
+    static let akzent = Color(hell: 0xD6FF4D, dunkel: 0xD6FF4D)
+    static let aufAkzent = Color(hell: 0x121315, dunkel: 0x121315)
+    /// Akzent als Schrift: im Hellen ein dunkles Olivgrün (Limette wäre auf Weiß unlesbar).
+    static let akzentText = Color(hell: 0x4A6400, dunkel: 0xD6FF4D)
+    /// Fortschrittsringe der Ziele: im Hellen Graphit, im Dunkeln Limette.
+    static let ring = Color(hell: 0x121315, dunkel: 0xD6FF4D)
+    /// Die große Karte oben auf „Heute“ ist immer Graphit – wie das App-Symbol.
+    static let hero = Color(hell: 0x121315, dunkel: 0x17181B)
+    static let heroText = Color(hell: 0xF2F3F0, dunkel: 0xF2F3F0)
+    static let heroGedaempft = Color(hell: 0xA9ABB2, dunkel: 0xA9ABB2)
+    static let heroSpur = Color(hell: 0x2C2D32, dunkel: 0x2C2D32)
+    /// Früher Schimmer in der Übersichtskarte – bleibt für ältere Stellen bestehen.
+    static let heroVerlauf = Color(hell: 0xD6FF4D, dunkel: 0xD6FF4D).opacity(0.10)
 
     // Systemfarben von Apple (Hell / Dunkel).
     static let einnahmen = Color(hell: 0x0A9396, dunkel: 0x40CBE0)
@@ -51,8 +58,8 @@ enum Theme {
     static let neutral = Color(hell: 0x8E8E93, dunkel: 0x8E8E93)
     static let fehler = Color(hell: 0xFF3B30, dunkel: 0xFF453A)
 
-    /// Eckenradius von Karten – wie bei gruppierten Listen in macOS.
-    static let radius: CGFloat = 12
+    /// Eckenradius von Karten (v4.0: weicher, wie die Glas-Elemente von macOS 26).
+    static let radius: CGFloat = 18
 }
 
 extension Kategorie {
@@ -88,4 +95,25 @@ extension Font {
     static func zahl(_ groesse: CGFloat, _ gewicht: Font.Weight = .bold) -> Font {
         .system(size: groesse, weight: gewicht, design: .rounded)
     }
+}
+
+// MARK: - Knöpfe
+
+/// Hauptknopf auf „Heute“ und in Hinweisen: Limette mit dunkler Schrift (seit v4.0).
+/// In Blättern und Formularen bleiben die Standardknöpfe von macOS.
+struct LimettenKnopf: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(Theme.aufAkzent)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(Theme.akzent, in: Capsule())
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+extension ButtonStyle where Self == LimettenKnopf {
+    static var limette: LimettenKnopf { LimettenKnopf() }
 }

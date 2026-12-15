@@ -430,5 +430,10 @@ final class ZielAutopilotTests: XCTestCase {
         amGehaltstag.posten.append(posten("Kontoführung", .ausgabe, 9, tag: 28))
         let mit = amGehaltstag.nochBisGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true, abgleich: amGehaltstag.abgleich())
         XCTAssertEqual(mit.betrag, 39, accuracy: 0.01)
+        // Zeitstrahl auf „Heute“: ein Punkt je Tag, zusammen genau der Betrag.
+        XCTAssertEqual(mit.punkte.map(\.tag), [26, 28])
+        XCTAssertEqual(mit.punkte.reduce(0.0) { $0 + $1.betrag }, mit.betrag, accuracy: 0.01)
+        XCTAssertEqual(neu.punkte.reduce(0.0) { $0 + $1.betrag }, neu.betrag, accuracy: 0.01)
+        XCTAssertEqual(neu.punkte.first?.tag, 1)
     }
 }

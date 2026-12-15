@@ -13,6 +13,10 @@ extension Notification.Name {
     static let monatAbschliessen = Notification.Name("finanzmappe.monatAbschliessen")
     /// Wechselt im Hauptfenster in einen Bereich (object: Bereich) – z. B. aus der Menüleiste.
     static let zeigeBereich = Notification.Name("finanzmappe.zeigeBereich")
+    /// Öffnet auf „Heute“ das Blatt „Deine Entwicklung“ (früher eigener Reiter Verlauf).
+    static let zeigeVerlauf = Notification.Name("finanzmappe.zeigeVerlauf")
+    /// Setzt den Cursor ins Eintrag-Feld oben in der Fensterleiste (⌘K).
+    static let eintragFokus = Notification.Name("finanzmappe.eintragFokus")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -102,12 +106,16 @@ struct FinanzmappeApp: App {
                     NotificationCenter.default.post(name: .neuAnlegen, object: nil)
                 }
                 .keyboardShortcut("n", modifiers: .command)
+                Button("Schnell eintragen …") {
+                    NotificationCenter.default.post(name: .eintragFokus, object: nil)
+                }
+                .keyboardShortcut("k", modifiers: .command)
             }
             CommandGroup(replacing: .help) {
                 HilfeMenueKnopf()
             }
             CommandGroup(before: .toolbar) {
-                // Reiter per Tastatur wechseln: ⌘1 bis ⌘5.
+                // Reiter per Tastatur wechseln: ⌘1 bis ⌘3.
                 ForEach(Array(Bereich.reiter.enumerated()), id: \.element) { i, b in
                     Button(b.titel) {
                         NotificationCenter.default.post(name: .zeigeBereich, object: b)

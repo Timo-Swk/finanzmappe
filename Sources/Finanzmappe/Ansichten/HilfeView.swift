@@ -15,30 +15,31 @@ struct HilfeView: View {
     private let themen: [HilfeThema] = [
         HilfeThema(symbol: "list.bullet.rectangle", farbe: Theme.fixkosten, titel: "Posten anlegen", tipps: [
             "Alles, was regelmäßig kommt oder geht, ist ein **Posten**: Einnahmen, Ausgaben und Sparen.",
-            "Neuer Posten: **+** oben rechts oder **⌘N**. Im Reiter **Ziele** legt derselbe Knopf ein neues Sparziel an.",
+            "Neuer Posten: **+** oben rechts oder **⌘N**. Im Reiter **Ziele** legt derselbe Knopf ein neues Sparziel an. Deine Posten stehen im Reiter **Plan**.",
             "Jahres-, Quartals- und Einmalzahlungen gibst du mit ihrem **echten Betrag** ein – die App rechnet sie auf den Monat um und plant die Rücklage dafür.",
             "Klick auf eine Zeile öffnet den Posten. **Rechtsklick** bietet „Neuer Betrag ab …“, „Duplizieren“ und „Löschen“.",
             "Ändert sich ein Preis, nimm **„Neuer Betrag ab …“** statt den Betrag zu überschreiben – so bleiben frühere Monate richtig.",
         ]),
         HilfeThema(symbol: "text.cursor", farbe: Theme.sparen, titel: "Schnelleingabe in einer Zeile", tipps: [
-            "Im „Neuer Posten“-Fenster und in der Menüleiste kannst du einfach losschreiben, zum Beispiel:",
+            "Oben im Feld **„Eintragen …“** (**⌘K**), im „Neuer Posten“-Fenster und in der Menüleiste kannst du einfach losschreiben, zum Beispiel:",
             "`Netflix 13,99 monatlich am 15.`",
             "`Kfz-Versicherung 480 jährlich im März`",
             "`+ Gehalt 2400 am 30.` – ein **+** am Anfang macht eine Einnahme daraus.",
             "`Geschenk 50 einmalig 24.12.` – ohne Datum gilt heute.",
             "Ohne Rhythmus gilt **monatlich**. Enter legt den Posten sofort an; fehlt etwas, öffnet sich der Editor.",
         ]),
-        HilfeThema(symbol: "square.grid.2x2", farbe: Theme.einnahmen, titel: "Übersicht und „Gerade wichtig“", tipps: [
-            "**Frei verfügbar** ist, was nach Fixkosten, Rücklagen und Sparen vom Einkommen übrig bleibt.",
-            "**Gerade wichtig** zeigt nur, was jetzt ansteht – meist mit einem Klick erledigt. „Nein danke“ blendet einen Vorschlag aus.",
-            "Steht nichts an, verschwindet die Karte ganz. Dann ist alles im Lot.",
+        HilfeThema(symbol: "sun.max", farbe: Theme.einnahmen, titel: "Heute und dein Begleiter", tipps: [
+            "Oben sagt dir der **Begleiter** in einem Satz, wie es steht. Darunter der **Zeitstrahl** bis zum Gehalt: Jeder Punkt ist ein Tag mit Abbuchungen – ein Klick zeigt, was abgeht.",
+            "**Für dich** zeigt nur, was jetzt ansteht – meist mit einem Klick erledigt. „Nein danke“ blendet einen Vorschlag aus. Steht nichts an, ist alles im Lot.",
+            "**Dein Monat** zeigt drei Balken wie im App-Symbol: **Fest** (Fixkosten und Rücklagen), **Frei** (zum Ausgeben) und **Sparen**.",
+            "Mit **‹ ›** oben rechts wechselst du den Monat: zurück siehst du den Monatsabschluss, vorwärts die kommenden Fälligkeiten. **Verlauf** daneben zeigt deine Entwicklung über alle Monate.",
         ]),
         HilfeThema(symbol: "checkmark.seal", farbe: Theme.ruecklagen, titel: "Monatsabschluss", tipps: [
             "Einmal im Monat, am besten **kurz vor dem Gehalt**: Trag den Kontostand ein, den deine Banking-App **jetzt** zeigt. Die App rechnet selbst aufs Monatsende um.",
             "Mit einem **Puffer** (Einstellungen → Girokonto) verteilt sie, was darüber liegt, auf deine Ziele.",
             "Ziehst du dabei den Kontoauszug hinein, wird die Rechnung genau.",
             "Vergisst du den Abschluss, erledigt die App ihn nach \(Store.autoAbschlussTage) Tagen selbst.",
-            "Danach steht im **Verlauf** beim Monat, was du eingetragen hast und was umgebucht wurde. Dort lassen sich die Kontostände korrigieren, ohne dass etwas doppelt verteilt wird. Direkt nach dem Abschluss macht **⌘Z** alles rückgängig.",
+            "Danach steht beim Monat (auf **Heute** mit **‹** zurückblättern oder im **Verlauf**), was du eingetragen hast und was umgebucht wurde. Dort lassen sich die Kontostände korrigieren, ohne dass etwas doppelt verteilt wird. Direkt nach dem Abschluss macht **⌘Z** alles rückgängig.",
         ]),
         HilfeThema(symbol: "tray.and.arrow.down", farbe: Theme.fixkosten, titel: "Kontoauszug einlesen", tipps: [
             "Sparkasse: Umsätze → Exportieren → **„Excel (CSV-CAMT V2)“**. Andere Banken gehen meist auch.",
@@ -57,13 +58,14 @@ struct HilfeView: View {
             "Ein Ziel ohne Termin und ohne Rate ist ein **Wunsch**: Er bekommt beim Monatsabschluss etwas vom übrigen Geld.",
         ]),
         HilfeThema(symbol: "calendar", farbe: Theme.abos, titel: "Fälligkeiten", tipps: [
-            "Der Monatskalender zeigt, wann was abgebucht wird. Mit **‹ Heute ›** oben blätterst du durch die Monate.",
+            "Der Monatskalender steht auf **Heute** unten. Mit **‹ ›** oben rechts blätterst du durch die Monate, ein Klick auf den Monat führt zurück zu heute.",
             "Ein Klick auf einen Tag zeigt die Zahlungen daneben; ✓ heißt: im Kontoauszug gefunden.",
             "Unten siehst du die großen Zahlungen der nächsten 12 Monate.",
         ]),
         HilfeThema(symbol: "keyboard", farbe: Theme.neutral, titel: "Tastenkürzel", tipps: [
             "**⌘N** Neuer Posten (im Reiter Ziele: neues Sparziel)",
-            "**⌘1** bis **⌘5** Übersicht, Fälligkeiten, Posten, Ziele, Verlauf",
+            "**⌘1** bis **⌘3** Heute, Plan, Ziele",
+            "**⌘K** Schnell eintragen (Feld oben in der Fensterleiste)",
             "**⌘Z** / **⇧⌘Z** Rückgängig / Wiederholen – gilt auch fürs Löschen und übernommene Vorschläge",
             "**⌘,** Einstellungen",
             "**⌘?** Diese Hilfe",
