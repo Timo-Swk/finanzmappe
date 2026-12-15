@@ -2,15 +2,11 @@ import SwiftUI
 import Charts
 
 /// Fälligkeiten eines Monats (seit v4.0 auf „Heute“ unter den Karten, Monat über die `MonatsPille`):
-/// Summen und Monatskalender mit Tagesdetail. Im laufenden Monat ist der Kalender eingeklappt (v4.1, „Heute“ kürzer –
-/// was als Nächstes abgeht, zeigen schon Zeitstrahl und „Als Nächstes“); die Jahresvorschau steht unter „Plan“.
+/// Summen und Monatskalender mit Tagesdetail (immer offen, Timo 15.12.2026); die Jahresvorschau steht seit v4.1 unter „Plan“.
 struct FaelligkeitenInhalt: View {
     @Environment(Store.self) private var store
     let versatz: Int
     @State private var gewaehlterTag: Int?
-    @AppStorage("kalenderOffen") private var kalenderOffen = false
-
-    private var zeigtKalender: Bool { versatz != 0 || kalenderOffen }
 
     var body: some View {
         let ym = Monate.verschoben(um: versatz)
@@ -36,7 +32,6 @@ struct FaelligkeitenInhalt: View {
                     kennwerte(geplant: geplant, offen: offen)
                 }
             }
-            if zeigtKalender {
             HStack(alignment: .top, spacing: 18) {
                 Karte(polsterung: 18) {
                     Monatsraster(jahr: ym.jahr, monat: ym.monat, buchungen: buchungen,
@@ -51,28 +46,13 @@ struct FaelligkeitenInhalt: View {
                             buchungen: buchungen)
                     .frame(width: 320)
             }
-            .transition(.opacity)
-            }
         }
         .onChange(of: versatz) { _, _ in gewaehlterTag = nil }
     }
 
-    @ViewBuilder
     private func ueberschrift(_ monat: Int) -> some View {
-        HStack(spacing: 10) {
-            Text("Fälligkeiten im \(Monate.name(monat))")
-                .font(.title2.weight(.semibold))
-            if versatz == 0 {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { kalenderOffen.toggle() }
-                } label: {
-                    Label(kalenderOffen ? "Kalender ausblenden" : "Kalender zeigen",
-                          systemImage: kalenderOffen ? "chevron.up" : "calendar")
-                }
-                .buttonStyle(.link)
-                .help(kalenderOffen ? "Kalender einklappen" : "Alle Fälligkeiten des Monats im Kalender zeigen")
-            }
-        }
+        Text("Fälligkeiten im \(Monate.name(monat))")
+            .font(.title2.weight(.semibold))
     }
 
     private func kennwerte(geplant: Double, offen: Double) -> some View {

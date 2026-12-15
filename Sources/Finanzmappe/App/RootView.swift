@@ -152,8 +152,6 @@ struct RootView: View {
             guard let b = n.object as? Bereich else { return }
             switch b {
             case .kalender:
-                // Hinweise, die zu den Fälligkeiten führen, klappen den Kalender auf „Heute“ auf.
-                UserDefaults.standard.set(true, forKey: "kalenderOffen")
                 auswahl = .uebersicht
             case .verlauf:
                 auswahl = .uebersicht
@@ -287,28 +285,23 @@ private struct RueckgaengigLeiste: View {
 /// Der gewählte Reiter ist eine Limetten-Kapsel, die beim Wechsel hinübergleitet.
 struct BereichsReiter: View {
     @Binding var auswahl: Bereich
-    @Namespace private var markierung
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(Array(Bereich.reiter.enumerated()), id: \.element) { i, b in
                 let gewaehlt = auswahl == b
                 Button {
-                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { auswahl = b }
+                    withAnimation(.easeInOut(duration: 0.2)) { auswahl = b }
                 } label: {
                     Label(b.titel, systemImage: b.symbol)
                         .labelStyle(.titleAndIcon)
                         .font(.callout.weight(gewaehlt ? .semibold : .medium))
                         .foregroundStyle(gewaehlt ? Theme.aufAkzent : Theme.gedaempft)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 3)
-                        .background {
-                            if gewaehlt {
-                                Capsule()
-                                    .fill(Theme.akzent)
-                                    .matchedGeometryEffect(id: "reiter", in: markierung)
-                            }
-                        }
+                        .frame(height: 24)
+                        // Jede Pille sitzt fest hinter ihrem eigenen Reiter. Ein gleitendes `matchedGeometryEffect`
+                        // landete in der Fensterleiste (macOS 26) versetzt neben dem Reiter (Timo, 4.1.0).
+                        .background(Capsule().fill(Theme.akzent).opacity(gewaehlt ? 1 : 0))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -316,9 +309,8 @@ struct BereichsReiter: View {
                 .accessibilityAddTraits(gewaehlt ? .isSelected : [])
             }
         }
-        // Etwas Luft nach außen, damit die Pille innerhalb der Glas-Kapsel der Fensterleiste bleibt (Timo, 4.0.0).
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
+        .padding(.horizontal, 4)
+        .fixedSize()
     }
 }
 

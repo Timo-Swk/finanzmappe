@@ -61,7 +61,7 @@ struct HilfeView: View {
             "**Mit dem, was übrig bleibt:** ein Wunsch. Er bekommt beim Monatsabschluss etwas vom übrigen Geld.",
         ]),
         HilfeThema(symbol: "calendar", farbe: Theme.abos, titel: "Fälligkeiten", tipps: [
-            "Auf **Heute** unten stehen die Summen des Monats. **„Kalender zeigen“** klappt den Monatskalender auf (in anderen Monaten ist er immer offen).",
+            "Der Monatskalender steht auf **Heute** unten, mit den Summen des Monats darüber.",
             "Mit **‹ ›** oben rechts blätterst du durch die Monate, ein Klick auf den Monat führt zurück zu heute.",
             "Ein Klick auf einen Tag zeigt die Zahlungen daneben; ✓ heißt: im Kontoauszug gefunden.",
         ]),

@@ -352,15 +352,16 @@ Timo fragte, ob es simpler geht, und wählte vier Vorschläge (Alltagswörter st
   Termin, App rechnet / bis zu einem Termin, wenn etwas übrig bleibt (`freiwillig`) / mit dem, was übrig bleibt (Wunsch, beim
   Notgroschen: zuerst aufgefüllt). Gespeichert wird wie vorher (`bis`, `freiwillig`, `postenID`, `monatlich`), kein neues Feld.
   Notgroschen (automatisch) hat keinen Termin.
-- **„Heute“ kürzer**: Fälligkeiten im laufenden Monat nur als Überschrift + Summen, Kalender per „Kalender zeigen“
-  (`@AppStorage("kalenderOffen")`, Hinweise mit Ziel `.kalender` klappen ihn auf), andere Monate immer offen.
-  `Jahresvorschau` steht unter Plan → Ausgaben.
+- **„Heute“ kürzer**: `Jahresvorschau` steht unter Plan → Ausgaben. Der Kalender war in 4.1.0 eingeklappt; Timo wollte ihn
+  wieder dauerhaft sehen (4.1.1) – nicht wieder einklappen.
 - **Monatsabschluss in drei Schritten** (`MonatsabschlussBlatt.schritt`, `SchrittLeiste` anklickbar): 1 Kontoauszug (optional,
   nach dem Einlesen geht es selbst weiter), 2 Girokonto + Rücklagenkonto, 3 Verteilung bzw. Zusammenfassung + Notiz → Abschließen.
   Rechnung unverändert (`AbschlussRechnung`). Das Menüleisten-Fenster behält seinen Kurz-Abschluss.
 - **Posten-Editor**: Mindestlaufzeit und Schlussrate nur bei Ausgaben, Schalter „In Berechnung einbeziehen“ ersetzt durch
   „Pausieren“/„Wieder einschalten“ unten beim Löschen (`Posten.aktiv` wie bisher).
-- Fensterleiste: Reiter-Pille kleiner mit Luft nach außen (ragte über die Glas-Kapsel). Menüleisten-Fenster im neuen Stil
+- Fensterleiste: Reiter-Pille **ohne `matchedGeometryEffect`** (saß in der Fensterleiste versetzt), feste Höhe 24, je Reiter
+  eigene Kapsel. `EintragFeld` ist ein `.plain`-Feld mit Symbol und Innenabstand (mit `.roundedBorder` klebte der Platzhalter
+  in der Glas-Kapsel am Rand), vor macOS 26 mit eigener Fläche. Menüleisten-Fenster im neuen Stil
   (Graphit-Kopf mit der Zahl aus der Menüleiste, `Logo`, Limetten-Knöpfe). `LimettenKnopf` zeigt `.disabled` blass.
 - Aufgeräumt: ungenutzte `FlussBalken`, `MonatsUmschalter`, `MonatsStand`, `stehtEtwasAn`, `heroVerlauf`, nur in Tests genutzte
   Helfer, alte Umzüge (Version 1, `Vorherige Version.app`). Texte „Übersicht/Gerade wichtig“ → „Heute/Für dich“ (intern heißt

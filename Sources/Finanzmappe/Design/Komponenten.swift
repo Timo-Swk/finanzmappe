@@ -192,13 +192,25 @@ struct EintragFeld: View {
     @FocusState private var fokus: Bool
 
     var body: some View {
-        TextField("Schnell eintragen", text: $text, prompt: Text("Eintragen, z. B. Netflix 13,99"))
-            .textFieldStyle(.roundedBorder)
-            .frame(width: 230)
-            .focused($fokus)
-            .onSubmit { absenden() }
-            .help(hilfe)
-            .onReceive(NotificationCenter.default.publisher(for: .eintragFokus)) { _ in fokus = true }
+        // Eigenes Feld statt `.roundedBorder`: In der Glas-Kapsel der Fensterleiste (macOS 26) klebte der Platzhalter
+        // sonst am linken Rand (Timo, 4.1.0). Symbol + Innenabstand wie bei einem Suchfeld.
+        HStack(spacing: 6) {
+            Image(systemName: "square.and.pencil")
+                .foregroundStyle(.secondary)
+            TextField("Schnell eintragen", text: $text, prompt: Text("Eintragen, z. B. Netflix 13,99"))
+                .textFieldStyle(.plain)
+                .focused($fokus)
+                .onSubmit { absenden() }
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
+        .padding(.vertical, 4)
+        .frame(width: 240)
+        .feldHintergrundVorGlas()
+        .contentShape(Rectangle())
+        .onTapGesture { fokus = true }
+        .help(hilfe)
+        .onReceive(NotificationCenter.default.publisher(for: .eintragFokus)) { _ in fokus = true }
     }
 
     /// Beim Tippen steht im Tooltip, was die App verstanden hat.
@@ -349,5 +361,16 @@ extension View {
                 }
             }
             .help("Zum Bearbeiten klicken")
+    }
+}
+
+private extension View {
+    /// Vor macOS 26 hat die Fensterleiste keine Glas-Kapsel – dann bekommt das Feld selbst eine Fläche.
+    @ViewBuilder func feldHintergrundVorGlas() -> some View {
+        if #available(macOS 26.0, *) {
+            self
+        } else {
+            self.background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
     }
 }
