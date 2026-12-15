@@ -25,12 +25,13 @@ struct UebersichtView: View {
             if versatz == 0 {
                 HeuteHero()
                 FuerDichKarte()
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)],
-                          alignment: .leading, spacing: 16) {
+                // Nebeneinander und gleich hoch (das Fenster ist mindestens 1020 pt breit, drei Karten passen immer).
+                HStack(alignment: .top, spacing: 16) {
                     MonatsKarte()
                     NaechsteKarte()
                     ZieleKurzKarte()
                 }
+                .fixedSize(horizontal: false, vertical: true)
             } else if versatz < 0 {
                 AbschlussKarte(jahr: ym.jahr, monat: ym.monat)
             }
@@ -92,7 +93,7 @@ private struct HeuteHero: View {
     var body: some View {
         let noch = store.nochBisGehalt(mitRuecklagenkonto: ruecklagenkontoAn)
         let satz = begleiterSatz(noch)
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 14) {
                 BegleiterSymbol(lage: satz.lage)
                 VStack(alignment: .leading, spacing: 4) {
@@ -109,37 +110,35 @@ private struct HeuteHero: View {
             }
             Zeitstrahl(noch: noch, gewaehlt: $gewaehlt)
                 .padding(.horizontal, 34)
-            Divider()
-                .overlay(Theme.heroSpur)
-            HStack {
-                Text(detailText(noch))
+            // Nur wenn ein Punkt gewählt ist: was an dem Tag abgeht (die Summe steht schon oben im Satz).
+            if let detail = detailText(noch) {
+                Text(detail)
                     .font(.callout)
-                    .foregroundStyle(Theme.heroGedaempft)
-                    .lineLimit(1)
-                Spacer(minLength: 12)
-                Text("Bis \(endeText(noch)) noch \(noch.betrag.euro)")
-                    .font(.callout.weight(.semibold))
-                    .monospacedDigit()
                     .foregroundStyle(Theme.heroText)
+                    .lineLimit(1)
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, 28)
         .padding(.top, 26)
-        .padding(.bottom, 18)
+        .padding(.bottom, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.hero, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .background {
+            // Graphit mit einem leichten Limetten-Schimmer oben links – hebt die Karte auch im Dunkelmodus ab.
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Theme.hero)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(RadialGradient(colors: [Theme.akzent.opacity(0.16), .clear],
+                                             center: .topLeading, startRadius: 0, endRadius: 520))
+                )
+        }
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.akzent.opacity(0.22), lineWidth: 1))
         .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
     }
 
-    private func endeText(_ noch: NochBisGehalt) -> String {
-        noch.gehaltTag == nil ? "Monatsende" : "zum Gehalt"
-    }
-
-    private func detailText(_ noch: NochBisGehalt) -> String {
-        guard let id = gewaehlt, let p = noch.punkte.first(where: { $0.id == id }) else {
-            return noch.punkte.isEmpty ? "Bis dahin keine festen Abbuchungen mehr." : "Klick auf einen Punkt, um zu sehen, was abgeht."
-        }
+    private func detailText(_ noch: NochBisGehalt) -> String? {
+        guard let id = gewaehlt, let p = noch.punkte.first(where: { $0.id == id }) else { return nil }
         let t = Monate.ausIndex(p.index)
         return "\(p.tag). \(Monate.name(t.monat)) · \(p.namen.joined(separator: ", ")) · \(p.betrag.euro)"
     }
@@ -208,7 +207,7 @@ private struct Zeitstrahl: View {
     let noch: NochBisGehalt
     @Binding var gewaehlt: String?
 
-    let hoehe: CGFloat = 78
+    let hoehe: CGFloat = 64
     /// Höhe der Linie (Mitte der Punkte).
     let linie: CGFloat = 30
 
@@ -417,7 +416,7 @@ private struct MonatsKarte: View {
         let fest = k.fixkosten + k.ruecklagen
         let frei = k.frei
         let groesster = max(fest, max(frei, 0), k.sparen, 1)
-        Karte(polsterung: 20) {
+        Karte(polsterung: 20, volleHoehe: true) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Dein \(Monate.name(h.monat))")
                     .font(.title3.weight(.semibold))
@@ -427,13 +426,18 @@ private struct MonatsKarte: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.gedaempft)
             }
-            HStack(alignment: .bottom, spacing: 16) {
-                balken(fest / groesster, farbe: Theme.text.opacity(0.88))
-                balken(max(frei, 0) / groesster, farbe: Theme.akzent)
-                balken(k.sparen / groesster, farbe: Theme.text.opacity(0.88))
+            // Jeder Balken steht genau über seinem Betrag, darunter eine Grundlinie als Bezug.
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 0) {
+                    balken(fest / groesster, farbe: Theme.text.opacity(0.88))
+                    balken(max(frei, 0) / groesster, farbe: Theme.akzent)
+                    balken(k.sparen / groesster, farbe: Theme.text.opacity(0.88))
+                }
+                .frame(height: 120, alignment: .bottom)
+                Rectangle()
+                    .fill(Theme.rand)
+                    .frame(height: 1)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 120, alignment: .bottom)
             HStack(spacing: 0) {
                 wert(fest.euroGerundet, "Fest", farbe: Theme.text)
                 wert(frei.euroGerundet, frei >= 0 ? "Frei" : "Fehlt", farbe: frei >= 0 ? Theme.akzentText : Theme.fehler)
@@ -451,9 +455,11 @@ private struct MonatsKarte: View {
     }
 
     private func balken(_ anteil: Double, farbe: Color) -> some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
+        UnevenRoundedRectangle(topLeadingRadius: 10, bottomLeadingRadius: 0, bottomTrailingRadius: 0,
+                               topTrailingRadius: 10, style: .continuous)
             .fill(farbe)
-            .frame(width: 52, height: max(10, 120 * CGFloat(min(max(anteil, 0), 1))))
+            .frame(width: 52, height: max(6, 120 * CGFloat(min(max(anteil, 0), 1))))
+            .frame(maxWidth: .infinity)
     }
 
     private func wert(_ betrag: String, _ titel: String, farbe: Color) -> some View {
@@ -480,13 +486,15 @@ private struct ZieleKurzKarte: View {
     var body: some View {
         let k = store.kennzahlen
         let ziele = store.daten.ziele.map { store.aktuell($0) }
-        Karte(polsterung: 20) {
+        Karte(polsterung: 20, volleHoehe: true) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Ziele")
                     .font(.title3.weight(.semibold))
                 Spacer()
                 Button("Alle") { zeigeBereich(.ziele) }
-                    .buttonStyle(.link)
+                    .buttonStyle(.plain)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Theme.akzentText)
             }
             if ziele.isEmpty {
                 LeerHinweis(text: "Noch kein Sparziel. Leg eins unter „Ziele“ an, z. B. einen Notgroschen.")
@@ -672,7 +680,7 @@ private struct NaechsteKarte: View {
         let alle = store.daten.posten.naechsteBuchungen()
         let gezeigt = Array(alle.prefix(4))
         let rest = Array(alle.dropFirst(4).prefix(12))
-        Karte(polsterung: 20) {
+        Karte(polsterung: 20, volleHoehe: true) {
             Text("Als Nächstes")
                 .font(.title3.weight(.semibold))
             if gezeigt.isEmpty {

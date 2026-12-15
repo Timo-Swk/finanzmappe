@@ -74,6 +74,8 @@ struct Karte<Inhalt: View>: View {
     var titel: String? = nil
     var polsterung: CGFloat = 18
     var hintergrund: AnyShapeStyle = AnyShapeStyle(Theme.flaeche)
+    /// Füllt die Höhe, die der Platz vorgibt – für Karten nebeneinander, die gleich hoch sein sollen.
+    var volleHoehe = false
     @ViewBuilder var inhalt: Inhalt
 
     var body: some View {
@@ -86,7 +88,7 @@ struct Karte<Inhalt: View>: View {
             inhalt
         }
         .padding(polsterung)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: volleHoehe ? .infinity : nil, alignment: .topLeading)
         .background(hintergrund, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)

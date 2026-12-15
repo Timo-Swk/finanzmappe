@@ -363,6 +363,10 @@ Timo fragte, ob es simpler geht, und wählte vier Vorschläge (Alltagswörter st
   eigene Kapsel. `EintragFeld` ist ein `.plain`-Feld mit Symbol und Innenabstand (mit `.roundedBorder` klebte der Platzhalter
   in der Glas-Kapsel am Rand), vor macOS 26 mit eigener Fläche. Menüleisten-Fenster im neuen Stil
   (Graphit-Kopf mit der Zahl aus der Menüleiste, `Logo`, Limetten-Knöpfe). `LimettenKnopf` zeigt `.disabled` blass.
+- Nach Timos Screenshot (4.1.3): `HeuteHero` mit Limetten-Schimmer + Limetten-Rand (im Dunkelmodus sah sie aus wie jede Karte),
+  ohne Trennlinie/Summenzeile unten (Summe steht im Satz; Tagesdetail nur bei gewähltem Punkt), Zeitstrahl 64 hoch.
+  Die drei Karten stehen in einem `HStack` mit `.fixedSize(vertical)` und `Karte(volleHoehe:)` – gleich hoch.
+  „Dein Monat“: Balken über ihren Beträgen + Grundlinie. Links in Limette/Olive, nie Systemblau (`.link` färbt blau).
 - Aufgeräumt: ungenutzte `FlussBalken`, `MonatsUmschalter`, `MonatsStand`, `stehtEtwasAn`, `heroVerlauf`, nur in Tests genutzte
   Helfer, alte Umzüge (Version 1, `Vorherige Version.app`). Texte „Übersicht/Gerade wichtig“ → „Heute/Für dich“ (intern heißt
   die Logik weiter `GeradeWichtig`).
