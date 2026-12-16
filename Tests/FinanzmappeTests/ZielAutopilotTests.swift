@@ -374,6 +374,14 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(mitAnlage.first { $0.ziel?.id == ziel.id }?.betrag, 60)
         XCTAssertEqual(mitAnlage.first { $0.posten?.id == anlage.id }?.betrag, 30)
 
+        // Zwei solche Ziele teilen sich die zwei Drittel im Verhältnis ihrer Monatsanteile (100 € und 200 €).
+        let zweites = Sparziel(name: "Rücklage Auto", zielbetrag: 2400, stand: 0, standAm: "2026-11", bis: "2027-10", freiwillig: true)
+        let beide = AppDaten(posten: [posten("Gehalt", .einnahme, 3000), anlage], ziele: [ziel, zweites])
+            .verteileMehr(90, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(beide.first { $0.ziel?.id == ziel.id }?.betrag, 20)
+        XCTAssertEqual(beide.first { $0.ziel?.id == zweites.id }?.betrag, 40)
+        XCTAssertEqual(beide.first { $0.posten?.id == anlage.id }?.betrag, 30)
+
         // Hinkt es hinterher, wächst der Monatsanteil von selbst.
         XCTAssertEqual(ohnePflicht().kursRate(bei: Kennzahlen(), jetzt: november + 6), 200)
     }

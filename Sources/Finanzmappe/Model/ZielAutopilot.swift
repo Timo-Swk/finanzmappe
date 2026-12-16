@@ -295,14 +295,24 @@ extension AppDaten {
             }
             let notloesung = !ergebnis.contains(where: { $0.posten != nil }) && posten.contains(where: laeuft)
             let andere = !empfaenger.isEmpty || wuenscheOffen || notloesung
-            var topf = andere ? (rest * 2 / 3).rounded(.down) : rest
-            for z in offen where z.freiwillig && topf >= 1 {
-                guard let anteil = z.kursRate(bei: k, jetzt: jetzt) else { continue }
-                let gib = min(topf, anteil)
-                guard gib >= 1 else { continue }
-                ergebnis.append(MehrSparen(posten: nil, ziel: z, betrag: gib))
-                topf -= gib
-                rest -= gib
+            let topf = andere ? (rest * 2 / 3).rounded(.down) : rest
+            // Mehrere solche Ziele teilen sich die Grenze im Verhältnis ihrer Monatsanteile.
+            let freiwillige = offen.compactMap { z -> (Sparziel, Double)? in
+                guard z.freiwillig, let anteil = z.kursRate(bei: k, jetzt: jetzt), anteil >= 1 else { return nil }
+                return (z, anteil)
+            }
+            let bedarf = freiwillige.reduce(0.0) { $0 + $1.1 }
+            if bedarf >= 1, topf >= 1 {
+                var teile = freiwillige.map { f in
+                    MehrSparen(posten: nil, ziel: f.0, betrag: bedarf <= topf ? f.1 : (topf * f.1 / bedarf).rounded(.down))
+                }
+                if bedarf > topf, let g = teile.indices.max(by: { teile[$0].betrag < teile[$1].betrag }) {
+                    teile[g].betrag += topf - teile.reduce(0.0) { $0 + $1.betrag }
+                }
+                for t in teile where t.betrag >= 1 {
+                    ergebnis.append(t)
+                    rest -= t.betrag
+                }
             }
             guard rest >= 1 else { return ergebnis }
         }

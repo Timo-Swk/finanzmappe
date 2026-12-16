@@ -227,7 +227,8 @@ Schalter im Ziel-Editor unter „Bis zu einem Termin“: „Kein Muss – ohne f
 Sparposten/Rate). Der Autopilot rührt es nicht an (`noetigeRate` = nil). Beim Monatsabschluss (`verteileMehr(einmalig:)`, Stufe 2b)
 bekommt es **nach Pflicht-Terminzielen und Notgroschen, vor allem ohne Termin** (Timo: höher als ohne Termin, aber nicht primär)
 seinen Monatsanteil `kursRate` = Rest / Monate bis zum Termin inkl. diesem – hinkt es hinterher, wächst der Anteil von selbst.
-Seit 16.12.2026 (Timo: soll nicht den ganzen Überschuss schlucken) zusammen **höchstens zwei Drittel** des dann noch übrigen Rests;
+Seit 16.12.2026 (Timo: soll nicht den ganzen Überschuss schlucken) zusammen **höchstens zwei Drittel** des dann noch übrigen Rests (mehrere solche Ziele teilen sich das
+im Verhältnis ihrer Monatsanteile);
 der Rest geht wie gehabt an Wünsche und Geldanlage. Gibt es danach keinen Empfänger, nur der Monatsanteil als Grenze.
 Ab dem Monat vor dem Termin „Gerade wichtig“-Vorschlag (`terminOhnePflicht`): angespart X von Y, „Erledigt“ = Stand 0, Termin
 +12 Monate (jährlich wiederkehrend); „Nein danke“ je Termin. Keine Warnung, wenn es nicht reicht.
