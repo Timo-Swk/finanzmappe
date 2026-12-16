@@ -355,11 +355,24 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(teile.first { $0.ziel?.id == wunsch.id }?.betrag, 100)
         XCTAssertEqual(teile.first { $0.posten?.id == anlage.id }?.betrag, 100)
 
-        // Reicht es nur für einen Teil, bekommt das Ziel ohne Pflicht alles davon – vor den Wünschen.
+        // Reicht es nur für einen Teil, bekommt das Ziel ohne Pflicht höchstens zwei Drittel davon (Timo, 16.12.2026),
+        // vom letzten Drittel die Hälfte der Wunsch und die andere Hälfte die Geldanlage.
         let wenig = AppDaten(posten: [posten("Gehalt", .einnahme, 3000), anlage], ziele: [wunsch, ziel])
             .verteileMehr(60, ab: november + 1, jetzt: november, einmalig: true)
-        XCTAssertEqual(wenig.map { $0.betrag }, [60])
-        XCTAssertEqual(wenig.first?.ziel?.id, ziel.id)
+        XCTAssertEqual(wenig.first { $0.ziel?.id == ziel.id }?.betrag, 40)
+        XCTAssertEqual(wenig.first { $0.ziel?.id == wunsch.id }?.betrag, 10)
+        XCTAssertEqual(wenig.first { $0.posten?.id == anlage.id }?.betrag, 10)
+
+        // Ohne Wünsche und Sparposten bekommt es seinen ganzen Monatsanteil, aber nicht mehr.
+        let allein = AppDaten(posten: [posten("Gehalt", .einnahme, 3000)], ziele: [ziel])
+        XCTAssertEqual(allein.verteileMehr(60, ab: november + 1, jetzt: november, einmalig: true).map { $0.betrag }, [60])
+        XCTAssertEqual(allein.verteileMehr(500, ab: november + 1, jetzt: november, einmalig: true).map { $0.betrag }, [100])
+
+        // Nur mit Geldanlage: zwei Drittel für das Ziel, ein Drittel für die Anlage.
+        let mitAnlage = AppDaten(posten: [posten("Gehalt", .einnahme, 3000), anlage], ziele: [ziel])
+            .verteileMehr(90, ab: november + 1, jetzt: november, einmalig: true)
+        XCTAssertEqual(mitAnlage.first { $0.ziel?.id == ziel.id }?.betrag, 60)
+        XCTAssertEqual(mitAnlage.first { $0.posten?.id == anlage.id }?.betrag, 30)
 
         // Hinkt es hinterher, wächst der Monatsanteil von selbst.
         XCTAssertEqual(ohnePflicht().kursRate(bei: Kennzahlen(), jetzt: november + 6), 200)

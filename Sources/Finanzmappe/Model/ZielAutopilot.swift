@@ -270,19 +270,8 @@ extension AppDaten {
             guard rest >= 1 else { return ergebnis }
         }
 
-        // 2b. Ziele mit Termin ohne Pflicht (z. B. Sondertilgung, Timo 15.12.2026): nach den Pflicht-Zielen und dem
-        //     Notgroschen, vor allem ohne Termin – aber nur ihren Monatsanteil bis zum Termin, damit sie nicht alles schlucken.
-        if einmalig {
-            for z in offen where z.freiwillig && rest >= 1 {
-                guard let anteil = z.kursRate(bei: k, jetzt: jetzt) else { continue }
-                let gib = min(rest, anteil)
-                ergebnis.append(MehrSparen(posten: nil, ziel: z, betrag: gib))
-                rest -= gib
-            }
-            guard rest >= 1 else { return ergebnis }
-        }
-
-        // 3. Ziele ohne Termin + größte Sparrate ohne Ziel
+        // Empfänger von Stufe 3 (Ziele ohne Termin + größte Sparrate ohne Ziel) – schon hier, damit Stufe 2b weiß,
+        // ob nach ihr noch jemand etwas bekommt.
         var empfaenger: [(Posten, Sparziel?)] = []
         for z in offen where z.bisIndex == nil {
             if let p = sparposten(z), !empfaenger.contains(where: { $0.0.id == p.id }),
@@ -294,6 +283,28 @@ extension AppDaten {
         if let p = posten.filter({ laeuft($0) && !mitZiel.contains($0.id) && $0.endetAm == nil && !$0.aufRuecklagenkonto })
             .max(by: { $0.monatsbetrag < $1.monatsbetrag }) {
             empfaenger.append((p, nil))
+        }
+
+        // 2b. Ziele mit Termin ohne Pflicht (z. B. Sondertilgung, Timo 15.12.2026): nach den Pflicht-Zielen und dem
+        //     Notgroschen, vor allem ohne Termin – aber höchstens ihren Monatsanteil bis zum Termin und zusammen höchstens
+        //     zwei Drittel des Rests (Timo, 16.12.2026), damit Wünsche und Geldanlage auch etwas bekommen. Gibt es
+        //     sonst niemanden, der etwas bekommen könnte, gilt nur der Monatsanteil.
+        if einmalig {
+            let wuenscheOffen = offen.contains { z in
+                z.istWunsch && !ergebnis.contains(where: { $0.ziel?.id == z.id }) && z.ziel(bei: k) - z.stand >= 1
+            }
+            let notloesung = !ergebnis.contains(where: { $0.posten != nil }) && posten.contains(where: laeuft)
+            let andere = !empfaenger.isEmpty || wuenscheOffen || notloesung
+            var topf = andere ? (rest * 2 / 3).rounded(.down) : rest
+            for z in offen where z.freiwillig && topf >= 1 {
+                guard let anteil = z.kursRate(bei: k, jetzt: jetzt) else { continue }
+                let gib = min(topf, anteil)
+                guard gib >= 1 else { continue }
+                ergebnis.append(MehrSparen(posten: nil, ziel: z, betrag: gib))
+                topf -= gib
+                rest -= gib
+            }
+            guard rest >= 1 else { return ergebnis }
         }
 
         // 3a. Wünsche (ohne Termin, ohne Rate) bekommen vom Rest eines Monats die Hälfte, der Reihe nach

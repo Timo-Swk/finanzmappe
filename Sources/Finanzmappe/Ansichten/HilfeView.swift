@@ -56,7 +56,7 @@ struct HilfeView: View {
             "Beim Anlegen fragt die App nur: **Wie soll das Ziel voll werden?**",
             "**Mit einer festen Sparrate:** Verknüpfst du einen **Sparposten**, wächst das Ziel jeden Monat von selbst. Eine selbst eingetragene Rate (z. B. Gutscheine vom Arbeitgeber) geht nicht vom Girokonto ab.",
             "**Bis zu einem Termin – die App rechnet die Rate aus:** Sie schlägt dir die nötige Sparrate vor und passt sie an, wenn es hinterherhinkt.",
-            "**Bis zu einem Termin, wenn etwas übrig bleibt** (z. B. Sondertilgung): kein Muss. Das Ziel bekommt beim Monatsabschluss seinen Anteil aus dem übrigen Geld, vor Zielen ohne Termin. Kurz vor dem Termin erinnert dich „Für dich“, mit **Erledigt** startet es fürs nächste Jahr neu.",
+            "**Bis zu einem Termin, wenn etwas übrig bleibt** (z. B. Sondertilgung): kein Muss. Das Ziel bekommt beim Monatsabschluss seinen Monatsanteil aus dem übrigen Geld, vor Zielen ohne Termin – aber höchstens zwei Drittel davon, damit auch deine Wünsche und deine Geldanlage etwas abbekommen. Kurz vor dem Termin erinnert dich „Für dich“, mit **Erledigt** startet es fürs nächste Jahr neu.",
             "**Mit dem, was übrig bleibt:** ein Wunsch. Er bekommt beim Monatsabschluss etwas vom übrigen Geld.",
         ]),
         HilfeThema(symbol: "calendar", titel: "Fälligkeiten", tipps: [
