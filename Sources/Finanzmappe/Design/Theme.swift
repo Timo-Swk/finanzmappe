@@ -58,6 +58,9 @@ enum Theme {
 
     /// Eckenradius von Karten (v4.0: weicher, wie die Glas-Elemente von macOS 26).
     static let radius: CGFloat = 18
+    /// Fensterleiste: alle Elemente gleich hoch; Reiter-Pillen und „+“ sitzen mit `leistenRand` Abstand rundum in ihrer Kapsel.
+    static let leistenHoehe: CGFloat = 32
+    static let leistenRand: CGFloat = 4
 }
 
 extension Kategorie {

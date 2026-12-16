@@ -95,19 +95,22 @@ struct RootView: View {
                         // ändert sie sich beim Wechsel, springt die Reiter-Animation.
                         .navigationTitle("Finanzmappe")
                         .toolbar {
+                            // Jedes Element zeichnet seine Kapsel selbst (`ohneLeistenGlas`, `leistenGlas`): Die
+                            // gemeinsame Glas-Kapsel von macOS 26 saß mit eigenem Abstand um die Limetten-Pillen –
+                            // Radien nicht konzentrisch, unter dem Update-Knopf ein dunkler Rand (Timo, 4.1.6).
                             ToolbarItem(placement: .principal) {
                                 BereichsReiter(auswahl: $auswahl)
                             }
+                            .ohneLeistenGlas()
                             ToolbarItem(placement: .primaryAction) {
                                 EintragFeld()
                             }
-                            ToolbarItem(placement: .primaryAction) {
-                                NeuKnopf()
-                            }
+                            .ohneLeistenGlas()
                             if updater.updateVerfuegbar {
                                 ToolbarItem(placement: .navigation) {
                                     UpdateKnopf()
                                 }
+                                .ohneLeistenGlas()
                             }
                         }
                         .ohneFenstertitel()
@@ -301,7 +304,7 @@ struct BereichsReiter: View {
                         .font(.callout.weight(gewaehlt ? .semibold : .medium))
                         .foregroundStyle(gewaehlt ? Theme.aufAkzent : Theme.gedaempft)
                         .padding(.horizontal, 12)
-                        .frame(height: 24)
+                        .frame(height: Theme.leistenHoehe - 2 * Theme.leistenRand)
                         // Jede Pille sitzt fest hinter ihrem eigenen Reiter. Ein gleitendes `matchedGeometryEffect`
                         // landete in der Fensterleiste (macOS 26) versetzt neben dem Reiter (Timo, 4.1.0).
                         .background(Capsule().fill(Theme.akzent).opacity(gewaehlt ? 1 : 0))
@@ -312,8 +315,10 @@ struct BereichsReiter: View {
                 .accessibilityAddTraits(gewaehlt ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 4)
+        // Rundum derselbe Rand wie die Pillen hoch sind gerundet: Kapsel in Kapsel = konzentrisch.
+        .padding(Theme.leistenRand)
         .fixedSize()
+        .leistenGlas()
     }
 }
 
@@ -359,6 +364,8 @@ struct UpdateKnopf: View {
             Label(updater.laedt ? "Wird installiert …" : "Update \(updater.neueVersion ?? "")",
                   systemImage: "arrow.down.circle.fill")
                 .labelStyle(.titleAndIcon)
+                // So hoch wie Reiter und Eintragen-Feld (Knopf-Innenabstand oben/unten je 6).
+                .frame(height: Theme.leistenHoehe - 12)
         }
         .buttonStyle(.limette)
         .disabled(updater.laedt)

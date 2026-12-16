@@ -182,14 +182,23 @@ struct Chip: View {
 }
 
 /// „+“ in der Fensterleiste: neuer Posten – im Reiter Ziele ein neues Sparziel.
-/// Bleibt für alle Bereiche derselbe Knopf (sonst springt die Reiter-Animation).
+/// Bleibt für alle Bereiche derselbe Knopf (sonst springt die Reiter-Animation). Sitzt rechts im `EintragFeld`,
+/// als runde Fläche mit `leistenRand` Abstand rundum – wie die Reiter-Pillen.
 struct NeuKnopf: View {
     var body: some View {
+        let groesse = Theme.leistenHoehe - 2 * Theme.leistenRand
         Button {
             NotificationCenter.default.post(name: .neuAnlegen, object: nil)
         } label: {
-            Label("Neu", systemImage: "plus")
+            Image(systemName: "plus")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(Theme.text)
+                .frame(width: groesse, height: groesse)
+                .background(Theme.spur, in: Circle())
+                .contentShape(Circle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Neu")
         .help("Neuer Posten – im Reiter Ziele ein neues Sparziel (⌘N)")
     }
 }
@@ -203,21 +212,24 @@ struct EintragFeld: View {
 
     var body: some View {
         // Eigenes Feld statt `.roundedBorder`: In der Glas-Kapsel der Fensterleiste (macOS 26) klebte der Platzhalter
-        // sonst am linken Rand (Timo, 4.1.0). Symbol + Innenabstand wie bei einem Suchfeld.
-        HStack(spacing: 6) {
-            Image(systemName: "square.and.pencil")
-                .foregroundStyle(.secondary)
-            TextField("Schnell eintragen", text: $text, prompt: Text("Eintragen, z. B. Netflix 13,99"))
-                .textFieldStyle(.plain)
-                .focused($fokus)
-                .onSubmit { absenden() }
+        // sonst am linken Rand (Timo, 4.1.0). Symbol + Innenabstand wie bei einem Suchfeld, „+“ rechts in derselben
+        // Kapsel (seit 4.1.7, vorher eigenes Element, das in der gemeinsamen Glas-Kapsel am Rand klebte).
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "square.and.pencil")
+                    .foregroundStyle(Theme.gedaempft)
+                TextField("Schnell eintragen", text: $text, prompt: Text("Eintragen, z. B. Netflix 13,99"))
+                    .textFieldStyle(.plain)
+                    .focused($fokus)
+                    .onSubmit { absenden() }
+            }
+            .help(hilfe)
+            NeuKnopf()
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 8)
-        .padding(.vertical, 4)
-        .frame(width: 240)
-        .feldHintergrundVorGlas()
-        .help(hilfe)
+        .padding(.leading, 12)
+        .padding(.trailing, Theme.leistenRand)
+        .frame(width: 280, height: Theme.leistenHoehe)
+        .leistenGlas()
         .onReceive(NotificationCenter.default.publisher(for: .eintragFokus)) { _ in fokus = true }
     }
 
@@ -371,13 +383,26 @@ extension View {
     }
 }
 
-private extension View {
-    /// Vor macOS 26 hat die Fensterleiste keine Glas-Kapsel – dann bekommt das Feld selbst eine Fläche.
-    @ViewBuilder func feldHintergrundVorGlas() -> some View {
+extension View {
+    /// Kapsel eines Elements in der Fensterleiste: ab macOS 26 Liquid Glass (die gemeinsame Kapsel der Leiste ist
+    /// dort aus, siehe `ohneLeistenGlas`), davor eine ruhige Fläche.
+    @ViewBuilder func leistenGlas() -> some View {
         if #available(macOS 26.0, *) {
-            self
+            self.glassEffect(.regular, in: Capsule())
         } else {
-            self.background(Theme.flaeche2, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            self.background(Theme.flaeche2, in: Capsule())
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// macOS 26: ohne die gemeinsame Glas-Kapsel der Fensterleiste – das Element zeichnet seine Form selbst,
+    /// damit Radien und Abstände genau passen (Timo, 4.1.6: Pillen nicht konzentrisch, Rand unter dem Update-Knopf).
+    func ohneLeistenGlas() -> some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            return self.sharedBackgroundVisibility(.hidden)
+        } else {
+            return self
         }
     }
 }

@@ -388,6 +388,12 @@ Timo: „Die Popups sehen immer noch so alt aus.“ Darum gibt es in `Design/Kom
   (`IconBadge`, Timo: Symbole wie bisher).
 - Ziele: Prozent in `akzentText`, Balken in `Theme.ring` (wie die Ringe auf „Heute“). Verlauf-Diagramm: Einnahmen Olive/Limette,
   Ausgaben Text, Sparen gedämpft, Frei gestrichelt. Willkommen-Knopf und „installieren“ in den Einstellungen in Limette.
+- **Fensterleiste (4.1.7, Timo: Radien falsch, Überschneidungen)**: Reiter, Eintragen-Feld und Update-Knopf ohne die gemeinsame
+  Glas-Kapsel von macOS 26 (`ToolbarContent.ohneLeistenGlas()` → `sharedBackgroundVisibility(.hidden)`), jedes zeichnet seine
+  Kapsel selbst (`View.leistenGlas()` = `glassEffect` in `Capsule`). Alle `Theme.leistenHoehe` (32) hoch; Reiter-Pillen und das „+“
+  (jetzt rechts **im** `EintragFeld`) sitzen mit `Theme.leistenRand` (4) rundum = konzentrisch.
+- Zeitstrahl: Am Punkt „heute“ und an der Gehalt-Pille steht kein zweites Datum (4.1.6: „16.“ mitten in „HEUTE“), Punkte
+  näher als 30 pt daran ohne Datum. Die Linie endet so, dass die Pille rechts so weit übersteht wie der Lichthof links.
 - Vom System gezeichnet und bewusst so gelassen: Rückfragen (`confirmationDialog`), Datei-Fenster, Mitteilungen, Rechtsklick-Menüs.
 
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)

@@ -210,60 +210,76 @@ private struct Zeitstrahl: View {
     let hoehe: CGFloat = 64
     /// Höhe der Linie (Mitte der Punkte).
     let linie: CGFloat = 30
+    /// Halbe Breite des Lichthofs um „heute“ – so weit ragt der Anfang links über die Linie hinaus.
+    let hofRadius: CGFloat = 14
+    /// Näher als das an „Heute“ oder am Ende steht kein eigenes Datum über dem Punkt (es überdeckte die Beschriftung dort).
+    let datumAbstand: CGFloat = 30
 
     var body: some View {
         let h = Monate.heute()
         let start = Tage.nummer(h.jahr, h.monat, h.tag)
         let endeT = Monate.ausIndex(noch.bisIndex)
         let ende = max(Tage.nummer(endeT.jahr, endeT.monat, noch.bisTag), start + 1)
+        let endText = noch.gehaltTag == nil ? "Monatsende" : "Gehalt"
+        // Ungefähre halbe Breite der End-Pille: Sie ragt rechts genauso weit über wie der Lichthof links.
+        let pilleHalb: CGFloat = noch.gehaltTag == nil ? 43 : 28
         GeometryReader { geo in
             let breite = geo.size.width
+            let endeX = breite + hofRadius - pilleHalb
             let lage: (AbbuchungsPunkt) -> CGFloat = { p in
                 let t = Monate.ausIndex(p.index)
                 let n = Tage.nummer(t.jahr, t.monat, p.tag)
                 let anteil = Double(n - start) / Double(ende - start)
-                return breite * CGFloat(min(max(anteil, 0), 1))
+                return endeX * CGFloat(min(max(anteil, 0), 1))
             }
             let xs = noch.punkte.map(lage)
             ZStack(alignment: .topLeading) {
                 Capsule()
                     .fill(Theme.heroSpur)
-                    .frame(width: breite, height: 6)
+                    .frame(width: endeX, height: 6)
                     .offset(y: linie - 3)
-                // Heute
-                VStack(spacing: 6) {
+                // Heute – Beschriftung auf derselben Höhe wie die Daten der Punkte (je 13 hoch, Punktmitte = `linie`).
+                VStack(spacing: linie - 13 - 8) {
                     Text("HEUTE")
                         .font(.caption2.weight(.bold))
                         .tracking(0.8)
                         .foregroundStyle(Theme.akzent)
+                        .frame(height: 13)
                     Circle()
                         .fill(Theme.akzent)
                         .frame(width: 16, height: 16)
-                        .background(Circle().fill(Theme.akzent.opacity(0.25)).frame(width: 28, height: 28))
+                        .background(Circle().fill(Theme.akzent.opacity(0.25)).frame(width: 2 * hofRadius, height: 2 * hofRadius))
                 }
                 .frame(width: 70)
-                .offset(x: -35, y: linie - 8 - 6 - 13)
+                .offset(x: -35)
                 // Ende: Gehalt bzw. Monatsende
-                VStack(spacing: 6) {
+                VStack(spacing: linie - 13 - 12) {
                     Text("\(noch.bisTag).")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(Theme.heroGedaempft)
-                    Text(noch.gehaltTag == nil ? "Monatsende" : "Gehalt")
+                        .frame(height: 13)
+                    Text(endText)
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.hero)
                         .padding(.horizontal, 10)
                         .frame(height: 24)
                         .background(Theme.heroText, in: Capsule())
+                        .fixedSize()
                 }
                 .frame(width: 110)
-                .offset(x: breite - 55, y: linie - 12 - 6 - 13)
+                .offset(x: endeX - 55)
                 ForEach(Array(noch.punkte.enumerated()), id: \.element.id) { i, p in
                     let x = xs[i]
+                    let heute = x < 1
+                    let amEnde = x > endeX - 1
                     // Betrag nur zeigen, wenn genug Platz zu den Nachbarn ist (sonst beim Klick unten).
-                    let links: CGFloat = i == 0 ? x : x - xs[i - 1]
-                    let rechts: CGFloat = i == xs.count - 1 ? breite - x : xs[i + 1] - x
+                    // Unter „heute“ und der End-Pille steht nichts anderes, dort zählt nur die andere Seite.
+                    let links: CGFloat = heute ? .infinity : (i == 0 ? x : x - xs[i - 1])
+                    let rechts: CGFloat = amEnde ? .infinity : (i == xs.count - 1 ? endeX - x : xs[i + 1] - x)
                     let platz: Bool = links >= 58 && rechts >= 58
-                    PunktKnopf(punkt: p, zeigeBetrag: platz, gewaehlt: gewaehlt == p.id, linie: linie) {
+                    let art: PunktKnopf.Art = heute ? .heute : amEnde ? .ende
+                        : (x < datumAbstand || x > endeX - datumAbstand) ? .ohneDatum : .normal
+                    PunktKnopf(punkt: p, art: art, zeigeBetrag: platz, gewaehlt: gewaehlt == p.id, linie: linie) {
                         withAnimation(.spring(duration: 0.25)) { gewaehlt = gewaehlt == p.id ? nil : p.id }
                     }
                     .offset(x: x - 32)
@@ -275,23 +291,27 @@ private struct Zeitstrahl: View {
 }
 
 private struct PunktKnopf: View {
+    /// `heute`/`ende`: Dort stehen schon „HEUTE“ bzw. die Gehalt-Pille mit Datum – kein zweites Datum darüber
+    /// (Timo, 4.1.6: „16.“ stand mitten im Wort „HEUTE“). `ohneDatum`: zu nah daran, nur der Punkt.
+    enum Art { case normal, ohneDatum, heute, ende }
+
     let punkt: AbbuchungsPunkt
+    let art: Art
     let zeigeBetrag: Bool
     let gewaehlt: Bool
     let linie: CGFloat
     let aktion: () -> Void
 
     var body: some View {
-        let groesse: CGFloat = gewaehlt ? 20 : 15
+        let groesse: CGFloat = gewaehlt ? 20 : (art == .heute ? 16 : 15)
         Button(action: aktion) {
             VStack(spacing: 0) {
                 Text("\(punkt.tag).")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Theme.heroGedaempft)
                     .frame(height: 13)
-                Circle()
-                    .fill(gewaehlt ? Theme.akzent : Theme.hero)
-                    .overlay(Circle().strokeBorder(Theme.heroText, lineWidth: 3))
+                    .opacity(art == .normal ? 1 : 0)
+                kreis
                     .frame(width: groesse, height: groesse)
                     .frame(height: 2 * (linie - 13))
                 Text("−\(punkt.betrag.euroGerundet)")
@@ -305,6 +325,21 @@ private struct PunktKnopf: View {
         }
         .buttonStyle(.plain)
         .help("\(punkt.namen.joined(separator: ", ")): \(punkt.betrag.euro)")
+    }
+
+    @ViewBuilder private var kreis: some View {
+        switch art {
+        case .heute where !gewaehlt:
+            // Verschmilzt mit dem Heute-Punkt darunter.
+            Circle().fill(Theme.akzent)
+        case .ende:
+            // Die Gehalt-Pille ist der Punkt; klickbar bleibt er trotzdem (gewählt zeigt der Betrag darunter).
+            Color.clear
+        default:
+            Circle()
+                .fill(gewaehlt ? Theme.akzent : Theme.hero)
+                .overlay(Circle().strokeBorder(Theme.heroText, lineWidth: 3))
+        }
     }
 }
 
