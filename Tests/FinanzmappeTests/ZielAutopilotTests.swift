@@ -165,13 +165,15 @@ final class ZielAutopilotTests: XCTestCase {
 
     func testVorDemGehaltZiehtRestlicheAbbuchungenAb() throws {
         let (daten, _, _) = gehaltDaten(gehaltTag: 28)
-        // Frei: 2.000 − 1.000 − 30 − 400 = 570 € → 19 € am Tag
+        // Frei: 2.000 − 1.000 − 30 − 400 = 570 € → 19 € am Tag.
+        // Der 28.11.2026 ist ein Samstag: Das Gehalt kommt schon Freitag, den 27.
         let v = try XCTUnwrap(daten.vorDemGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true))
-        XCTAssertEqual(v.tageBis, 3)
-        XCTAssertEqual(v.gehaltTag, 28)
+        XCTAssertEqual(v.tageBis, 2)
+        XCTAssertEqual(v.gehaltTag, 27)
+        XCTAssertEqual(v.schluessel, "2026-11-28")          // Erledigt-Schlüssel bleibt am eingetragenen Tag
         XCTAssertEqual(v.abbuchungen, 30, accuracy: 0.01)   // nur noch das Handy am 26.
-        XCTAssertEqual(v.alltag, 57, accuracy: 0.01)        // 25., 26., 27.
-        XCTAssertEqual(v.rest(girokonto: 800, puffer: 500), 210)   // 800 − 30 − 57 − 500 = 213 → 210
+        XCTAssertEqual(v.alltag, 38, accuracy: 0.01)        // 25., 26.
+        XCTAssertEqual(v.rest(girokonto: 800, puffer: 500), 230)   // 800 − 30 − 38 − 500 = 232 → 230
         XCTAssertEqual(v.rest(girokonto: 400, puffer: 500), 0)
         // Schließt den November ab: bis Monatsende noch Handy und Gehalt, 6 Tage Alltag.
         XCTAssertEqual(v.abschlussIndex, november)
@@ -209,7 +211,7 @@ final class ZielAutopilotTests: XCTestCase {
         let r = daten.abschlussRechnung(index: november, jetzt: 800, auszug: nil, puffer: 500, erledigt: "",
                                         mitRuecklagenkonto: true, heute: (2026, 11, 25))
         XCTAssertNotNil(r.bisGehalt)
-        XCTAssertEqual(r.rest, 210)   // wie „vor dem Gehalt“: 800 − 30 − 57 − 500 → 210
+        XCTAssertEqual(r.rest, 230)   // wie „vor dem Gehalt“ (Gehalt schon Freitag, 27.): 800 − 30 − 38 − 500 → 230
         XCTAssertFalse(r.teile.isEmpty)
         // Was heute umgebucht wird, fehlt am Monatsende schon.
         XCTAssertEqual(r.monatsende ?? 0, 800 + 1856 - r.summe, accuracy: 0.01)
@@ -428,17 +430,21 @@ final class ZielAutopilotTests: XCTestCase {
     func testNochBisGehalt() {
         let (daten, _, _) = gehaltDaten(gehaltTag: 28)
         let a = daten.abgleich()
-        // 25.11.: bis zum Gehalt am 28. nur noch das Handy am 26.
+        // 25.11.: Der 28.11.2026 ist ein Samstag, das Gehalt kommt Freitag, den 27. Bis dahin nur noch das Handy am 26.
         let vorher = daten.nochBisGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true, abgleich: a)
         XCTAssertEqual(vorher.betrag, 30, accuracy: 0.01)
-        XCTAssertEqual(vorher.gehaltTag, 28)
-        XCTAssertEqual(vorher.bisTag, 28)
-        // Am Gehaltstag beginnt die neue Runde: Miete und Sparraten am 1., Handy am 26. Dezember.
+        XCTAssertEqual(vorher.gehaltTag, 27)
+        XCTAssertEqual(vorher.bisTag, 27)
+        XCTAssertEqual(vorher.gehaltText, "27. November")
+        // Nach dem Gehalt beginnt die neue Runde: Miete und Sparraten am 1., Handy am 26. Dezember (2. Weihnachtstag,
+        // Samstag – geht erst Montag, den 28., ab, zusammen mit dem Gehalt).
         let neu = daten.nochBisGehalt(jahr: 2026, monat: 11, tag: 28, mitRuecklagenkonto: true, abgleich: a)
         XCTAssertEqual(neu.betrag, 1430, accuracy: 0.01)
         XCTAssertEqual(neu.gehaltText, "28. Dezember")
-        // Am Tag davor ist nichts mehr offen.
-        XCTAssertEqual(daten.nochBisGehalt(jahr: 2026, monat: 11, tag: 27, mitRuecklagenkonto: true, abgleich: a).betrag, 0)
+        XCTAssertEqual(neu.punkte.map(\.tag), [1, 28])
+        // Am Gehaltstag selbst zählt schon die neue Runde.
+        XCTAssertEqual(daten.nochBisGehalt(jahr: 2026, monat: 11, tag: 27, mitRuecklagenkonto: true, abgleich: a).betrag, 1430,
+                       accuracy: 0.01)
         // Ohne Gehalt zählt der Rest des Monats.
         var ohne = daten
         ohne.posten.removeAll { $0.art == .einnahme }
@@ -448,11 +454,16 @@ final class ZielAutopilotTests: XCTestCase {
         XCTAssertEqual(rest.bisTag, 30)
         // Eine Abbuchung am Gehaltstag selbst zählt noch mit.
         var amGehaltstag = daten
-        amGehaltstag.posten.append(posten("Kontoführung", .ausgabe, 9, tag: 28))
+        amGehaltstag.posten.append(posten("Kontoführung", .ausgabe, 9, tag: 27))
         let mit = amGehaltstag.nochBisGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true, abgleich: amGehaltstag.abgleich())
         XCTAssertEqual(mit.betrag, 39, accuracy: 0.01)
         // Zeitstrahl auf „Heute“: ein Punkt je Tag, zusammen genau der Betrag.
-        XCTAssertEqual(mit.punkte.map(\.tag), [26, 28])
+        XCTAssertEqual(mit.punkte.map(\.tag), [26, 27])
+        // Fällig am Samstag, dem eingetragenen Gehaltstag: geht erst Montag ab, also nach dem Gehalt.
+        var amSamstag = daten
+        amSamstag.posten.append(posten("Kontoführung", .ausgabe, 9, tag: 28))
+        XCTAssertEqual(amSamstag.nochBisGehalt(jahr: 2026, monat: 11, tag: 25, mitRuecklagenkonto: true,
+                                               abgleich: amSamstag.abgleich()).betrag, 30, accuracy: 0.01)
         XCTAssertEqual(mit.punkte.reduce(0.0) { $0 + $1.betrag }, mit.betrag, accuracy: 0.01)
         XCTAssertEqual(neu.punkte.reduce(0.0) { $0 + $1.betrag }, neu.betrag, accuracy: 0.01)
         XCTAssertEqual(neu.punkte.first?.tag, 1)

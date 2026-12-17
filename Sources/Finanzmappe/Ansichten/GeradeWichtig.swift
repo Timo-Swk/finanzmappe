@@ -108,6 +108,8 @@ struct GeradeWichtig: DynamicProperty {
     /// Welches Symbol die Menüleiste zeigt: Warndreieck bei Gefahr fürs Geld, Liste mit Haken, wenn ein
     /// Abschluss ansteht, Glühbirne bei einem anderen Hinweis, sonst die Balken.
     var menueleistenLage: MenueleistenLage {
+        // Datei nicht lesbar: Warndreieck, bis das im Fenster geklärt ist.
+        if store.ladeFehler != nil { return .achtung }
         let ids = fuerMenueleiste(gehe: { _ in }).map(\.id)
         if ids.contains(where: { $0 == "engpass" || $0 == "ruecklagen-luecke" || $0.hasPrefix("vorschlag-ruecklage-") }) {
             return .achtung

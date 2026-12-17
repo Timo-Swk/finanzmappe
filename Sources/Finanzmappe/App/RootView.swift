@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AppKit
 
 enum Bereich: String, CaseIterable, Identifiable, Hashable {
     case uebersicht, kalender, posten, ziele, verlauf
@@ -57,7 +58,9 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if store.istLeer && !willkommenErledigt {
+            if let fehler = store.ladeFehler {
+                LadeFehlerView(fehler: fehler)
+            } else if store.istLeer && !willkommenErledigt {
                 WillkommenView { willkommenErledigt = true }
             } else {
                 NavigationStack {
@@ -196,6 +199,8 @@ struct RootView: View {
             }
         }
         .task(id: erinnerungsSchluessel) {
+            // Ohne lesbare Datei die geplanten Mitteilungen nicht wegräumen.
+            guard store.ladeFehler == nil else { return }
             await Erinnerungen.aktualisieren(posten: store.daten.posten, an: erinnerungenAn,
                                              ruecklagenkonto: ruecklagenkontoAn ? ruecklagenkontoName : nil,
                                              dauerauftrag: dauerauftrag,
@@ -213,7 +218,7 @@ struct RootView: View {
     }
 
     private var erinnerungsSchluessel: String {
-        "\(store.daten.geaendert.timeIntervalSince1970)-\(erinnerungenAn)-\(ruecklagenkontoAn)-\(ruecklagenkontoName)-\(dauerauftrag)"
+        "\(store.daten.geaendert.timeIntervalSince1970)-\(store.ladeFehler == nil)-\(erinnerungenAn)-\(ruecklagenkontoAn)-\(ruecklagenkontoName)-\(dauerauftrag)"
     }
 
     private var meldungSichtbar: Binding<Bool> {
@@ -413,5 +418,88 @@ struct WillkommenView: View {
                 if !store.istLeer { fertig() }
             }
         }
+    }
+}
+
+// MARK: - Datei nicht lesbar
+
+/// Statt einer leeren Mappe: Die Datei ließ sich beim Start nicht laden (`Store.ladeFehler`).
+/// Bis das geklärt ist, speichert die App nichts – so kann die echte Datei nicht überschrieben werden.
+struct LadeFehlerView: View {
+    @Environment(Store.self) private var store
+    let fehler: LadeFehler
+    @State private var zeigeImporter = false
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Image(systemName: fehler.art == .nochInICloud ? "icloud.and.arrow.down" : "exclamationmark.triangle.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(fehler.art == .nochInICloud ? Theme.akzentText : Theme.ruecklagen)
+            VStack(spacing: 8) {
+                Text(fehler.titel)
+                    .font(.zahl(26))
+                    .foregroundStyle(Theme.text)
+                    .multilineTextAlignment(.center)
+                Text(fehler.text)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.gedaempft)
+                    .frame(maxWidth: 460)
+                if let s = fehler.sicherung {
+                    Text("Neueste Sicherung: \(datum(s.datum)) · \(s.anzahlPosten) Posten")
+                        .font(.callout)
+                        .foregroundStyle(Theme.leise)
+                        .padding(.top, 4)
+                }
+            }
+            if fehler.art == .nochInICloud {
+                ProgressView().controlSize(.small)
+            }
+            HStack(spacing: 12) {
+                if fehler.art != .nochInICloud, fehler.sicherung != nil {
+                    Button("Sicherung laden") { store.sicherungLaden() }
+                        .buttonStyle(.limette)
+                }
+                Button("Erneut versuchen") { store.erneutLaden() }
+                    .buttonStyle(.bordered)
+                if fehler.art == .fehlt {
+                    Button("Mit leerer Mappe weitermachen") { store.leerWeitermachen() }
+                        .buttonStyle(.bordered)
+                }
+            }
+            .controlSize(.large)
+            HStack(spacing: 16) {
+                Button("Ordner im Finder zeigen") {
+                    NSWorkspace.shared.activateFileViewerSelecting([store.datenDatei])
+                }
+                if fehler.art != .nochInICloud {
+                    Button("Andere Sicherung wählen …") { zeigeImporter = true }
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.callout)
+            .foregroundStyle(Theme.akzentText)
+            Text(fehler.detail)
+                .font(.caption)
+                .foregroundStyle(Theme.leise)
+                .textSelection(.enabled)
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.hintergrund)
+        .fileImporter(isPresented: $zeigeImporter, allowedContentTypes: [.json]) { ergebnis in
+            if case .success(let url) = ergebnis { store.importiere(von: url) }
+        }
+        // Lädt iCloud die Datei nach, geht es von selbst weiter.
+        .task(id: fehler.art) {
+            guard fehler.art == .nochInICloud else { return }
+            while !Task.isCancelled, store.ladeFehler?.art == .nochInICloud {
+                try? await Task.sleep(for: .seconds(3))
+                store.erneutLaden()
+            }
+        }
+    }
+
+    private func datum(_ d: Date) -> String {
+        d.formatted(.dateTime.day().month(.wide).year().hour().minute().locale(Monate.deutsch))
     }
 }

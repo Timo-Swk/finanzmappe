@@ -64,7 +64,23 @@ struct MenueleistenView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.hero, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-            if let ziel {
+            if let fehler = store.ladeFehler {
+                // Datei nicht lesbar: nur darauf hinweisen, geklärt wird im Fenster.
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Theme.ruecklagen)
+                        Text(fehler.titel)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                    }
+                    Text("Bis das geklärt ist, speichert die App nichts.")
+                        .font(.callout)
+                        .foregroundStyle(Theme.gedaempft)
+                    Button("Finanzmappe öffnen") { oeffnen() }
+                        .buttonStyle(.limette)
+                }
+            } else if let ziel {
                 abschlussBereich(ziel)
             } else if let hinweis {
                 hinweisBereich(hinweis)

@@ -396,6 +396,26 @@ Timo: „Die Popups sehen immer noch so alt aus.“ Darum gibt es in `Design/Kom
   näher als 30 pt daran ohne Datum. Die Linie endet so, dass die Pille rechts so weit übersteht wie der Lichthof links.
 - Vom System gezeichnet und bewusst so gelassen: Rückfragen (`confirmationDialog`), Datei-Fenster, Mitteilungen, Rechtsklick-Menüs.
 
+## Fehlerschutz (4.1.x, 17.12.2026)
+
+Timo fragte, was für „alles automatisch + fehlerfrei“ fehlt, und gab vier Punkte frei:
+- **Nicht lesbare Datei** (`Model/Laden.swift`, `DatenLader`, `Store.ladeFehler`): Früher startete die App dann still leer und
+  der nächste Eintrag überschrieb die echte Datei. Jetzt: `LadeFehlerView` statt Inhalt (Arten `nochInICloud` – wartet und
+  versucht es alle 3 s –, `unlesbar`, `fehlt` = Datei weg, aber Sicherungen da), Knöpfe „Sicherung laden“ (neueste lesbare mit
+  Posten; die kaputte Datei wird zu `Finanzmappe-nicht-lesbar-<Zeit>.json` umbenannt), „Erneut versuchen“, Ordner zeigen.
+  **Solange `ladeFehler` gesetzt ist, speichert `speichernLokal` nichts**, kein Umzug/Löschen, Mitteilungen bleiben stehen,
+  Menüleiste zeigt das Warndreieck. `tagPruefen` (App aktiviert) versucht es selbst erneut. `Store(ordner:)` nur für Tests.
+- **Sicherung vor riskanten Schritten**: `Store.sichern(anlass:)` jetzt auch vor Kontoauszug und „Zurück zu Version …“;
+  davon bleiben die letzten 20 (`maxAnlassSicherungen`), die täglichen (30) getrennt.
+- **Bankarbeitstage** (`Model/Bankarbeitstage.swift`): Wochenende, bundesweite Feiertage, 24./31.12. Das Gehalt kommt am
+  Bankarbeitstag davor (`gehaltsEingang`, `gehaltAm`), Abbuchungen gehen am nächsten ab (`abbuchungsTage(fuer:)`). Gilt für
+  `vorDemGehalt` und `nochBisGehalt` (Menüleiste, Zeitstrahl, Abschluss-Hinweis). **Fälligkeiten, Kalender, Girokonto-Vorschau
+  und Mitteilungen zeigen weiter den eingetragenen Tag.** Der Erledigt-Schlüssel (`VorDemGehalt.schluessel`, `planTag`)
+  bleibt am eingetragenen Gehaltstag, damit nichts doppelt verteilt wird.
+- Tests dafür in `RobustheitTests` (Laden, nie überschreiben, Sicherungen, automatischer Abschluss, Schaltjahr, Bankarbeitstage).
+Zurückgestellt (Timo): Kontostand aus MT940/CAMT-XML lesen (Sparkasse bietet beides), neue CSV in Downloads erkennen,
+Updates still installieren. FinTS bleibt „erstmal nicht“.
+
 ## Ideen für später (mit Timo besprochen, noch nicht gebaut)
 
 - **Budget-Töpfe**: frei verfügbares Geld auf variable Ausgaben (Lebensmittel, Tanken, Freizeit) verteilen.

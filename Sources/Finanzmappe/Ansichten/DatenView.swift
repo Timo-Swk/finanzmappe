@@ -190,9 +190,13 @@ struct DatenView: View {
         }
         .confirmationDialog("Zurück zu Version \(updater.vorherigeVersion ?? "")?", isPresented: $zurueckBestaetigen,
                             titleVisibility: .visible) {
-            Button("Zurück zu \(updater.vorherigeVersion ?? "")") { updater.vorherigeWiederherstellen() }
+            Button("Zurück zu \(updater.vorherigeVersion ?? "")") {
+                // Die ältere Version kennt neuere Felder nicht und lässt sie beim Speichern weg – vorher sichern.
+                store.sichern(anlass: "Zurueck")
+                updater.vorherigeWiederherstellen()
+            }
         } message: {
-            Text("Die Finanzmappe startet danach in der Version vor dem letzten Update neu. Deine Daten bleiben, wie sie sind. Das nächste Update bietet sie dir wieder an.")
+            Text("Die Finanzmappe startet danach in der Version vor dem letzten Update neu. Deine Daten bleiben, wie sie sind, eine Sicherung wird vorher angelegt. Das nächste Update bietet sie dir wieder an.")
         }
         .confirmationDialog("Finanzmappe restlos deinstallieren?", isPresented: $deinstallierenBestaetigen,
                             titleVisibility: .visible) {

@@ -24,10 +24,19 @@ struct VorDemGehalt: Equatable {
     /// Was laut Plan zwischen heute und dem Ende des Abschlussmonats noch dazukommt bzw. abgeht
     /// (rückwärts gerechnet, wenn der Abschlussmonat schon vorbei ist). Gehalt nur mit dem eingetragenen Betrag.
     let bisMonatsende: Double
+    /// Eingetragener Gehaltstag (Tagesnummer), falls das Gehalt wegen Wochenende/Feiertag früher kommt.
+    /// Der Erledigt-Schlüssel hängt am eingetragenen Tag, damit er sich dadurch nicht ändert.
+    var planTag: Int? = nil
 
     var datumText: String { "\(gehaltTag). \(Monate.name(Monate.ausIndex(gehaltIndex).monat))" }
     /// Für „Diesmal nicht“ / „Umgebucht“: gilt bis zum nächsten Gehalt.
-    var schluessel: String { "\(Monate.schluessel(index: gehaltIndex))-\(gehaltTag)" }
+    var schluessel: String {
+        if let p = planTag {
+            let t = Tage.teile(p)
+            return "\(Monate.schluessel(jahr: t.jahr, monat: t.monat))-\(t.tag)"
+        }
+        return "\(Monate.schluessel(index: gehaltIndex))-\(gehaltTag)"
+    }
 
     /// Girokonto-Stand am Ende des Abschlussmonats für den Verlauf. Was heute umgebucht wird, fehlt dann schon.
     func monatsende(girokonto: Double, umgebucht: Double) -> Double {
@@ -58,7 +67,7 @@ extension AppDaten {
     /// Ohne Tag am Gehalt gilt der Monatsletzte.
     func vorDemGehalt(jahr: Int, monat: Int, tag: Int, mitRuecklagenkonto: Bool) -> VorDemGehalt? {
         let jetzt = Monate.index(jahr: jahr, monat: monat)
-        guard let gehalt = gehaltsposten(jetzt: jetzt) else { return nil }
+        guard gehaltsposten(jetzt: jetzt) != nil else { return nil }
         var i = jetzt
         var d = tag
         var abbuchungen = 0.0
@@ -66,8 +75,9 @@ extension AppDaten {
         for schritt in 0...(AppDaten.restVorlaufTage) {
             let t = Monate.ausIndex(i)
             let tage = Monate.anzahlTage(jahr: t.jahr, monat: t.monat)
-            let gehaltstag = min(gehalt.tag ?? tage, tage)
-            if d == gehaltstag {
+            let n = Tage.nummer(t.jahr, t.monat, d)
+            // Fällt der Gehaltstag auf ein Wochenende oder einen Feiertag, kommt das Gehalt am Bankarbeitstag davor.
+            if let g = gehaltAm(n, index: i) {
                 guard schritt > 0 else { return nil }   // Gehalt kommt heute – dann ist es zu spät.
                 let tageJetzt = Monate.anzahlTage(jahr: jahr, monat: monat)
                 let alltagTag = max(Kennzahlen(posten: posten, jahr: jahr, monat: monat).frei, 0) / Double(tageJetzt)
@@ -86,9 +96,15 @@ extension AppDaten {
                 }
                 return VorDemGehalt(gehaltIndex: i, gehaltTag: d, tageBis: schritt,
                                     abbuchungen: Zahl.cent(abbuchungen), alltag: Zahl.cent(alltag),
-                                    abschlussIndex: abschluss, heuteIndex: jetzt, bisMonatsende: Zahl.cent(korrektur))
+                                    abschlussIndex: abschluss, heuteIndex: jetzt, bisMonatsende: Zahl.cent(korrektur),
+                                    planTag: g.plan == g.eingang ? nil : g.plan)
             }
-            abbuchungen += girokontoAbbuchungen(index: i, tag: d, mitRuecklagenkonto: mitRuecklagenkonto)
+            // Was am Wochenende oder Feiertag fällig ist, geht erst am nächsten Bankarbeitstag ab.
+            for p in Bankarbeitstage.abbuchungsTage(fuer: n) {
+                let pt = Tage.teile(p)
+                abbuchungen += girokontoAbbuchungen(index: Monate.index(jahr: pt.jahr, monat: pt.monat), tag: pt.tag,
+                                                    mitRuecklagenkonto: mitRuecklagenkonto)
+            }
             alltag += max(Kennzahlen(posten: posten, jahr: t.jahr, monat: t.monat).frei, 0) / Double(tage)
             d += 1
             if d > tage { d = 1; i += 1 }
@@ -339,11 +355,19 @@ extension AppDaten {
             let gehalt = gehaltsposten(jetzt: i)
             // Ohne Gehalt nur bis zum Monatsende.
             if gehalt == nil && i > jetzt { break }
-            vermerken(offeneAbbuchungen(index: i, tag: d, mitRuecklagenkonto: mitRuecklagenkonto, abgleich: abgleich, heute: heute),
-                      index: i, tag: d)
+            let n = Tage.nummer(t.jahr, t.monat, d)
+            // Was am Wochenende oder Feiertag fällig ist, geht erst am nächsten Bankarbeitstag ab (vor heute Fälliges
+            // steht schon oben bei heute).
+            for p in Bankarbeitstage.abbuchungsTage(fuer: n) where p >= heute {
+                let pt = Tage.teile(p)
+                vermerken(offeneAbbuchungen(index: Monate.index(jahr: pt.jahr, monat: pt.monat), tag: pt.tag,
+                                            mitRuecklagenkonto: mitRuecklagenkonto, abgleich: abgleich, heute: heute),
+                          index: i, tag: d)
+            }
             letzter = (i, d)
             // Abbuchungen am Gehaltstag selbst zählen noch mit (z. B. Kontoführung am Monatsletzten, Timo 27.11.2026).
-            if let g = gehalt, schritt > 0, d == min(g.tag ?? tage, tage) {
+            // Fällt der Gehaltstag auf ein Wochenende oder einen Feiertag, kommt das Gehalt am Bankarbeitstag davor.
+            if schritt > 0, gehaltAm(n, index: i) != nil {
                 return NochBisGehalt(betrag: Zahl.cent(summe), bisIndex: i, bisTag: d, gehaltTag: d, gehaltIndex: i,
                                      punkte: punkte)
             }

@@ -37,6 +37,7 @@ struct HilfeView: View {
         ]),
         HilfeThema(symbol: "checkmark.seal", titel: "Monatsabschluss", tipps: [
             "Einmal im Monat, am besten **kurz vor dem Gehalt**, in drei Schritten: **Kontoauszug** hineinziehen (optional), **Kontostand** eintragen, **Abschließen**.",
+            "Fällt der Gehaltstag auf ein Wochenende oder einen Feiertag, rechnet die App mit dem Bankarbeitstag davor; Abbuchungen an solchen Tagen gehen erst am nächsten Bankarbeitstag ab.",
             "Beim Kontostand trägst du ein, was deine Banking-App **jetzt** zeigt. Die App rechnet selbst aufs Monatsende um – mit Kontoauszug auf den Cent genau.",
             "Mit einem **Puffer** (Einstellungen → Girokonto) verteilt sie im letzten Schritt, was darüber liegt, auf deine Ziele.",
             "Vergisst du den Abschluss, erledigt die App ihn nach \(Store.autoAbschlussTage) Tagen selbst.",
@@ -73,7 +74,8 @@ struct HilfeView: View {
             "**⌘?** Diese Hilfe",
         ]),
         HilfeThema(symbol: "externaldrive", titel: "Daten, Sicherung und Updates", tipps: [
-            "Deine Daten liegen nur auf diesem Mac im Ordner **Dokumente/Finanzmappe**. Jeden Tag entsteht automatisch eine Sicherung.",
+            "Deine Daten liegen nur auf diesem Mac im Ordner **Dokumente/Finanzmappe**. Jeden Tag entsteht automatisch eine Sicherung, dazu eine vor jedem Kontoauszug, Import und „Zurück zu Version …“.",
+            "Lässt sich die Datei einmal nicht lesen (z. B. weil iCloud sie noch lädt), speichert die App nichts und bietet dir die **neueste Sicherung** an – deine Datei wird nie mit einer leeren Mappe überschrieben.",
             "Sichern, Importieren und den Speicherort ändern kannst du in den **Einstellungen (⌘,)**.",
             "Gibt es eine neue Version, erscheint oben links ein **Update**-Knopf.",
             "Stimmt nach einem Update etwas nicht: Einstellungen → Updates → **„Zurück zu Version …“** holt die vorherige Version zurück.",

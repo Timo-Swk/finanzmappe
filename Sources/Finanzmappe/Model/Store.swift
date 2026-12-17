@@ -14,6 +14,8 @@ final class Store {
     private(set) var daten: AppDaten
     /// Hinweis, der einmal angezeigt wird.
     var meldung: String? = nil
+    /// Die Datei ließ sich beim Start nicht laden. Solange das gilt, wird nichts gespeichert.
+    private(set) var ladeFehler: LadeFehler? = nil
     /// Kurzer Text zur letzten Änderung, die sich rückgängig machen lässt (für die Hinweisleiste).
     var letzteAenderung: String? = nil
     private(set) var kannRueckgaengig = false
@@ -35,6 +37,7 @@ final class Store {
     static let dateiname = "Finanzmappe.json"
     private static let ordnerSchluessel = "datenOrdnerPfad"
     private static let maxSicherungen = 30
+    private static let maxAnlassSicherungen = 20
 
     static var standardOrdner: URL {
         URL.documentsDirectory.appendingPathComponent("Finanzmappe", isDirectory: true)
@@ -48,23 +51,83 @@ final class Store {
 
     private static let decoder = JSONDecoder()
 
-    init() {
+    /// `ordner` nur für Tests – sonst der Ordner aus den Einstellungen.
+    init(ordner vorgegeben: URL? = nil) {
         let fm = FileManager.default
         let gespeichert = UserDefaults.standard.string(forKey: Store.ordnerSchluessel)
-        let ordner = gespeichert.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? Store.standardOrdner
+        let ordner = vorgegeben ?? gespeichert.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? Store.standardOrdner
         try? fm.createDirectory(at: ordner, withIntermediateDirectories: true)
         datenOrdner = ordner
 
-        let datei = ordner.appendingPathComponent(Store.dateiname)
-        if let data = try? Data(contentsOf: datei),
-           let geladen = try? Store.decoder.decode(AppDaten.self, from: data) {
+        switch DatenLader.lade(ordner: ordner) {
+        case .geladen(let geladen):
             daten = geladen
-        } else {
+        case .neu:
             daten = AppDaten(geaendert: .distantPast)
+        case .fehler(let f):
+            // Nicht leer weitermachen und dabei die echte Datei überschreiben – erst klären (`LadeFehlerView`).
+            daten = AppDaten(geaendert: .distantPast)
+            ladeFehler = f
+            NSLog("Finanzmappe: Laden fehlgeschlagen (\(f.art)): \(f.detail)")
         }
         if vergleichsFristStarten() { speichernLokal() }
         pruefen()
-        tagesBeobachter = tagesBeobachtungStarten()
+        if vorgegeben == nil { tagesBeobachter = tagesBeobachtungStarten() }
+    }
+
+    // MARK: Datei nicht lesbar
+
+    /// Versucht es noch einmal (z. B. sobald iCloud die Datei geladen hat). Läuft auch beim Aktivieren der App.
+    func erneutLaden() {
+        guard ladeFehler != nil else { return }
+        switch DatenLader.lade(ordner: datenOrdner) {
+        case .geladen(let geladen):
+            daten = geladen
+            ladeFehler = nil
+            rueckgaengigStapel = []
+            wiederholenStapel = []
+            undoStatus()
+            if vergleichsFristStarten() { speichernLokal() }
+            pruefen()
+        case .neu:
+            ladeFehler = nil
+        case .fehler(let f):
+            ladeFehler = f
+        }
+    }
+
+    /// Lädt die neueste Sicherung. Die nicht lesbare Datei wird nicht gelöscht, sondern daneben umbenannt.
+    func sicherungLaden() {
+        guard let s = ladeFehler?.sicherung else { return }
+        do {
+            let neu = try Store.decoder.decode(AppDaten.self, from: Data(contentsOf: s.datei))
+            beiseiteLegen()
+            daten = neu
+            ladeFehler = nil
+            rueckgaengigStapel = []
+            wiederholenStapel = []
+            undoStatus()
+            speichernLokal()
+            pruefen()
+            let tag = s.datum.formatted(.dateTime.day().month(.wide).hour().minute().locale(Monate.deutsch))
+            meldung = "Die Sicherung vom \(tag) ist geladen. Was danach eingetragen wurde, fehlt – trag es bitte nach."
+        } catch {
+            meldung = "Die Sicherung ließ sich nicht laden: \(error.localizedDescription)"
+        }
+    }
+
+    /// Nur wenn die Datei fehlt: bewusst mit leerer Mappe weitermachen (die Sicherungen bleiben liegen).
+    func leerWeitermachen() {
+        guard ladeFehler?.art == .fehlt else { return }
+        ladeFehler = nil
+    }
+
+    /// Benennt eine nicht lesbare Datei um, bevor eine andere an ihre Stelle kommt.
+    private func beiseiteLegen() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: datenDatei.path) else { return }
+        let ziel = datenOrdner.appendingPathComponent("Finanzmappe-nicht-lesbar-\(Store.zeitstempel()).json")
+        try? fm.moveItem(at: datenDatei, to: ziel)
     }
 
     // MARK: Speicherort
@@ -74,6 +137,10 @@ final class Store {
         let fm = FileManager.default
         let alterOrdner = datenOrdner
         guard neuerOrdner.standardizedFileURL != alterOrdner.standardizedFileURL else { return }
+        guard ladeFehler == nil else {
+            meldung = "Erst die Finanzmappe laden, dann umziehen."
+            return
+        }
         do {
             try fm.createDirectory(at: neuerOrdner, withIntermediateDirectories: true)
             let ziel = neuerOrdner.appendingPathComponent(Store.dateiname)
@@ -378,6 +445,8 @@ final class Store {
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
         let data = try Data(contentsOf: url)
         let auszug = try KontoauszugLeser.lese(data)
+        // ⌘Z gilt nur bis zum Beenden – darum auch eine Sicherung auf der Platte.
+        sichern(anlass: "Kontoauszug")
         merken("Kontoauszug eingelesen")
         daten.uebernimm(auszug)
         geaendert()
@@ -573,6 +642,7 @@ final class Store {
     /// Hält den aktuellen Monat im Verlauf fest (z. B. nach einem Monatswechsel).
     /// Beim Tageswechsel, Aufwachen, Umstellen der Uhr und Aktivieren der App: neuen Tag übernehmen.
     func tagPruefen() {
+        erneutLaden()
         let tag = Tage.heute()
         guard tag != tagesStand else { return }
         tagesStand = tag
@@ -614,6 +684,8 @@ final class Store {
     }
 
     private func speichernLokal() {
+        // Nie eine Datei überschreiben, die sich nicht laden ließ.
+        guard ladeFehler == nil else { return }
         do {
             try FileManager.default.createDirectory(at: datenOrdner, withIntermediateDirectories: true)
             let data = try Store.encoder.encode(daten)
@@ -657,13 +729,27 @@ final class Store {
         }
     }
 
-    /// Legt vor Import oder Löschen eine Sicherung des bisherigen Stands an.
-    private func sichern(anlass: String) {
-        guard !istLeer || !daten.verlauf.isEmpty else { return }
+    /// Legt vor Import, Kontoauszug, Löschen oder „Zurück zu Version …“ eine Sicherung des bisherigen Stands an.
+    /// Davon bleiben die letzten `maxAnlassSicherungen` (die täglichen zählen getrennt).
+    func sichern(anlass: String) {
+        guard ladeFehler == nil, !istLeer || !daten.verlauf.isEmpty else { return }
         guard let data = try? Store.encoder.encode(daten) else { return }
-        try? FileManager.default.createDirectory(at: sicherungsOrdner, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: sicherungsOrdner, withIntermediateDirectories: true)
         let datei = sicherungsOrdner.appendingPathComponent("Finanzmappe-vor-\(anlass)-\(Store.zeitstempel()).json")
         try? data.write(to: datei, options: .atomic)
+
+        let alle = ((try? fm.contentsOfDirectory(atPath: sicherungsOrdner.path)) ?? [])
+            .filter { $0.hasPrefix("Finanzmappe-vor-") && $0.hasSuffix(".json") }
+            .map { sicherungsOrdner.appendingPathComponent($0) }
+            .sorted {
+                let a = (try? fm.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date) ?? .distantPast
+                let b = (try? fm.attributesOfItem(atPath: $1.path)[.modificationDate] as? Date) ?? .distantPast
+                return a > b
+            }
+        for alt in alle.dropFirst(Store.maxAnlassSicherungen) {
+            try? fm.removeItem(at: alt)
+        }
     }
 
     // MARK: Datensicherung
@@ -678,6 +764,15 @@ final class Store {
         do {
             let data = try Data(contentsOf: url)
             let neu = try Store.decoder.decode(AppDaten.self, from: data)
+            if ladeFehler != nil {
+                // Bewusst eine Sicherung gewählt, weil die Datei nicht lesbar war: alte Datei nicht überschreiben.
+                guard ladeFehler?.art != .nochInICloud else {
+                    meldung = "Die Finanzmappe wird noch aus iCloud geladen. Warte bitte, bis sie da ist."
+                    return
+                }
+                beiseiteLegen()
+                ladeFehler = nil
+            }
             sichern(anlass: "Import")
             merken("Sicherung importiert")
             daten = neu
@@ -689,6 +784,7 @@ final class Store {
     }
 
     func allesLoeschen() {
+        guard ladeFehler == nil else { return }
         merken("Alle Daten gelöscht")
         sichern(anlass: "Loeschen")
         daten = AppDaten()
